@@ -35996,6 +35996,11 @@ button.hof-record-name {
   background: transparent;
 }
 
+.precheck-top-summary .precheck-club-box.is-player {
+  align-items: flex-start;
+  border-left: 3px solid var(--team-tint-border, #2ecc71);
+}
+
 .precheck-top-summary .precheck-club-box[data-side="opp"] {
   align-items: flex-end;
   border: none;
@@ -52556,5 +52561,687 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   }
   .precheck-kit-side {
     gap: 4px;
+  }
+}
+
+/* ==========================================================================
+   大会バッジ：カレンダー連動カラー（作戦最終確認・試合後サマリー）
+   ========================================================================== */
+.matchday-badge-big.has-comp-theme {
+  background: var(--badge-comp-bg, #2ecc71) !important;
+  color: var(--badge-comp-text, #ffffff) !important;
+  border: none !important;
+}
+
+/* ==========================================================================
+   試合後サマリー：多重枠線を撤廃し作戦最終確認と同一のフラット構成へ統一
+   ========================================================================== */
+.summary-hero-box.is-flat-summary {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 2px 12px !important;
+  gap: 10px !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-score-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-club-col {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 3px 9px !important;
+  gap: 2px !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-club-col.home {
+  align-items: flex-start !important;
+  text-align: left !important;
+  border-left: 3px solid var(--team-tint-border, #2ecc71) !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-club-col.away {
+  align-items: flex-end !important;
+  text-align: right !important;
+  border-right: 3px solid var(--team-tint-border, #64748b) !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-club-name {
+  color: #f0f3f6 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  flex: 0 1 auto !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-club-role {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  color: #8b949e !important;
+  letter-spacing: 0.05em;
+}
+
+.summary-hero-box.is-flat-summary .summary-score-center {
+  gap: 2px !important;
+  min-width: 72px !important;
+}
+
+.summary-hero-box.is-flat-summary .summary-final-score {
+  font-size: 26px !important;
+  font-weight: 900 !important;
+  line-height: 1.05 !important;
+  color: #ffffff !important;
+  letter-spacing: 0.04em;
+}
+
+.summary-hero-box.is-flat-summary .summary-score-ft {
+  font-size: 10px;
+  font-weight: 700;
+  color: #8b949e;
+  letter-spacing: 0.08em;
+}
+
+.summary-hero-box.is-flat-summary .summary-scorers-grid {
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding-top: 8px !important;
+  font-size: 11px !important;
+  color: #b8c2cc !important;
+}
+
+/* ==========================================================================
+   試合中HUD：案A（左上・大会別ブロードキャストスコアバグ ＋ 右上ミニマル操作）
+   ========================================================================== */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header {
+  display: none !important;
+}
+
+/* 右上：コンパクトな [II] と [結果へ] */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-controls {
+  position: fixed !important;
+  top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 10px) + 4px) !important;
+  right: max(env(safe-area-inset-right, 0px), 8px) !important;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-action-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-toggle-pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  background: rgba(14, 17, 22, 0.82) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 5px !important;
+  color: #e6edf3;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-toggle-pause.is-paused {
+  background: rgba(46, 204, 113, 0.24) !important;
+  border-color: rgba(46, 204, 113, 0.72) !important;
+  color: #2ecc71 !important;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-skip-to-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  background: rgba(14, 17, 22, 0.82) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 5px !important;
+  color: #e6edf3;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-toggle-pause {
+    width: 28px;
+    padding: 0;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-pause-label {
+    display: none;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-skip-to-summary {
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+}
+
+/* 左上：ブロードキャスト・スコアバグ共通土台 */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard.match-live-scoreboard {
+  position: fixed !important;
+  top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 10px) + 4px) !important;
+  left: max(env(safe-area-inset-left, 0px), 8px) !important;
+  right: auto !important;
+  z-index: 27;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 104px) !important;
+  padding: 0 !important;
+  gap: 3px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-main-row {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  max-width: 100%;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.44);
+  overflow: hidden;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-comp-tag {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: var(--sb-comp-bg, #2ecc71);
+  color: var(--sb-comp-text, #ffffff);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-team {
+  position: relative;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+  padding: 0 7px !important;
+  min-height: 28px;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-team-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-team-name-text {
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-emblem {
+  display: none;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-kit-bar {
+  display: inline-block;
+  width: 3.5px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--sb-kit-color, #2ecc71);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-score-box {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 8px !important;
+  min-height: 28px;
+  flex-shrink: 0;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .score-divider {
+  opacity: 0.72;
+  font-weight: 700;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-clock-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 7px;
+  min-height: 28px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-clock-text {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-agg-note {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   1) ENG（イングランド D1〜D4）：白地チーム名 × カテゴリ色スコア箱・スクエア型
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .sb-main-row {
+  border-radius: 3px;
+  background: #f3f5f8;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-live-team {
+  background: #f3f5f8 !important;
+  padding: 0 6px 0 0 !important;
+  align-items: stretch !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-live-team.away {
+  padding: 0 0 0 6px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .sb-kit-bar {
+  width: 4px;
+  height: auto;
+  align-self: stretch;
+  border-radius: 0;
+  box-shadow: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-live-team-name {
+  color: #11161f !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .sb-score-box {
+  background: var(--sb-comp-bg, #058fbd) !important;
+  color: var(--sb-comp-text, #ffffff) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-live-score {
+  color: var(--sb-comp-text, #ffffff) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .sb-clock-box {
+  background: #141922;
+  color: #f0f3f6;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-clock-text {
+  color: #ffffff !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="eng"] .match-live-agg-note {
+  color: var(--sb-comp-accent, #52d4ff) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2) ESP（スペイン D1/D2）：チャコール地 × チーム色ボトムライン・インライン型
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .sb-main-row {
+  background: rgba(16, 19, 24, 0.94);
+  border-radius: 3px;
+  border-left: 3.5px solid var(--sb-comp-bg, #058fbd);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .match-live-team {
+  padding: 0 8px 2px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .sb-kit-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  width: auto;
+  height: 2.5px;
+  border-radius: 0;
+  box-shadow: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .match-live-team-name {
+  color: #f8fafc !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .sb-score-box {
+  padding: 0 6px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .match-live-score {
+  color: #ffffff !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .sb-clock-box {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0 8px;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .match-clock-text {
+  color: var(--sb-comp-accent, #52d4ff) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="esp"] .match-live-agg-note {
+  color: #cbd5e1 !important;
+}
+
+/* --------------------------------------------------------------------------
+   3) GER（ドイツ D1/D2）：角丸なしソリッド黒 × 下付きカテゴリ色時計タグ（2段型）
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .sb-main-row {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  row-gap: 0;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-live-team.home {
+  grid-column: 1;
+  grid-row: 1;
+  background: rgba(11, 13, 17, 0.94) !important;
+  padding: 0 7px 0 0 !important;
+  align-items: stretch !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .sb-score-box {
+  grid-column: 2;
+  grid-row: 1;
+  background: rgba(11, 13, 17, 0.94) !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0 9px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-live-team.away {
+  grid-column: 3;
+  grid-row: 1;
+  background: rgba(11, 13, 17, 0.94) !important;
+  padding: 0 0 0 7px !important;
+  align-items: stretch !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .sb-kit-bar {
+  width: 4px;
+  height: auto;
+  align-self: stretch;
+  border-radius: 0;
+  box-shadow: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-live-team-name,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-live-score {
+  color: #ffffff !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .sb-clock-box {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  min-height: 18px;
+  padding: 2px 8px;
+  background: var(--sb-comp-bg, #058fbd);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-clock-text,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ger"] .match-live-agg-note {
+  font-size: 10px !important;
+  color: var(--sb-comp-text, #ffffff) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4) ITA（イタリア D1/D2）：左時計 × 斜めカット・ネイビーモダン型
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .sb-main-row {
+  background: rgba(9, 21, 44, 0.94);
+  border-top: 2px solid var(--sb-comp-accent, #52d4ff);
+  border-radius: 2px;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .sb-clock-box {
+  order: -1;
+  background: var(--sb-comp-bg, #058fbd);
+  padding: 0 10px 0 7px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .match-clock-text,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .match-live-agg-note {
+  color: var(--sb-comp-text, #ffffff) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .sb-kit-bar {
+  width: 3px;
+  height: 15px;
+  transform: skewX(-14deg);
+  border-radius: 0;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .match-live-team-name,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .match-live-score {
+  color: #f8fafc !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="ita"] .sb-score-box {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* --------------------------------------------------------------------------
+   5) FRA（フランス D1/D2）：丸ピル（カプセル）型 × 丸ドット × カテゴリ色スコアピル
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .sb-main-row {
+  background: rgba(11, 20, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 2px 3px;
+  align-items: center;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .match-live-team {
+  min-height: 24px;
+  padding: 0 6px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .sb-kit-bar {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .match-live-team-name {
+  color: #ffffff !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .sb-score-box {
+  min-height: 22px;
+  padding: 0 9px !important;
+  border-radius: 999px;
+  background: var(--sb-comp-bg, #058fbd) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .match-live-score {
+  color: var(--sb-comp-text, #ffffff) !important;
+  font-size: 12.5px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .sb-clock-box {
+  min-height: 22px;
+  padding: 0 8px 0 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .match-clock-text {
+  color: var(--sb-comp-accent, #52d4ff) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="fra"] .match-live-agg-note {
+  color: #cbd5e1 !important;
+}
+
+/* --------------------------------------------------------------------------
+   6) EURO（ECT / EPC / ECS）：極小エンブレム付き・中央下時計の左右対称ナイトマッチ型
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .sb-main-row {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-emblem {
+  display: inline-flex;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-team.home {
+  grid-column: 1;
+  grid-row: 1;
+  background: rgba(9, 17, 42, 0.94) !important;
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5) !important;
+  border-bottom: 1px solid var(--sb-comp-accent, #6c6ce5) !important;
+  padding: 0 7px 0 0 !important;
+  align-items: stretch !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .sb-score-box {
+  grid-column: 2;
+  grid-row: 1;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5);
+  border-bottom: 1px solid var(--sb-comp-accent, #6c6ce5);
+  padding: 0 9px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-team.away {
+  grid-column: 3;
+  grid-row: 1;
+  background: rgba(9, 17, 42, 0.94) !important;
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5) !important;
+  border-bottom: 1px solid var(--sb-comp-accent, #6c6ce5) !important;
+  padding: 0 0 0 7px !important;
+  align-items: stretch !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"][data-broadcast-tier="epc"] .match-live-team.home,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"][data-broadcast-tier="epc"] .match-live-team.away,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"][data-broadcast-tier="ecs"] .match-live-team.home,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"][data-broadcast-tier="ecs"] .match-live-team.away {
+  background: rgba(14, 16, 21, 0.95) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .sb-kit-bar {
+  width: 3.5px;
+  height: auto;
+  align-self: stretch;
+  border-radius: 0;
+  box-shadow: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-team-name {
+  color: #f8fafc !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-score {
+  color: #0b1430 !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .sb-clock-box {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+  min-height: 18px;
+  padding: 2px 11px;
+  background: var(--sb-comp-bg, #3b3bce);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-clock-text,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="euro"] .match-live-agg-note {
+  font-size: 10px !important;
+  color: var(--sb-comp-text, #ffffff) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7) CUP / WCT / EFT / PO：左端カレンダー色大会タグ付きクラシックバー型
+   -------------------------------------------------------------------------- */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .sb-main-row {
+  background: rgba(18, 22, 28, 0.94);
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .sb-comp-tag {
+  display: inline-flex;
+  padding: 0 5px;
+  font-size: 9px;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .match-live-emblem {
+  display: none !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .match-live-team-name,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .match-live-score {
+  color: #f8fafc !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .sb-score-box {
+  background: rgba(255, 255, 255, 0.08) !important;
+  padding: 0 7px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .sb-clock-box {
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0 7px;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .match-clock-text {
+  color: var(--sb-comp-accent, #f1f5f9) !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard[data-broadcast-layout="cup"] .match-live-agg-note {
+  color: #cbd5e1 !important;
+}
+
+/* 375px モバイルで全大会スコアバグが右ボタンと重ならないよう微調整（端ピタ縦帯レイアウトは外側0pxを維持） */
+@media (max-width: 400px) {
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard:not([data-broadcast-layout="eng"]):not([data-broadcast-layout="ger"]):not([data-broadcast-layout="euro"]) .match-live-team {
+    padding: 0 5px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-score-box {
+    padding: 0 6px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-team-name-text {
+    font-size: 11px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .match-live-score {
+    font-size: 13px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-live-scoreboard .sb-clock-box {
+    padding: 0 6px;
   }
 }

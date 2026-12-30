@@ -7067,6 +7067,8 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
     boxEl.style.setProperty('--team-tint-bg', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`);
     boxEl.style.setProperty('--team-tint-border', `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.55)`);
     boxEl.style.setProperty('--team-tint-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.18)`);
+    boxEl.style.setProperty('--sb-kit-color', kitObj.primary || '#2ecc71');
+    boxEl.style.setProperty('--sb-kit-sub', kitObj.secondary || '#ffffff');
   };
   applyBoxKitTint(document.getElementById('match-live-home-box'), kits.home);
   applyBoxKitTint(document.getElementById('match-live-away-box'), kits.away);
@@ -10880,24 +10882,20 @@ function updateMatchLiveScoreboardBanner() {
   const md = matchLiveState.matchData;
   if (!aggEl || !md) return;
   const parts = [];
-  if (md.twoLegContext && md.twoLegContext.isTwoLeg) {
-    if (md.twoLegContext.leg === 1) {
-      parts.push('第1戦');
-    } else if (md.twoLegContext.leg === 2) {
-      const fH = md.twoLegContext.firstLegForCurrentHome || 0;
-      const fA = md.twoLegContext.firstLegForCurrentAway || 0;
-      const liveAggH = fH + (matchLiveState.liveHomeScore || 0);
-      const liveAggA = fA + (matchLiveState.liveAwayScore || 0);
-      parts.push(`第1戦 ${fH}-${fA}　合計 ${liveAggH}-${liveAggA}`);
-    }
+  if (md.twoLegContext && md.twoLegContext.isTwoLeg && md.twoLegContext.leg === 2) {
+    const fH = md.twoLegContext.firstLegForCurrentHome || 0;
+    const fA = md.twoLegContext.firstLegForCurrentAway || 0;
+    const liveAggH = fH + (matchLiveState.liveHomeScore || 0);
+    const liveAggA = fA + (matchLiveState.liveAwayScore || 0);
+    parts.push(`(${liveAggH}-${liveAggA})`);
   }
-  if (matchLiveState.status === 'EXTRA_FIRST_HALF' || matchLiveState.status === 'ET_HALFTIME' || matchLiveState.status === 'EXTRA_SECOND_HALF' || (matchLiveState.status === 'FULLTIME' && md.isExtraTime)) {
-    parts.push('延長戦');
-  } else if (matchLiveState.status === 'PENALTY_SHOOTOUT' || (matchLiveState.status === 'FULLTIME' && md.pkHome != null)) {
+  if (matchLiveState.status === 'PENALTY_SHOOTOUT' || (matchLiveState.status === 'FULLTIME' && md.pkHome != null)) {
     parts.push(`PK ${matchLiveState.pkLiveHome}-${matchLiveState.pkLiveAway}`);
+  } else if (matchLiveState.status === 'EXTRA_FIRST_HALF' || matchLiveState.status === 'ET_HALFTIME' || matchLiveState.status === 'EXTRA_SECOND_HALF') {
+    parts.push('ET');
   }
   if (parts.length > 0) {
-    aggEl.textContent = parts.join('　');
+    aggEl.textContent = parts.join(' ');
     aggEl.classList.remove('hidden');
   } else {
     aggEl.textContent = '';
@@ -11472,6 +11470,171 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
     tintGlow,
     inlineVars
   };
+}
+
+/**
+ * カレンダーの大会・カテゴリ別カラーと国別放送レイアウトを解決
+ */
+function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
+  const md = matchData || {};
+  const curDay = currentDayOverride || (typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null);
+  const titleStr = String(md.compTitle || md.title || md.compLabel || '').toUpperCase();
+  const compKey = String(md.compKey || md.compType || (curDay && curDay.cupCompType) || '').trim();
+  const matchType = String(md.matchType || '').trim();
+
+  const playerClub = (typeof getPlayerClub === 'function') ? getPlayerClub() : null;
+  const rawCountry = String(
+    md.country
+    || (md.homeClub && md.homeClub.country)
+    || (playerClub && playerClub.country)
+    || (typeof gameState !== 'undefined' && gameState && gameState.playerCountry)
+    || 'ENG'
+  ).toUpperCase();
+  const rawDiv = String(
+    md.division
+    || (matchType.startsWith('league_') ? matchType.replace('league_', '') : '')
+    || (playerClub && playerClub.division)
+    || (typeof gameState !== 'undefined' && gameState && gameState.playerDivision)
+    || 'd1'
+  ).toLowerCase();
+
+  const divColors = {
+    d1: { bg: '#058fbd', accent: '#52d4ff', text: '#ffffff', tag: `${rawCountry}-D1` },
+    d2: { bg: '#334155', accent: '#94a3b8', text: '#ffffff', tag: `${rawCountry}-D2` },
+    d3: { bg: '#157545', accent: '#63eea8', text: '#ffffff', tag: `${rawCountry}-D3` },
+    d4: { bg: '#477915', accent: '#a8ee63', text: '#ffffff', tag: `${rawCountry}-D4` }
+  };
+
+  // 1) 欧州大会（ECT / EPC / ECS）
+  const isEct = compKey === 'championsCup' || titleStr.includes('ECT') || md.euroTier === 'ect';
+  const isEpc = compKey === 'europaCup' || titleStr.includes('EPC') || md.euroTier === 'epc';
+  const isEcs = compKey === 'conferenceCup' || titleStr.includes('ECS') || md.euroTier === 'ecs';
+  if (isEct || isEpc || isEcs) {
+    if (isEct) {
+      return {
+        layout: 'euro',
+        tier: 'ect',
+        compCode: 'ECT',
+        compBg: '#3b3bce',
+        compAccent: '#6c6ce5',
+        compText: '#ffffff',
+        scoreDivider: '-'
+      };
+    }
+    if (isEpc) {
+      return {
+        layout: 'euro',
+        tier: 'epc',
+        compCode: 'EPC',
+        compBg: '#c0420c',
+        compAccent: '#fd8653',
+        compText: '#ffffff',
+        scoreDivider: '-'
+      };
+    }
+    return {
+      layout: 'euro',
+      tier: 'ecs',
+      compCode: 'ECS',
+      compBg: '#772cba',
+      compAccent: '#ac6ae7',
+      compText: '#ffffff',
+      scoreDivider: '-'
+    };
+  }
+
+  // 2) WCT（プレシーズン大会）
+  if (compKey === 'preseasonCup' || matchType === 'preseason' || titleStr.includes('WCT')) {
+    return {
+      layout: 'cup',
+      tier: 'wct',
+      compCode: 'WCT',
+      compBg: '#cbd5e1',
+      compAccent: '#f1f5f9',
+      compText: '#0f172a',
+      scoreDivider: '-'
+    };
+  }
+
+  // 3) リーグトロフィー（EFT）
+  if (compKey === 'leagueTrophy' || titleStr.includes('EFT')) {
+    return {
+      layout: 'cup',
+      tier: 'eft',
+      compCode: 'EFT',
+      compBg: '#a6a107',
+      compAccent: '#fff952',
+      compText: '#0f172a',
+      scoreDivider: '-'
+    };
+  }
+
+  // 4) リーグカップ（L-CUP）
+  if (compKey === 'leagueCup' || titleStr.includes('L-CUP') || titleStr.includes('リーグカップ')) {
+    return {
+      layout: 'cup',
+      tier: 'lcup',
+      compCode: 'L-CUP',
+      compBg: '#b42297',
+      compAccent: '#ec65d1',
+      compText: '#ffffff',
+      scoreDivider: '-'
+    };
+  }
+
+  // 5) 国内カップ（E-CUP / N-CUP）
+  if (compKey === 'nationalCup' || titleStr.includes('E-CUP') || titleStr.includes('N-CUP') || titleStr.includes('カップ')) {
+    const cupCode = titleStr.includes('E-CUP') ? 'E-CUP' : (titleStr.includes('N-CUP') ? 'N-CUP' : 'CUP');
+    return {
+      layout: 'cup',
+      tier: 'ncup',
+      compCode: cupCode,
+      compBg: '#b81e3d',
+      compAccent: '#ef617e',
+      compText: '#ffffff',
+      scoreDivider: '-'
+    };
+  }
+
+  // 6) 昇格プレーオフ（PO）
+  if (compKey === 'promotionPlayoff' || titleStr.includes('プレーオフ') || titleStr.includes('PO')) {
+    const poDiv = divColors[rawDiv] || divColors.d2;
+    return {
+      layout: 'cup',
+      tier: `po_${rawDiv}`,
+      compCode: 'PO',
+      compBg: poDiv.bg,
+      compAccent: poDiv.accent,
+      compText: poDiv.text,
+      scoreDivider: '-'
+    };
+  }
+
+  // 7) 各国リーグ戦（国ごとのデザイン構造 × カレンダーのカテゴリ色）
+  const dCol = divColors[rawDiv] || divColors.d1;
+  const countryLayoutMap = { ENG: 'eng', ESP: 'esp', GER: 'ger', ITA: 'ita', FRA: 'fra' };
+  const layout = countryLayoutMap[rawCountry] || 'eng';
+  return {
+    layout,
+    tier: `${layout}_${rawDiv}`,
+    compCode: dCol.tag,
+    compBg: dCol.bg,
+    compAccent: dCol.accent,
+    compText: dCol.text,
+    scoreDivider: layout === 'ger' ? ':' : '-'
+  };
+}
+
+function applyMatchdayBadgeCalendarColor(badgeEl, theme) {
+  if (!badgeEl || !theme) return;
+  badgeEl.style.setProperty('--badge-comp-bg', theme.compBg);
+  badgeEl.style.setProperty('--badge-comp-accent', theme.compAccent);
+  badgeEl.style.setProperty('--badge-comp-text', theme.compText);
+  badgeEl.classList.add('has-comp-theme');
+}
+
+if (typeof window !== 'undefined') {
+  window.resolveMatchBroadcastTheme = resolveMatchBroadcastTheme;
 }
 
 /**
@@ -12339,31 +12502,33 @@ function buildMatchSummaryHtml(md) {
   }
 
   const scoreHeroHtml = `
-    <div class="summary-hero-box">
+    <div class="summary-hero-box is-flat-summary">
       <div class="summary-score-row">
         <div class="summary-club-col home ${homeClub.isPlayer ? 'is-player' : ''}" style="${homeTheme.inlineVars}">
           <div class="summary-club-header-wrap">
             ${getClubEmblemSvg(homeClub, 22, 'summary-club-emblem')}
-            <span class="summary-club-name mono" style="font-weight:800; font-size:15px; letter-spacing:0.05em;">${getClubShortCode(homeClub)}</span>
+            <span class="summary-club-name mono">${getClubShortCode(homeClub)}</span>
           </div>
-          <span class="mono summary-club-role">HOME ${homeClub.isPlayer ? '(自チーム)' : ''}</span>
+          <span class="mono summary-club-role">HOME</span>
         </div>
         <div class="summary-score-center">
           <div class="summary-final-score mono">${homeScore} - ${awayScore}</div>
+          <div class="summary-score-ft mono">${isEt ? 'AET' : 'FT'}</div>
           ${summaryMetaLines.join('')}
         </div>
         <div class="summary-club-col away ${awayClub.isPlayer ? 'is-player' : ''}" style="${awayTheme.inlineVars}">
           <div class="summary-club-header-wrap">
-            <span class="summary-club-name mono" style="font-weight:800; font-size:15px; letter-spacing:0.05em;">${getClubShortCode(awayClub)}</span>
+            <span class="summary-club-name mono">${getClubShortCode(awayClub)}</span>
             ${getClubEmblemSvg(awayClub, 22, 'summary-club-emblem')}
           </div>
-          <span class="mono summary-club-role">AWAY ${awayClub.isPlayer ? '(自チーム)' : ''}</span>
+          <span class="mono summary-club-role">AWAY</span>
         </div>
       </div>
+      ${(homeScorersHtml || awayScorersHtml) ? `
       <div class="summary-scorers-grid">
         <div class="summary-scorers-col home">${homeScorersHtml}</div>
         <div class="summary-scorers-col away">${awayScorersHtml}</div>
-      </div>
+      </div>` : ''}
       ${pkBreakdownHtml}
     </div>
   `;
@@ -12978,6 +13143,14 @@ function openMatchPrecheckModal() {
 
   if (weekBadge) {
     weekBadge.textContent = matchInfo.title;
+    const preThemeBadge = resolveMatchBroadcastTheme({
+      compTitle: matchInfo.title,
+      compKey: currentDay && currentDay.cupCompType,
+      homeClub: matchInfo.isHome ? playerClub : matchInfo.oppClub,
+      country: playerClub.country || gameState.playerCountry,
+      division: playerClub.division || gameState.playerDivision
+    }, currentDay);
+    applyMatchdayBadgeCalendarColor(weekBadge, preThemeBadge);
   }
 
   const isHome = matchInfo.isHome;
@@ -13477,11 +13650,32 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
     ? Math.max(0, Math.round(commAtt))
     : Math.min(60000, Math.round(homeSupporters * 0.95 + randInt(120, 850)));
 
-  if (weekBadge) weekBadge.textContent = matchData.compTitle || `第${week}節 公式戦`;
+  const broadcastTheme = resolveMatchBroadcastTheme(matchData);
+  if (weekBadge) {
+    weekBadge.textContent = matchData.compTitle || `第${week}節 公式戦`;
+    applyMatchdayBadgeCalendarColor(weekBadge, broadcastTheme);
+  }
   if (venueEl) venueEl.textContent = `${homeClub.name}・スタジアム`;
   if (attEl) attEl.textContent = `観客 ${attendance.toLocaleString()}人`;
 
-  // スコアボード初期化
+  // スコアボード初期化（大会別ブロードキャスト・スコアバグ）
+  const scoreboardEl = document.getElementById('match-live-scoreboard');
+  const compTagEl = document.getElementById('match-sb-comp-tag');
+  const dividerEl = document.getElementById('match-live-score-divider');
+  if (scoreboardEl) {
+    scoreboardEl.setAttribute('data-broadcast-layout', broadcastTheme.layout);
+    scoreboardEl.setAttribute('data-broadcast-tier', broadcastTheme.tier || '');
+    scoreboardEl.style.setProperty('--sb-comp-bg', broadcastTheme.compBg);
+    scoreboardEl.style.setProperty('--sb-comp-accent', broadcastTheme.compAccent);
+    scoreboardEl.style.setProperty('--sb-comp-text', broadcastTheme.compText);
+  }
+  if (compTagEl) {
+    compTagEl.textContent = broadcastTheme.compCode || '';
+  }
+  if (dividerEl) {
+    dividerEl.textContent = broadcastTheme.scoreDivider || '-';
+  }
+
   const homeBox = document.getElementById('match-live-home-box');
   const awayBox = document.getElementById('match-live-away-box');
   const homeName = document.getElementById('match-live-home-name');
@@ -13503,14 +13697,12 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
     awayBox.classList.toggle('is-player', Boolean(awayClub.isPlayer));
     awayBox.classList.toggle('is-opponent', !awayClub.isPlayer);
   }
-  const youTagHtml = '<span class="match-live-you-tag mono">YOU</span>';
+  // 現実の中継と同様に自チーム専用ラベルは付けず、ホーム／アウェイを対等表示
   if (homeName) {
-    const playerBadge = homeClub.isPlayer ? youTagHtml : '';
-    homeName.innerHTML = `${getClubEmblemSvg(homeClub, 20, 'match-live-emblem')}<span class="match-live-team-name-text mono" style="font-weight:800; font-size:14px; letter-spacing:0.05em;">${getClubShortCode(homeClub)}</span>${playerBadge}`;
+    homeName.innerHTML = `${getClubEmblemSvg(homeClub, 15, 'match-live-emblem')}<span class="match-live-team-name-text mono">${getClubShortCode(homeClub)}</span>`;
   }
   if (awayName) {
-    const playerBadge = awayClub.isPlayer ? youTagHtml : '';
-    awayName.innerHTML = `${playerBadge}<span class="match-live-team-name-text mono" style="font-weight:800; font-size:14px; letter-spacing:0.05em;">${getClubShortCode(awayClub)}</span>${getClubEmblemSvg(awayClub, 20, 'match-live-emblem')}`;
+    awayName.innerHTML = `<span class="match-live-team-name-text mono">${getClubShortCode(awayClub)}</span>${getClubEmblemSvg(awayClub, 15, 'match-live-emblem')}`;
   }
   if (homeSub) homeSub.textContent = `${homeClub.formation || '4-3-3'} / ${hTac}`;
   if (awaySub) awaySub.textContent = `${awayClub.formation || '4-3-3'} / ${aTac}`;
