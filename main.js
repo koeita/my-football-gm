@@ -31318,29 +31318,38 @@ function renderClubDetailTabContent() {
   if (typeof renderAvatarCanvases === 'function') {
     renderAvatarCanvases(bodyEl);
   }
-  // iOS Safari でのテーブル横端ラバーバンド（左端sticky列の浮き上がり）のみ防止し、縦の自然バウンドは維持
+  // iOS Safari でのテーブル横端・縦端ラバーバンド（上ヘッダー行・左端sticky列の浮き上がり）を抑止
   const squadWrap = typeof bodyEl.querySelector === 'function' ? bodyEl.querySelector('.cd-squad-table-wrap') : null;
   if (squadWrap) {
-    let tsX = 0;
-    let tsY = 0;
+    let lastX = 0;
+    let lastY = 0;
     squadWrap.addEventListener('touchstart', (e) => {
       if (!e.touches || e.touches.length !== 1) return;
-      tsX = e.touches[0].clientX;
-      tsY = e.touches[0].clientY;
+      lastX = e.touches[0].clientX;
+      lastY = e.touches[0].clientY;
     }, { passive: true });
     squadWrap.addEventListener('touchmove', (e) => {
       if (!e.touches || e.touches.length !== 1) return;
       const curX = e.touches[0].clientX;
       const curY = e.touches[0].clientY;
-      const dx = curX - tsX;
-      const dy = curY - tsY;
+      const dx = curX - lastX;
+      const dy = curY - lastY;
+      lastX = curX;
+      lastY = curY;
       const maxX = Math.max(0, squadWrap.scrollWidth - squadWrap.clientWidth);
+      const maxY = Math.max(0, squadWrap.scrollHeight - squadWrap.clientHeight);
       const atLeft = squadWrap.scrollLeft <= 0;
       const atRight = squadWrap.scrollLeft >= maxX - 1;
+      const atTop = squadWrap.scrollTop <= 0;
+      const atBottom = squadWrap.scrollTop >= maxY - 1;
 
       if (Math.abs(dx) >= Math.abs(dy)) {
         if ((atLeft && dx > 0) || (atRight && dx < 0) || maxX <= 0) {
-          e.preventDefault();
+          if (e.cancelable) e.preventDefault();
+        }
+      } else {
+        if ((atTop && dy > 0) || (atBottom && dy < 0) || maxY <= 0) {
+          if (e.cancelable) e.preventDefault();
         }
       }
     }, { passive: false });
@@ -49143,20 +49152,22 @@ function renderOfficeCommPanel() {
   if (!inboxListEl || !newsListEl) return;
 
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
-  const msgs = Array.isArray(gameState.inboxMessages) ? gameState.inboxMessages : [];
-  const news = Array.isArray(gameState.newsFeed) ? gameState.newsFeed : [];
-  const snsPosts = Array.isArray(gameState.snsFeed) ? gameState.snsFeed : [];
+  const msgs = (Array.isArray(gameState.inboxMessages) ? gameState.inboxMessages : []).filter(Boolean);
+  const news = (Array.isArray(gameState.newsFeed) ? gameState.newsFeed : []).filter(Boolean);
+  const snsPosts = (Array.isArray(gameState.snsFeed) ? gameState.snsFeed : []).filter(Boolean);
   const activeTab = (gameState.officeCommTab === 'news' || gameState.officeCommTab === 'sns') ? gameState.officeCommTab : 'messages';
-  if (activeTab === 'sns') {
-    gameState.snsUnreadCount = 0;
-  }
-  const unreadCount = msgs.filter(m => m && !m.read).length;
-  const snsBadgeNum = activeTab === 'sns' ? snsPosts.length : (gameState.snsUnreadCount > 0 ? gameState.snsUnreadCount : snsPosts.length);
-
   const commPanelEl = document.getElementById('office-comm-panel');
   const commToggleBtn = document.getElementById('btn-toggle-club-feed');
   const commCollapsedMeta = document.getElementById('club-feed-collapsed-meta');
   const isClubFeedCollapsed = Boolean(gameState.clubFeedCollapsed);
+  if (activeTab === 'sns' && !isClubFeedCollapsed) {
+    gameState.snsUnreadCount = 0;
+  } else {
+    gameState.snsUnreadCount = Math.max(0, Math.min(snsPosts.length, Math.floor(Number(gameState.snsUnreadCount) || 0)));
+  }
+  const unreadCount = msgs.filter(m => !m.read).length;
+  const snsUnreadClamped = gameState.snsUnreadCount || 0;
+  const snsBadgeNum = (activeTab === 'sns' && !isClubFeedCollapsed) ? snsPosts.length : (snsUnreadClamped > 0 ? snsUnreadClamped : snsPosts.length);
   if (commPanelEl) commPanelEl.classList.toggle('is-collapsed', isClubFeedCollapsed);
   if (commToggleBtn) commToggleBtn.setAttribute('aria-expanded', isClubFeedCollapsed ? 'false' : 'true');
   if (commCollapsedMeta) {
@@ -49178,7 +49189,7 @@ function renderOfficeCommPanel() {
   }
   if (snsBadgeEl) {
     snsBadgeEl.textContent = `${snsBadgeNum}`;
-    snsBadgeEl.classList.toggle('has-unread', activeTab !== 'sns' && (gameState.snsUnreadCount || 0) > 0);
+    snsBadgeEl.classList.toggle('has-unread', (activeTab !== 'sns' || isClubFeedCollapsed) && snsUnreadClamped > 0);
   }
   if (tabMessagesBtn) {
     tabMessagesBtn.classList.toggle('active', activeTab === 'messages');
@@ -49232,7 +49243,7 @@ function renderOfficeCommPanel() {
       secretary: 'comm-secretary'
     };
 
-    inboxListEl.innerHTML = filtered.slice(0, 25).map(m => {
+    inboxListEl.innerHTML = filtered.slice(0, 40).map(m => {
       const senderClass = senderClassMap[m.senderType] || 'comm-sender-secretary';
       const senderIconName = senderIconMap[m.senderType] || 'comm-secretary';
 
@@ -49278,7 +49289,7 @@ function renderOfficeCommPanel() {
       '選手': 'comm-cat-league'
     };
 
-    newsListEl.innerHTML = filteredNews.slice(0, 25).map(n => {
+    newsListEl.innerHTML = filteredNews.slice(0, 40).map(n => {
       const catClass = catClassMap[n.category] || 'comm-cat-league';
       const thumb = resolveNewsVisualInfo(n);
       const displayDate = n.fullDate || n.date || '';
@@ -54081,8 +54092,8 @@ function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handl
   if (state.snsFeed.length > 40) {
     state.snsFeed = state.snsFeed.slice(0, 40);
   }
-  if (state.officeCommTab !== 'sns') {
-    state.snsUnreadCount = (state.snsUnreadCount || 0) + 1;
+  if (state.officeCommTab !== 'sns' || state.clubFeedCollapsed) {
+    state.snsUnreadCount = Math.min(state.snsFeed.length, Math.max(0, Math.floor(Number(state.snsUnreadCount) || 0)) + 1);
   }
   return item;
 }

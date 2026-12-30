@@ -15881,9 +15881,9 @@ button.hidden,
 .schedule-view-toggle {
   display: inline-flex;
   align-items: center;
-  background: #1e2226;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
+  background: #14171a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm);
   padding: 2px;
   gap: 2px;
 }
@@ -15893,17 +15893,19 @@ button.hidden,
   padding: 0 12px;
   border: none;
   background: transparent;
-  color: #8a94a0;
+  color: var(--text-muted);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .btn-view-toggle.active {
-  background: #2ecc71;
-  color: #0e1114;
+  background: rgba(46, 204, 113, 0.16);
+  color: var(--accent-green);
   font-weight: 700;
 }
 
@@ -38779,7 +38781,10 @@ body::-webkit-scrollbar,
 }
 
 .club-detail-body.is-squad-tab {
-  overflow: hidden;
+  overflow: hidden !important;
+  max-height: none !important;
+  overscroll-behavior: none !important;
+  background: #161a1f;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -39125,15 +39130,15 @@ body::-webkit-scrollbar,
   line-height: 1;
 }
 
-/* スカッドテーブル（上ヘッダー行 & 左端2列 sticky 固定・横端のみ固定し縦バウンドは許可） */
+/* スカッドテーブル（上ヘッダー行 & 左端2列 sticky 固定・縦横ともラバーバンド抑止） */
 .cd-squad-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   margin: 0 -18px;
   padding: 0;
+  background: #161a1f;
   overflow: auto;
-  overscroll-behavior-x: none !important;
-  overscroll-behavior-y: auto !important;
+  overscroll-behavior: none !important;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
 }
@@ -39296,6 +39301,7 @@ body::-webkit-scrollbar,
   z-index: 8;
   background: #1a1d20;
   box-sizing: border-box;
+  touch-action: none;
 }
 
 .cd-sort-btns {
@@ -49282,6 +49288,7 @@ body:not(.main-menu-active) .tab-view {
 .cd-squad-preset-bar.ui-inline-subtabs {
   width: 100%;
   margin: 0;
+  touch-action: pan-x;
 }
 
 @media (max-width: 480px) {

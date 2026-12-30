@@ -1466,7 +1466,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         snsRecentSignatures: Array.isArray(gameState.snsRecentSignatures) ? gameState.snsRecentSignatures.slice(0, 50) : [],
         snsRecentPartKeys: Array.isArray(gameState.snsRecentPartKeys) ? gameState.snsRecentPartKeys.slice(0, 40) : [],
         lastAmbientSnsDayIndex: gameState.lastAmbientSnsDayIndex !== undefined ? gameState.lastAmbientSnsDayIndex : null,
-        snsUnreadCount: Number(gameState.snsUnreadCount || 0),
+        snsUnreadCount: Math.max(0, Math.min(Array.isArray(gameState.snsFeed) ? Math.min(40, gameState.snsFeed.length) : 0, Math.floor(Number(gameState.snsUnreadCount) || 0))),
         snsCategoryFilter: gameState.snsCategoryFilter || 'ALL',
         _notifiedSpecialMatchKey: gameState._notifiedSpecialMatchKey || null,
         managerWishes: gameState.managerWishes || null,
@@ -2904,7 +2904,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.snsRecentSignatures)) gameState.snsRecentSignatures = [];
     if (!Array.isArray(gameState.snsRecentPartKeys)) gameState.snsRecentPartKeys = [];
     if (gameState.lastAmbientSnsDayIndex === undefined) gameState.lastAmbientSnsDayIndex = null;
-    if (typeof gameState.snsUnreadCount !== 'number') gameState.snsUnreadCount = 0;
+    gameState.snsUnreadCount = Math.max(0, Math.min(gameState.snsFeed.length, Math.floor(Number(gameState.snsUnreadCount) || 0)));
     if (!gameState.snsCategoryFilter) gameState.snsCategoryFilter = 'ALL';
     if (gameState._notifiedSpecialMatchKey === undefined) gameState._notifiedSpecialMatchKey = null;
     if (gameState.managerWishes === undefined) gameState.managerWishes = null;
