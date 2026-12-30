@@ -52436,3 +52436,125 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
   }
 }
+
+/* ユニフォーム全身プレビュー（シャツ・ズボン・ソックス）＆4タブ最適化 */
+.club-identity-subnav .commercial-subtab-btn {
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.club-identity-preview-main.is-full-kit {
+  width: 74px;
+  height: 106px;
+  padding: 5px;
+}
+
+.club-identity-preview-main.is-full-kit.is-zoomed {
+  width: 152px;
+  height: 242px;
+  padding: 8px;
+}
+
+@media (max-width: 768px) {
+  .club-identity-preview-main.is-full-kit {
+    width: 70px;
+    height: 104px;
+  }
+  .club-identity-preview-main.is-full-kit.is-zoomed {
+    width: 146px;
+    height: 236px;
+  }
+}
+
+/* 作戦最終確認：自チーム・相手チーム ユニフォーム選択ストリップ */
+.precheck-kit-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 5px 4px 2px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.precheck-kit-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.precheck-kit-side.is-opp {
+  justify-content: flex-end;
+}
+
+.precheck-kit-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.precheck-kit-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.precheck-kit-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #8b949e;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 6px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.precheck-kit-btn:hover {
+  color: #e6edf3;
+}
+
+.precheck-kit-btn.is-active {
+  background: rgba(46, 204, 113, 0.22);
+  color: #2ecc71;
+  font-weight: 800;
+}
+
+.precheck-kit-center {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #8b949e;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.precheck-kit-center.is-clash {
+  color: #f59e0b;
+  font-weight: 800;
+}
+
+@media (max-width: 390px) {
+  .precheck-kit-btn {
+    padding: 5px 5.5px;
+    font-size: 10.5px;
+  }
+  .precheck-kit-side {
+    gap: 4px;
+  }
+}

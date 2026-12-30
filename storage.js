@@ -83,18 +83,31 @@ function setGlobalClubOverride(clubId, nextEmblem, nextKit, options = {}) {
     symbol: cleanCode,
     _customized: true
   };
-  const buildKitSide = (src, fallbackPat) => ({
-    primary: (src && src.primary) || embObj.primaryColor,
-    secondary: (src && src.secondary) || embObj.secondaryColor,
-    accent: (src && src.accent) || embObj.accentColor,
-    pattern: (src && src.pattern) || fallbackPat || 'solid',
-    collar: (src && src.collar) || 'crew',
-    sleeve: (src && src.sleeve) || 'standard',
-    _customized: true
-  });
+  const buildKitSide = (src, fallbackPat, fallbackDef) => {
+    const pri = (src && src.primary) || (fallbackDef && fallbackDef.primary) || embObj.primaryColor;
+    const sec = (src && src.secondary) || (fallbackDef && fallbackDef.secondary) || embObj.secondaryColor;
+    return {
+      primary: pri,
+      secondary: sec,
+      accent: (src && src.accent) || (fallbackDef && fallbackDef.accent) || embObj.accentColor,
+      shortsColor: (src && src.shortsColor) || (fallbackDef && fallbackDef.shortsColor) || sec,
+      socksColor: (src && src.socksColor) || (fallbackDef && fallbackDef.socksColor) || pri,
+      pattern: (src && src.pattern) || fallbackPat || 'solid',
+      collar: (src && src.collar) || 'crew',
+      sleeve: (src && src.sleeve) || 'standard',
+      _customized: true
+    };
+  };
+  const homeBuilt = buildKitSide(nextKit.home, embObj.pattern, null);
+  const awayBuilt = buildKitSide(nextKit.away, 'solid', null);
+  const thirdFallback = typeof buildDefaultThirdKit === 'function'
+    ? buildDefaultThirdKit(homeBuilt, awayBuilt, embObj.accentColor)
+    : { primary: '#111827', secondary: '#f8fafc', accent: embObj.accentColor, shortsColor: '#111827', socksColor: '#111827' };
+  const thirdBuilt = buildKitSide(nextKit.third, 'solid', thirdFallback);
   const kitObj = {
-    home: buildKitSide(nextKit.home, embObj.pattern),
-    away: buildKitSide(nextKit.away, 'solid'),
+    home: homeBuilt,
+    away: awayBuilt,
+    third: thirdBuilt,
     _customized: true
   };
   const cleanName = (typeof options.clubName === 'string' && options.clubName.trim())
@@ -158,7 +171,17 @@ function applyGlobalClubOverrideToClubObj(club) {
   if (ov.kit && typeof ov.kit === 'object') {
     const homeCopy = Object.assign({}, ov.kit.home || {}, { _customized: true });
     const awayCopy = Object.assign({}, ov.kit.away || {}, { _customized: true });
-    club.kit = { home: homeCopy, away: awayCopy, _customized: true };
+    const thirdFallback = typeof buildDefaultThirdKit === 'function'
+      ? buildDefaultThirdKit(homeCopy, awayCopy, (ov.emblem && ov.emblem.accentColor) || club.accentColor)
+      : { primary: '#111827', secondary: '#f8fafc', accent: '#f5c542', shortsColor: '#111827', socksColor: '#111827', pattern: 'solid', collar: 'crew', sleeve: 'standard' };
+    const thirdCopy = ov.kit.third
+      ? Object.assign({}, thirdFallback, ov.kit.third, { _customized: true })
+      : Object.assign({}, thirdFallback, { _customized: true });
+    if (!homeCopy.shortsColor) homeCopy.shortsColor = homeCopy.secondary || '#ffffff';
+    if (!homeCopy.socksColor) homeCopy.socksColor = homeCopy.primary || '#1e3a8a';
+    if (!awayCopy.shortsColor) awayCopy.shortsColor = awayCopy.secondary || '#1e3a8a';
+    if (!awayCopy.socksColor) awayCopy.socksColor = awayCopy.primary || '#f8fafc';
+    club.kit = { home: homeCopy, away: awayCopy, third: thirdCopy, _customized: true };
     if (homeCopy.primary) club.primaryColor = homeCopy.primary;
     if (homeCopy.secondary) club.secondaryColor = homeCopy.secondary;
   } else if (ov.emblem) {
@@ -2000,7 +2023,12 @@ function migrateLegacyClubsData() {
     const hasCustomEmblem = Boolean(club.customIdentity || (club.emblem && club.emblem._customized));
     const hasCustomKit = Boolean(
       club.customIdentity ||
-      (club.kit && (club.kit._customized || (club.kit.home && club.kit.home._customized) || (club.kit.away && club.kit.away._customized)))
+      (club.kit && (
+        club.kit._customized ||
+        (club.kit.home && club.kit.home._customized) ||
+        (club.kit.away && club.kit.away._customized) ||
+        (club.kit.third && club.kit.third._customized)
+      ))
     );
     const def = club.id ? defById.get(club.id) : null;
     const compat = (!def && club.id) ? LEGACY_ID_COMPAT_MAP[club.id] : null;

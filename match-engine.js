@@ -7045,14 +7045,15 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
   matchLiveState.homeBaseTokens = [];
   matchLiveState.awayBaseTokens = [];
 
-  const kits = typeof resolveMatchKits === 'function'
-    ? resolveMatchKits(homeClub, awayClub)
+  const selectedKitOpts = (matchLiveState.matchData && matchLiveState.matchData.selectedKitTypes) || null;
+  const kits = matchLiveState.matchKits || (typeof resolveMatchKits === 'function'
+    ? resolveMatchKits(homeClub, awayClub, selectedKitOpts)
     : {
         home: { primary: '#2ecc71', secondary: '#ffffff', text: '#0b1a10' },
         away: { primary: '#e74c3c', secondary: '#ffffff', text: '#ffffff' },
         homeGk: { primary: '#f1c40f', secondary: '#111827', text: '#111827' },
         awayGk: { primary: '#00d2d3', secondary: '#111827', text: '#111827' }
-      };
+      });
 
   const applyBoxKitTint = (boxEl, kitObj) => {
     if (!boxEl || !kitObj) return;
@@ -11477,7 +11478,18 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
  * 試合のHome/AwayユニフォームからUIテーマを一括解決
  */
 function resolveSummaryKitThemes(homeClub, awayClub, resolvedKits = null) {
-  const kits = resolvedKits || (typeof resolveMatchKits === 'function'
+  let effectiveKits = resolvedKits;
+  if (!effectiveKits && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchKits && matchLiveState.matchData) {
+    const md = matchLiveState.matchData;
+    const hId = homeClub && homeClub.id;
+    const aId = awayClub && awayClub.id;
+    const mdHId = md.homeClub && md.homeClub.id;
+    const mdAId = md.awayClub && md.awayClub.id;
+    if ((hId && hId === mdHId && aId && aId === mdAId) || (homeClub === md.homeClub && awayClub === md.awayClub)) {
+      effectiveKits = matchLiveState.matchKits;
+    }
+  }
+  const kits = effectiveKits || (typeof resolveMatchKits === 'function'
     ? resolveMatchKits(homeClub, awayClub)
     : {
         home: { primary: '#2ecc71', secondary: '#ffffff', text: '#0b1a10' },
@@ -13049,11 +13061,75 @@ function openMatchPrecheckModal() {
 
   const preHomeClub = isHome ? playerClub : (opponentClub || { name: oppName });
   const preAwayClub = isHome ? (opponentClub || { name: oppName }) : playerClub;
+  const preMatchKitKey = `${gameState.season || 1}_${gameState.currentDayIndex || 0}_${(preHomeClub && preHomeClub.id) || preHomeClub.name || 'H'}_${(preAwayClub && preAwayClub.id) || preAwayClub.name || 'A'}`;
+  const defaultResolvedPreKits = typeof resolveMatchKits === 'function'
+    ? resolveMatchKits(preHomeClub, preAwayClub)
+    : { homeKitType: 'home', awayKitType: 'away', isClash: false };
+  if (!window._precheckMatchKitSelection || window._precheckMatchKitSelection.matchKey !== preMatchKitKey) {
+    window._precheckMatchKitSelection = {
+      matchKey: preMatchKitKey,
+      homeId: (preHomeClub && preHomeClub.id) || null,
+      awayId: (preAwayClub && preAwayClub.id) || null,
+      homeKitType: defaultResolvedPreKits.homeKitType || 'home',
+      awayKitType: ['home', 'away', 'third'].includes(defaultResolvedPreKits.awayKitType) ? defaultResolvedPreKits.awayKitType : null
+    };
+  }
+  const activeKitSel = window._precheckMatchKitSelection;
+  const currentPreKits = typeof resolveMatchKits === 'function'
+    ? resolveMatchKits(preHomeClub, preAwayClub, {
+        homeKitType: activeKitSel.homeKitType,
+        awayKitType: activeKitSel.awayKitType
+      })
+    : defaultResolvedPreKits;
   const preThemes = typeof resolveSummaryKitThemes === 'function'
-    ? resolveSummaryKitThemes(preHomeClub, preAwayClub)
+    ? resolveSummaryKitThemes(preHomeClub, preAwayClub, currentPreKits)
     : { homeTheme: { inlineVars: '' }, awayTheme: { inlineVars: '' } };
   const myPreTheme = isHome ? preThemes.homeTheme : preThemes.awayTheme;
   const oppPreTheme = isHome ? preThemes.awayTheme : preThemes.homeTheme;
+  const myKitTypeCur = isHome ? activeKitSel.homeKitType : activeKitSel.awayKitType;
+  const oppKitTypeCur = isHome ? activeKitSel.awayKitType : activeKitSel.homeKitType;
+
+  const buildPrecheckKitMiniSvg = (clubRef, kt) => {
+    if (typeof buildClubUniformSvg !== 'function') return '';
+    const resolvedSpec = (typeof resolveClubKit === 'function' && clubRef) ? resolveClubKit(clubRef) : null;
+    const effKt = ['home', 'away', 'third'].includes(kt) ? kt : 'away';
+    const ovSpec = resolvedSpec ? (resolvedSpec[effKt] || resolvedSpec.home) : null;
+    return buildClubUniformSvg(clubRef, { squadNumber: 10 }, {
+      kitType: effKt,
+      viewSide: 'front',
+      overrideKitSpec: ovSpec || undefined,
+      showFullKit: true,
+      width: 22,
+      height: 40,
+      compact: true,
+      hideName: true,
+      allowGkOverride: false
+    });
+  };
+  const buildPrecheckKitBtnsHtml = (sideTag, curKt) => {
+    const items = [
+      { id: 'home', label: 'H' },
+      { id: 'away', label: 'A' },
+      { id: 'third', label: '3rd' }
+    ];
+    return items.map(it => {
+      const act = curKt === it.id;
+      return `<button type="button" class="precheck-kit-btn mono ${act ? 'is-active' : ''}" data-precheck-kit-side="${sideTag}" data-precheck-kit-type="${it.id}" aria-pressed="${act ? 'true' : 'false'}">${it.label}</button>`;
+    }).join('');
+  };
+  const precheckKitStripHtml = `
+    <div class="precheck-kit-strip" id="precheck-kit-strip">
+      <div class="precheck-kit-side is-my">
+        <span class="precheck-kit-mini" id="precheck-kit-mini-my">${buildPrecheckKitMiniSvg(playerClub, myKitTypeCur)}</span>
+        <div class="precheck-kit-btn-group" role="group" aria-label="自チームユニフォーム">${buildPrecheckKitBtnsHtml('my', myKitTypeCur)}</div>
+      </div>
+      <span class="precheck-kit-center mono ${currentPreKits.isClash ? 'is-clash' : ''}" id="precheck-kit-center-label">${currentPreKits.isClash ? '色被り' : 'KIT'}</span>
+      <div class="precheck-kit-side is-opp">
+        <div class="precheck-kit-btn-group" role="group" aria-label="相手チームユニフォーム">${buildPrecheckKitBtnsHtml('opp', oppKitTypeCur)}</div>
+        <span class="precheck-kit-mini" id="precheck-kit-mini-opp">${buildPrecheckKitMiniSvg(opponentClub || { name: oppName }, oppKitTypeCur)}</span>
+      </div>
+    </div>
+  `;
   const myTacticShort = tacticDef.name.split('（')[0].split('(')[0];
   const oppTacticShort = oppTacticDef.name.split('（')[0].split('(')[0];
   const natEval = typeof evaluateClubNationalityRules === 'function' ? evaluateClubNationalityRules(playerClub) : null;
@@ -13123,6 +13199,7 @@ function openMatchPrecheckModal() {
             </div>
           </div>
         </div>
+        ${precheckKitStripHtml}
         ${natWarnHtml}
         ${injuryWarnHtml}
         ${suspWarnHtml}
@@ -13148,6 +13225,65 @@ function openMatchPrecheckModal() {
 
   if (typeof renderAvatarCanvases === 'function') {
     renderAvatarCanvases(body);
+  }
+
+  // ユニフォーム切替（自チーム／相手チーム 双方の HOME / AWAY / 3RD）
+  const kitStripEl = body.querySelector('#precheck-kit-strip');
+  if (kitStripEl) {
+    const refreshPrecheckKitUi = () => {
+      const sel = window._precheckMatchKitSelection;
+      if (!sel) return;
+      const nextKits = typeof resolveMatchKits === 'function'
+        ? resolveMatchKits(preHomeClub, preAwayClub, {
+            homeKitType: sel.homeKitType,
+            awayKitType: sel.awayKitType
+          })
+        : { isClash: false };
+      const nextThemes = typeof resolveSummaryKitThemes === 'function'
+        ? resolveSummaryKitThemes(preHomeClub, preAwayClub, nextKits)
+        : null;
+      const myKt = isHome ? sel.homeKitType : sel.awayKitType;
+      const oppKt = isHome ? sel.awayKitType : sel.homeKitType;
+      const miniMy = body.querySelector('#precheck-kit-mini-my');
+      const miniOpp = body.querySelector('#precheck-kit-mini-opp');
+      if (miniMy) miniMy.innerHTML = buildPrecheckKitMiniSvg(playerClub, myKt);
+      if (miniOpp) miniOpp.innerHTML = buildPrecheckKitMiniSvg(opponentClub || { name: oppName }, oppKt);
+      kitStripEl.querySelectorAll('[data-precheck-kit-side]').forEach(btn => {
+        const s = btn.dataset.precheckKitSide;
+        const kt = btn.dataset.precheckKitType;
+        const isAct = (s === 'my' ? myKt : oppKt) === kt;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      });
+      const centerLbl = body.querySelector('#precheck-kit-center-label');
+      if (centerLbl) {
+        centerLbl.textContent = nextKits.isClash ? '色被り' : 'KIT';
+        centerLbl.classList.toggle('is-clash', Boolean(nextKits.isClash));
+      }
+      if (nextThemes) {
+        const myBox = body.querySelector('.precheck-club-box.is-player');
+        const oppBox = body.querySelector('.precheck-club-box[data-side="opp"]');
+        const myT = isHome ? nextThemes.homeTheme : nextThemes.awayTheme;
+        const oppT = isHome ? nextThemes.awayTheme : nextThemes.homeTheme;
+        if (myBox && myT && myT.inlineVars) myBox.setAttribute('style', myT.inlineVars);
+        if (oppBox && oppT && oppT.inlineVars) oppBox.setAttribute('style', oppT.inlineVars);
+      }
+    };
+    kitStripEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-precheck-kit-side][data-precheck-kit-type]');
+      if (!btn || !window._precheckMatchKitSelection) return;
+      const side = btn.dataset.precheckKitSide;
+      const kt = btn.dataset.precheckKitType;
+      if (!['home', 'away', 'third'].includes(kt)) return;
+      if (side === 'my') {
+        if (isHome) window._precheckMatchKitSelection.homeKitType = kt;
+        else window._precheckMatchKitSelection.awayKitType = kt;
+      } else {
+        if (isHome) window._precheckMatchKitSelection.awayKitType = kt;
+        else window._precheckMatchKitSelection.homeKitType = kt;
+      }
+      refreshPrecheckKitUi();
+    });
   }
 
   // ピッチ上の選手ノードタップで選手詳細プロフィールを開く
@@ -13281,6 +13417,23 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   matchLiveState.pkLiveHome = 0;
   matchLiveState.pkLiveAway = 0;
   matchLiveState.onComplete = onComplete;
+
+  // 作戦最終確認で選択されたユニフォームをこの試合へ確定適用
+  const preSel = window._precheckMatchKitSelection;
+  if (preSel && matchData && matchData.homeClub && matchData.awayClub) {
+    const hMatch = !preSel.homeId || preSel.homeId === matchData.homeClub.id;
+    const aMatch = !preSel.awayId || preSel.awayId === matchData.awayClub.id;
+    if (hMatch && aMatch) {
+      matchData.selectedKitTypes = {
+        homeKitType: preSel.homeKitType || 'home',
+        awayKitType: preSel.awayKitType || null
+      };
+    }
+    window._precheckMatchKitSelection = null;
+  }
+  matchLiveState.matchKits = (typeof resolveMatchKits === 'function' && matchData && matchData.homeClub && matchData.awayClub)
+    ? resolveMatchKits(matchData.homeClub, matchData.awayClub, matchData.selectedKitTypes || null)
+    : null;
 
   const { byMinute, highlights } = buildLiveMatchTimeline(matchData, matchLiveState.homeScorers, matchLiveState.awayScorers);
   matchLiveState.timelineByMinute = byMinute;
