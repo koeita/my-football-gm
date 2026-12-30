@@ -54243,7 +54243,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 .tab-tour-card.is-pos-top {
-  top: calc(var(--header-total-h, 64px) + 12px);
+  top: calc(var(--tour-safe-top, var(--header-total-h, 64px)) + 12px);
   bottom: auto;
 }
 
@@ -54416,7 +54416,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   }
 
   .tab-tour-card.is-pos-top {
-    top: calc(var(--header-total-h, 64px) + 10px);
+    top: calc(var(--tour-safe-top, var(--header-total-h, 64px)) + 10px);
     bottom: auto;
   }
 

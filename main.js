@@ -6723,10 +6723,86 @@ function _resolveTabTourTargetEl(step) {
   return tabBtn || null;
 }
 
+function _getTabTourViewportBounds() {
+  const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 667;
+  let safeTop = 0;
+  let safeBottom = vh;
+
+  const isMobile = vw <= 768;
+  const headerWrap = document.querySelector('.header-nav-sticky-wrapper');
+  const statusHeader = document.querySelector('.status-header');
+  const tabNav = document.getElementById('main-tab-nav');
+  const alertBanner = document.getElementById('financial-alert-banner');
+
+  if (!isMobile && headerWrap) {
+    const r = headerWrap.getBoundingClientRect();
+    if (r.height > 0 && r.top <= vh * 0.2 && r.bottom > safeTop && r.bottom < vh * 0.45) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  } else {
+    [headerWrap, statusHeader].forEach((el) => {
+      if (!el) return;
+      const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      const isPinned = cs ? (cs.position === 'fixed' || cs.position === 'sticky') : true;
+      if (!isPinned) return;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top <= vh * 0.2 && r.bottom > safeTop && r.bottom < vh * 0.45) {
+        safeTop = Math.ceil(r.bottom);
+      }
+    });
+  }
+
+  // 上部ナビが下部固定でないモバイル構造だった場合も、status-header の高さを最低限確保
+  if (safeTop === 0 && statusHeader) {
+    const r = statusHeader.getBoundingClientRect();
+    if (r.height > 0 && r.top <= vh * 0.2 && r.bottom < vh * 0.45) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  }
+
+  if (alertBanner && !alertBanner.classList.contains('hidden')) {
+    const r = alertBanner.getBoundingClientRect();
+    if (r.height > 0 && r.top >= safeTop - 4 && r.bottom > safeTop && r.bottom < vh * 0.5) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  }
+
+  if (isMobile && tabNav) {
+    const r = tabNav.getBoundingClientRect();
+    if (r.height > 0 && r.top > vh * 0.5 && r.top < safeBottom) {
+      safeBottom = Math.floor(r.top);
+    }
+  }
+
+  return { vw, vh, safeTop, safeBottom, isMobile };
+}
+
+function _getTabTourScrollContainer(step, targetEl) {
+  if (!step) return null;
+  if (typeof _getTabScrollEl === 'function') {
+    const el = _getTabScrollEl(step.tab);
+    if (el && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  const activeView = document.getElementById(`view-${step.tab}`);
+  if (activeView && activeView.scrollHeight > activeView.clientHeight + 1) return activeView;
+  let cur = targetEl ? targetEl.parentElement : null;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle ? window.getComputedStyle(cur) : null;
+    const ovY = style ? style.overflowY : '';
+    if ((ovY === 'auto' || ovY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
 function _scrollTabTourTargetIntoView(step) {
   if (!step) return;
   const targetEl = step.targetId ? document.getElementById(step.targetId) : null;
   const activeView = document.getElementById(`view-${step.tab}`);
+  const bounds = _getTabTourViewportBounds();
   if (!targetEl) {
     if (activeView) activeView.scrollTop = 0;
     return;
@@ -6742,11 +6818,21 @@ function _scrollTabTourTargetIntoView(step) {
     }
     return;
   }
-  if (typeof targetEl.scrollIntoView === 'function') {
+
+  const desiredTop = bounds.safeTop + 8;
+  const scrollContainer = _getTabTourScrollContainer(step, targetEl);
+  const rect = targetEl.getBoundingClientRect();
+  const deltaY = rect.top - desiredTop;
+
+  if (scrollContainer) {
+    const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
+    scrollContainer.scrollTop = clamp(Math.round(scrollContainer.scrollTop + deltaY), 0, maxScroll);
+  } else {
+    const curY = window.scrollY || document.documentElement.scrollTop || 0;
     try {
-      targetEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+      window.scrollTo({ top: Math.max(0, Math.round(curY + deltaY)), behavior: 'instant' });
     } catch (e) {
-      try { targetEl.scrollIntoView(true); } catch (e2) {}
+      window.scrollTo(0, Math.max(0, Math.round(curY + deltaY)));
     }
   }
 }
@@ -6765,8 +6851,11 @@ function updateTabTourSpotlight() {
   const card = document.getElementById('tab-tour-card');
   if (!dimTop || !dimBottom || !dimLeft || !dimRight || !spot) return;
 
-  const vw = window.innerWidth || document.documentElement.clientWidth || 375;
-  const vh = window.innerHeight || document.documentElement.clientHeight || 667;
+  const { vw, vh, safeTop, safeBottom } = _getTabTourViewportBounds();
+  if (card) {
+    card.style.setProperty('--tour-safe-top', `${safeTop}px`);
+  }
+
   const rect = targetEl ? targetEl.getBoundingClientRect() : null;
 
   if (!rect || rect.width <= 0 || rect.height <= 0) {
@@ -6780,19 +6869,45 @@ function updateTabTourSpotlight() {
   }
 
   const pad = step && step.subtab ? 3 : 4;
-  const maxVisibleHeight = Math.round(vh * 0.44);
-  const rawTop = Math.max(0, Math.floor(rect.top - pad));
-  const rawBottom = Math.min(vh, Math.ceil(rect.bottom + pad));
-  const clampedBottom = step && !step.subtab && (rawBottom - rawTop > maxVisibleHeight)
-    ? Math.min(vh, rawTop + maxVisibleHeight)
-    : rawBottom;
+  const isContentTarget = Boolean(step && !step.subtab);
+  const minTopLimit = isContentTarget ? safeTop + 2 : 0;
+  const rawTop = Math.max(minTopLimit, Math.floor(rect.top - pad));
+  const rawBottom = Math.min(safeBottom - 2, Math.ceil(rect.bottom + pad));
 
-  const top = rawTop;
+  // カード配置（上／下）を先に決めて、下配置時にグリーン枠がカード裏へ潜らないようにする
+  const preliminaryCenterY = (rawTop + Math.max(rawTop, rawBottom)) / 2;
+  const shouldPlaceTop = isContentTarget
+    ? false
+    : preliminaryCenterY > safeTop + (safeBottom - safeTop) * 0.56;
+
+  if (card) {
+    card.classList.toggle('is-pos-top', shouldPlaceTop);
+  }
+
+  let maxBottomLimit = safeBottom - 2;
+  if (card && !shouldPlaceTop) {
+    const cardRect = card.getBoundingClientRect();
+    if (cardRect.height > 0 && cardRect.top > minTopLimit + 60) {
+      maxBottomLimit = Math.min(maxBottomLimit, Math.floor(cardRect.top - 8));
+    }
+  }
+
+  const top = Math.min(rawTop, maxBottomLimit);
+  const clampedBottom = Math.min(rawBottom, maxBottomLimit);
+  const bottom = Math.max(top, clampedBottom);
   const left = Math.max(0, Math.floor(rect.left - pad));
   const right = Math.min(vw, Math.ceil(rect.right + pad));
-  const bottom = Math.max(top, clampedBottom);
   const width = Math.max(0, right - left);
   const height = Math.max(0, bottom - top);
+
+  if (height <= 2 || width <= 2) {
+    dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${vh}px;`;
+    dimBottom.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimLeft.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimRight.style.cssText = 'top:0;left:0;width:0;height:0;';
+    spot.style.display = 'none';
+    return;
+  }
 
   dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${top}px;`;
   dimBottom.style.cssText = `top:${bottom}px;left:0;width:${vw}px;height:${Math.max(0, vh - bottom)}px;`;
@@ -6804,12 +6919,6 @@ function updateTabTourSpotlight() {
   spot.style.left = `${left}px`;
   spot.style.width = `${width}px`;
   spot.style.height = `${height}px`;
-
-  if (card) {
-    const centerY = top + height / 2;
-    const shouldPlaceTop = centerY > vh * 0.52;
-    card.classList.toggle('is-pos-top', shouldPlaceTop);
-  }
 }
 
 function _clearTabTourTargetHighlight() {

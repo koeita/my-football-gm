@@ -185,6 +185,8 @@ console.log(JSON.stringify({ count: stepKeys.length, bad }));
             'function startTabTour(',
             'function finishTabTour(',
             'function _applyTabTourSubtab(',
+            'function _getTabTourViewportBounds(',
+            'function _getTabTourScrollContainer(',
             'function _scrollTabTourTargetIntoView(',
             "classList.toggle('is-pos-top'",
             "startTabTour({ replayMode: true });",
