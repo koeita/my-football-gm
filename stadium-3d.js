@@ -2580,14 +2580,10 @@ const Stadium3DViewer = (() => {
           const fmz = (frontPts[0].z + frontPts[1].z) * 0.5;
           const bmx = (backPts[0].x + backPts[1].x) * 0.5;
           const bmz = (backPts[0].z + backPts[1].z) * 0.5;
-          const treadD = Math.hypot(fmx - bmx, fmz - bmz);
-          if (treadD < 0.06 || treadD > 1.2) continue;
-
           const inXRaw = fmx - bmx;
           const inZRaw = fmz - bmz;
-          const inLen = Math.hypot(inXRaw, inZRaw) || 1;
-          const inX = inXRaw / inLen;
-          const inZ = inZRaw / inLen;
+          const rawDepth = Math.hypot(inXRaw, inZRaw);
+          if (rawDepth < 0.06 || rawDepth > 1.2) continue;
 
           // 座席中心ライン（やや後ろ寄り58%に配置して前側に足元空間を確保）
           const backBias = 0.58;
@@ -2603,6 +2599,17 @@ const Stadium3DViewer = (() => {
           };
           const segLen = distXZ(c0, c1);
           if (segLen < 0.08) continue;
+
+          // 踏み面ライン(c0->c1)に対して厳密に90度垂直なピッチ側法線を算出（ボウル型での放射状斜め向きを解消）
+          const tanX = (c1.x - c0.x) / segLen;
+          const tanZ = (c1.z - c0.z) / segLen;
+          let inX = -tanZ;
+          let inZ = tanX;
+          if (inX * inXRaw + inZ * inZRaw < 0) {
+            inX = -inX;
+            inZ = -inZ;
+          }
+          const treadD = Math.max(0.06, Math.abs(inXRaw * inX + inZRaw * inZ));
 
           segments.push({ c0, c1, segLen, treadD, inX, inZ, used: false });
           treadDepthSum += treadD;
