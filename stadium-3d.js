@@ -1241,10 +1241,11 @@ const Stadium3DViewer = (() => {
     const initSkinMat = opts.skinMat;
     const initHairMat = opts.hairMat;
 
+    const castShadow = Boolean(opts.castShadow);
     const torso = new THREE.Mesh(parts.torsoGeo, initBodyMat);
     torso.scale.set(1.16, 1.0, 0.72);
     torso.position.y = 0.238;
-    torso.castShadow = true;
+    torso.castShadow = castShadow;
     rig.add(torso);
 
     let backNumMesh = null;
@@ -1265,7 +1266,7 @@ const Stadium3DViewer = (() => {
     const shorts = new THREE.Mesh(parts.shortsGeo, initShortsMat);
     shorts.scale.set(1.10, 1.0, 0.75);
     shorts.position.y = 0.146;
-    shorts.castShadow = true;
+    shorts.castShadow = castShadow;
     rig.add(shorts);
 
     const shinMeshes = [];
@@ -1319,7 +1320,7 @@ const Stadium3DViewer = (() => {
 
     const head = new THREE.Mesh(parts.headGeo, initSkinMat);
     head.position.y = 0.366;
-    head.castShadow = true;
+    head.castShadow = castShadow;
     rig.add(head);
 
     if (parts.faceGeo && parts.faceMat) {
@@ -3336,7 +3337,7 @@ const Stadium3DViewer = (() => {
         metalness: 0.02
       })
     );
-    ballMesh.castShadow = true;
+    ballMesh.castShadow = false;
     ballMesh.position.set(0, bounds.y + 0.068, 0);
     group.add(ballMesh);
 
