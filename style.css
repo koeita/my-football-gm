@@ -53419,13 +53419,124 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .data-table tbody tr:not(:last-child) td,
 .standings-table tbody tr:not(:last-child) td,
 .roster-table tbody tr:not(:last-child) td,
-.market-table tbody tr:not(:last-child) td {
+.market-table tbody tr:not(:last-child) td,
+.cd-squad-table tbody tr:not(:last-child) td {
   border-bottom-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 .data-table thead th,
 .standings-table thead th,
 .roster-table thead th,
-.market-table thead th {
+.market-table thead th,
+.cd-squad-table thead th {
+  border-bottom-width: 1px !important;
   border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 7) 選手プロフィール（全5タブ：能力・今季成績・年別成績・市場価値・経歴）の不要な横線撤去 */
+#player-profile-modal .profile-modal-header,
+#player-profile-modal .profile-subnav-bar,
+#club-detail-modal .profile-subnav-bar,
+#negotiation-modal .profile-modal-header,
+#incoming-offer-modal .profile-modal-header,
+#negotiation-modal .neg-dealtype-tabs,
+#negotiation-modal .profile-modal-footer,
+#tactical-board-panel.is-fotmob-board .pitch-sub-header,
+#tactical-board-panel.is-fotmob-board .tactical-manager-banner {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+.profile-box,
+.profile-box-header,
+.profile-ability-board,
+.profile-traits-inline-row,
+.profile-meta-inline-row,
+.profile-condition-gauges-bar,
+.profile-compare-section,
+.profile-compare-head,
+.compare-stat-row,
+.profile-fit-row,
+.profile-awards-showcase,
+.profile-awards-year-row,
+.profile-timeline-content,
+.pstat-section-head,
+.pstat-row,
+.fotmob-yearly-head,
+.fotmob-yearly-row,
+.fotmob-yearly-total,
+.profile-yearly-table th,
+.profile-yearly-table td,
+.ui-stat-plate {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+.fotmob-yearly-total {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-radius: 6px;
+}
+
+/* 8) クラブ詳細（戦術・チーム概要・戦績・リーダーズ）の不要な横線撤去 */
+.cd-kv-row,
+.cd-flat-row,
+.cd-period-chart,
+.cd-pattern-box {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* 9) 興行計画・財務・施設・指導陣・ホーム・戦術・交渉・大会スタッツの不要な横線撤去 */
+.commercial-setup-bar,
+.commercial-locked-bar,
+.commercial-stadium-hero,
+.commercial-inline-kv-list,
+.commercial-inline-kv-row,
+.commercial-seatmap-wrap,
+.commercial-seat-zone-bar,
+.commercial-preset-bar,
+.commercial-ticket-editor,
+.commercial-ticket-voice,
+.finance-summary-strip,
+.finance-rebalance-grid.finance-rebalance-stack,
+.finance-group-caption,
+.finance-flat-row,
+.finance-kpi-cell.is-funds,
+.facility-next-hint,
+.facility-metric-item,
+.coach-slot-actions,
+.office-stats-grid,
+.office-overview-metrics,
+.office-objective-strip,
+.secretary-office-advice,
+.gm-tasks-action-row.office-action-controls,
+.tactics-guide-item,
+.tactics-detail-head,
+.tactics-tags-row,
+.neg-budget-strip,
+.neg-demand-row,
+.offer-card-history-line,
+.comm-sheet-body,
+.comm-sheet-news-body,
+.comm-phone-statusbar,
+.stats-cat-bar,
+.stats-toolbar-sub,
+.stats-podium-strip {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+.finance-flat-row.is-total {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.records-scorer-item:not(:last-child),
+.awards-title-row:not(:last-child),
+.monthly-award-row:not(:last-child),
+.hof-record-row:not(:last-child),
+.records-trophy-link-row:not(:last-child) {
+  border-bottom-color: rgba(255, 255, 255, 0.05) !important;
 }
