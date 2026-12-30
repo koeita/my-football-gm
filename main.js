@@ -20647,10 +20647,26 @@ function renderMatchLog() {
         </div>`
       : '';
 
+    const matchCardTheme = typeof resolveMatchBroadcastTheme === 'function'
+      ? resolveMatchBroadcastTheme({
+          compTitle: playerMatchInfo.title,
+          compKey: playerMatchInfo.compKey || currentDay.cupCompType,
+          compCode: playerMatchInfo.compCode,
+          compLabel: playerMatchInfo.compCode,
+          homeClub: home,
+          country: (playerClub && playerClub.country) || gameState.playerCountry,
+          division: (playerClub && playerClub.division) || gameState.playerDivision
+        }, currentDay)
+      : null;
+    const matchBadgeCls = matchCardTheme ? 'matchday-badge-big has-comp-theme' : 'matchday-badge-big';
+    const matchBadgeStyle = matchCardTheme
+      ? ` style="--badge-comp-bg:${matchCardTheme.compBg};--badge-comp-accent:${matchCardTheme.compAccent};--badge-comp-text:${matchCardTheme.compText};"`
+      : '';
+
     const myMatchHtml = `
       <div class="matchday-card-preview">
         <div class="matchday-preview-header">
-          <span class="matchday-badge-big">${playerMatchInfo.title}</span>
+          <span class="${matchBadgeCls}"${matchBadgeStyle}>${playerMatchInfo.title}</span>
           <span class="mono accent-green">${currentDay.displayDate}</span>
         </div>
         ${sfBannerHtml}

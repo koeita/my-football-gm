@@ -20208,17 +20208,17 @@ body {
   border: 1px solid rgba(46, 204, 113, 0.3);
 }
 .fatigue-normal {
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
 }
 .fatigue-tired {
-  color: #f39c12;
-  background: rgba(243, 156, 18, 0.15);
-  border: 1px solid rgba(243, 156, 18, 0.4);
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
 }
 .fatigue-exhausted {
-  color: #f87171;
+  color: #ef4444;
   background: transparent;
   border: none;
   animation: none;

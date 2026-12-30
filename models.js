@@ -736,14 +736,14 @@ function getPlayerFatigue(player) {
  */
 function getPlayerFatigueStatus(fatigueVal) {
   const val = typeof fatigueVal === 'number' ? clamp(Math.round(fatigueVal), 0, 100) : 0;
-  if (val <= 30) {
+  if (val < 35) {
     return { val, label: '万全', level: 'good', color: '#2ecc71', badgeClass: 'fatigue-good' };
-  } else if (val <= 60) {
-    return { val, label: '普通', level: 'normal', color: '#38bdf8', badgeClass: 'fatigue-normal' };
+  } else if (val < 65) {
+    return { val, label: '普通', level: 'normal', color: '#f59e0b', badgeClass: 'fatigue-normal' };
   } else if (val <= 80) {
-    return { val, label: '疲労', level: 'tired', color: '#f39c12', badgeClass: 'fatigue-tired' };
+    return { val, label: '疲労', level: 'tired', color: '#ef4444', badgeClass: 'fatigue-tired' };
   } else {
-    return { val, label: '限界', level: 'exhausted', color: '#e74c3c', badgeClass: 'fatigue-exhausted' };
+    return { val, label: '限界', level: 'exhausted', color: '#ef4444', badgeClass: 'fatigue-exhausted' };
   }
 }
 
