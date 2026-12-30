@@ -54601,3 +54601,78 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     font-size: 11px !important;
   }
 }
+
+/* ==========================================================================
+   C-2: モバイル主要ボトムシートの高さをヘッダー下端（--header-total-h）基準で統一
+   除外: #comm-detail-sheet-overlay, #bench-sheet-*, #info-popup-modal,
+         #skip-confirm-modal, #app-dialog-modal, #single-squad-num-modal-overlay,
+         #settings-modal-overlay, #save-slots-modal, #counter-offer-modal,
+         #skip-report-modal, 全画面オーバーレイ/演出系
+   ========================================================================== */
+@media (max-width: 768px) {
+  body #club-detail-modal.modal-overlay,
+  body #player-profile-modal.modal-overlay,
+  body #negotiation-modal.modal-overlay,
+  body #incoming-offer-modal.modal-overlay,
+  body #gm-lineup-proposal-modal.modal-overlay,
+  body #manager-hire-modal.modal-overlay,
+  body #coach-hire-modal.modal-overlay,
+  body #secretary-select-modal.modal-overlay,
+  body #sponsor-selection-modal.modal-overlay,
+  body #commercial-setup-modal.modal-overlay,
+  body #club-identity-modal.modal-overlay,
+  body #global-club-editor-modal.modal-overlay,
+  body #player-editor-modal.modal-overlay,
+  body #records-modal-overlay.modal-overlay,
+  body #trophy-room-modal.modal-overlay,
+  body #trophy-detail-modal.modal-overlay,
+  body #squad-number-modal-overlay.modal-overlay,
+  body #past-match-modal.modal-overlay,
+  body #fixture-preview-modal.modal-overlay,
+  body #skip-to-date-modal.modal-overlay,
+  body #bulk-renewal-modal.modal-overlay,
+  body #season-summary-hub-modal.modal-overlay,
+  body #gm-job-market-modal.modal-overlay,
+  body #gm-job-offer-modal.modal-overlay,
+  body #board-crisis-modal.modal-overlay,
+  body #monetization-shop-modal.modal-overlay {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px)) 0 0 0 !important;
+  }
+
+  body #club-detail-modal.modal-overlay > .modal-card,
+  body #player-profile-modal.modal-overlay > .modal-card,
+  body #negotiation-modal.modal-overlay > .modal-card,
+  body #incoming-offer-modal.modal-overlay > .modal-card,
+  body #gm-lineup-proposal-modal.modal-overlay > .modal-card,
+  body #manager-hire-modal.modal-overlay > .modal-card,
+  body #coach-hire-modal.modal-overlay > .modal-card,
+  body #secretary-select-modal.modal-overlay > .modal-card,
+  body #sponsor-selection-modal.modal-overlay > .modal-card,
+  body #commercial-setup-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay > .modal-card,
+  body #global-club-editor-modal.modal-overlay > .modal-card,
+  body #player-editor-modal.modal-overlay > .modal-card,
+  body #records-modal-overlay.modal-overlay > .modal-card,
+  body #trophy-room-modal.modal-overlay > .modal-card,
+  body #trophy-detail-modal.modal-overlay > .modal-card,
+  body #squad-number-modal-overlay.modal-overlay > .modal-card,
+  body #past-match-modal.modal-overlay > .modal-card,
+  body #fixture-preview-modal.modal-overlay > .modal-card,
+  body #skip-to-date-modal.modal-overlay > .modal-card,
+  body #bulk-renewal-modal.modal-overlay > .modal-card,
+  body #season-summary-hub-modal.modal-overlay > .modal-card,
+  body #gm-job-market-modal.modal-overlay > .modal-card,
+  body #gm-job-offer-modal.modal-overlay > .modal-card,
+  body #board-crisis-modal.modal-overlay > .modal-card,
+  body #monetization-shop-modal.modal-overlay > .modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border-radius: 20px 20px 0 0 !important;
+    height: calc(100dvh - var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px))) !important;
+    min-height: calc(100dvh - var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px))) !important;
+    max-height: calc(100dvh - var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px))) !important;
+  }
+}
