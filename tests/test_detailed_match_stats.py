@@ -578,7 +578,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
             html = f.read()
         self.assertIn('id="team-subtab-btn-stats" role="tab" aria-selected="false">スタッツ</button>', html)
         self.assertIn('id="stats-scope-toggle"', html)
-        self.assertIn('id="stats-domain-tabs"', html)
+        self.assertNotIn('id="stats-domain-tabs"', html)
         self.assertIn('id="stats-per90-toggle"', html)
         self.assertIn('id="roster-preset-bar"', html)
         # 個人スタッツ表は5列のみ（副指標列なし）
