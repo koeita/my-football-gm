@@ -31571,16 +31571,55 @@ function _bindGmOnboardingModalEvents() {
 
   // プロローグ1・2ページ目は画面どこをタップしても「全文表示 → 次ページ」へシームレス進行
   if (modalEl) {
-    modalEl.addEventListener('click', (e) => {
-      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
-      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) {
-        if (e.target && e.target.closest('button')) return;
-        if (!_gmOnbStreamDone) {
-          _completeGmTextStreamNow();
-        } else {
-          _advanceGmOnboardingStep();
-        }
+    const activePointers = new Map();
+    let suppressClickUntil = 0;
+
+    const canTapAdvance = (target) => {
+      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return false;
+      if (_gmOnboardingState.phase !== 'prologue' || _gmOnboardingState.prologuePage >= 2) return false;
+      if (target && target.closest && target.closest('button')) return false;
+      return true;
+    };
+
+    const runTapAdvance = () => {
+      if (!_gmOnbStreamDone) {
+        _completeGmTextStreamNow();
+      } else {
+        _advanceGmOnboardingStep();
       }
+    };
+
+    modalEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!canTapAdvance(e.target)) {
+        activePointers.delete(e.pointerId);
+        return;
+      }
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+
+    modalEl.addEventListener('pointerup', (e) => {
+      const start = activePointers.get(e.pointerId);
+      activePointers.delete(e.pointerId);
+      if (!start) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!canTapAdvance(e.target)) return;
+      if (Math.abs(e.clientX - start.x) >= 24 || Math.abs(e.clientY - start.y) >= 24) return;
+      suppressClickUntil = Date.now() + 450;
+      if (e.cancelable) e.preventDefault();
+      runTapAdvance();
+    });
+
+    const cancelPointer = (e) => {
+      activePointers.delete(e.pointerId);
+    };
+    modalEl.addEventListener('pointercancel', cancelPointer);
+    modalEl.addEventListener('pointerleave', cancelPointer);
+
+    modalEl.addEventListener('click', (e) => {
+      if (Date.now() < suppressClickUntil) return;
+      if (!canTapAdvance(e.target)) return;
+      runTapAdvance();
     });
   }
 }
@@ -31597,7 +31636,11 @@ function renderGmOnboardingModal(renderOpts = {}) {
   const bodyEl = document.getElementById('gm-onboarding-body');
   if (!bodyEl) return;
 
-  if (modalEl) modalEl.setAttribute('data-onb-phase', st.phase);
+  if (modalEl) {
+    modalEl.setAttribute('data-onb-phase', st.phase);
+    const isNarrativeTap = st.phase === 'prologue' && st.prologuePage < 2;
+    modalEl.setAttribute('data-narrative-tap', isNarrativeTap ? '1' : '0');
+  }
 
   const ctx = _buildGmOnboardingContext(st.club, st.backgroundId);
   const prologue = buildGmPrologueData(ctx);
