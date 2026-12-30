@@ -37512,7 +37512,7 @@ body::-webkit-scrollbar,
     border-right: none !important;
     border-bottom: none !important;
     max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
-    padding-bottom: var(--safe-bottom, 0px);
+    padding-bottom: 0 !important;
     animation: bottomSheetSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
   }
@@ -41054,7 +41054,7 @@ body::-webkit-scrollbar,
   .commercial-modal-footer,
   .fixture-preview-footer,
   .club-identity-modal-footer {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55)) !important;
   }
 }
 
@@ -47352,7 +47352,7 @@ body:not(.main-menu-active) .tab-view {
     border-left: none !important;
     border-right: none !important;
     border-bottom: none !important;
-    padding-bottom: var(--safe-bottom, 0px);
+    padding-bottom: 0 !important;
   }
 }
 .trophy-detail-modal-body {
@@ -53547,4 +53547,42 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .hof-record-row:not(:last-child),
 .records-trophy-link-row:not(:last-child) {
   border-bottom-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* ==========================================================================
+   全ボトムシート底部余白の二重適用根絶＆コンパクト統一
+   （親 .modal-card は padding-bottom: 0 に固定し、フッター側1回のみ最小セーフエリアを適用）
+   ========================================================================== */
+@media (max-width: 768px) {
+  .modal-overlay > .modal-card {
+    padding-bottom: 0 !important;
+  }
+
+  .sponsor-modal-footer,
+  .commercial-modal-footer,
+  .club-identity-modal-footer,
+  .profile-modal-footer,
+  #negotiation-modal .profile-modal-footer,
+  #neg-modal-footer,
+  #settings-modal-overlay .settings-modal-footer,
+  .bulk-renewal-footer,
+  .season-hub-footer,
+  .job-market-footer,
+  .shop-modal-footer,
+  .player-editor-footer,
+  .global-club-editor-footer,
+  .fixture-preview-footer,
+  .skip-date-modal-footer,
+  .skip-confirm-footer,
+  .modal-footer-bar,
+  .single-num-footer,
+  .initial-staff-footer,
+  .gm-prop-footer,
+  .gm-job-offer-footer,
+  .press-conf-footer,
+  .precheck-modal-footer,
+  .match-summary-footer,
+  .season-summary-modal-footer {
+    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55)) !important;
+  }
 }
