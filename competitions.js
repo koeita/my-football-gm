@@ -1355,44 +1355,18 @@ function initSeasonCompetitions() {
 
 /**
  * プレシーズン・フレンドリーコンペティション（ワールド・チャレンジ・トロフィー）
- * 7月中旬〜8月上旬に国内外の招待クラブ3チームと対戦する全3試合の親善大会
+ * 7月中旬〜8月上旬に自クラブの実力に相応な海外クラブ中心の3チームと対戦する全3試合の親善大会
  */
 function initPreseasonCup() {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
   if (!playerClub) return;
 
-  // 招待候補クラブプール（正規定義の欧州メガクラブ4チーム ＋ 正規ロスターを持つ英2部上位2チーム）
-  const euroTargetIds = ['es01', 'de01', 'it01', 'fr01'];
-  const euroCandidates = euroTargetIds
-    .map(id => findEuropeanClubDefinitionById(id))
-    .filter(Boolean);
+  const activeCountry = String(
+    (typeof getActiveCountry === 'function' ? getActiveCountry() : ((typeof gameState !== 'undefined' && gameState && gameState.activeCountry) || playerClub.country || 'ENG'))
+  ).toUpperCase();
 
-  const d2Pool = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
-    ? gameState.competitions.championship.clubs
-    : CHAMPIONSHIP_CLUBS_DEFINITIONS;
-  const domesticCandidates = d2Pool
-    .filter(c => c && c.id !== playerClub.id && !c.isPlayer)
-    .sort((a, b) => (b.basePower || 70) - (a.basePower || 70))
-    .slice(0, 2);
-
-  const candidates = [...euroCandidates, ...domesticCandidates];
-
-  // シャッフルして3チームを選出
-  const shuffled = [...candidates].sort(() => Math.random() - 0.5);
-  const invitedRaw = shuffled.slice(0, 3);
-  const invitedClubs = invitedRaw.map(c => {
-    const existing = (c && c.id && typeof getClubById === 'function') ? getClubById(c.id) : null;
-    const baseClub = (existing && Array.isArray(existing.players) && existing.players.length >= 11)
-      ? existing
-      : ((Array.isArray(c.players) && c.players.length >= 11) ? c : { ...c, isPlayer: false, avgOvr: c.basePower || 78 });
-    if ((!Array.isArray(baseClub.players) || baseClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
-      ensurePlayableClubStructure(baseClub, 'd1');
-    }
-    if (Array.isArray(baseClub.players) && baseClub.players.length > 11 && !baseClub.players.some(p => p && !p.isStarter && p.isBench === true) && typeof optimizeClubBench === 'function') {
-      optimizeClubBench(baseClub, 'preseasonCup');
-    }
-    return baseClub;
-  });
+  const invitedClubs = selectPreseasonCupInvites(playerClub, 3);
+  if (invitedClubs.length < 3) return;
 
   const participants = [
     {
@@ -1400,7 +1374,7 @@ function initPreseasonCup() {
       name: playerClub.name,
       shortName: playerClub.shortCode || playerClub.shortName || 'LON',
       shortCode: playerClub.shortCode || playerClub.shortName || 'LON',
-      country: 'ENG',
+      country: playerClub.country || activeCountry,
       primaryColor: playerClub.primaryColor,
       secondaryColor: playerClub.secondaryColor,
       pattern: playerClub.pattern,
@@ -1471,6 +1445,299 @@ function initPreseasonCup() {
     currentRound: 1,
     completed: false
   };
+}
+
+/**
+ * WCT招待クラブを「自クラブ絶対除外・海外クラブ最優先・実力相応・国分散」で選出する
+ */
+function selectPreseasonCupInvites(playerClub, count = 3, extraExcludeIds = null, extraExcludeNames = null) {
+  if (!playerClub || count <= 0) return [];
+
+  const activeCountry = String(
+    (typeof getActiveCountry === 'function' ? getActiveCountry() : ((typeof gameState !== 'undefined' && gameState && gameState.activeCountry) || playerClub.country || 'ENG'))
+  ).toUpperCase();
+
+  const normName = (n) => String(n || '').replace(/\s+/g, '').trim().toLowerCase();
+  const excludedIds = new Set([playerClub.id]);
+  const excludedNames = new Set([normName(playerClub.name)]);
+  if (extraExcludeIds) {
+    extraExcludeIds.forEach(id => { if (id) excludedIds.add(id); });
+  }
+  if (extraExcludeNames) {
+    extraExcludeNames.forEach(nm => { if (nm) excludedNames.add(normName(nm)); });
+  }
+
+  const estimateClubPowerScale = (club, divHint = 'd1') => {
+    if (!club) return 65;
+    const cid = String(club.id || '');
+    const players = Array.isArray(club.players) ? club.players.filter(p => p && !p.isRetired) : [];
+    if (players.length >= 11) {
+      let starterAvg = null;
+      if (typeof getClubStarterAvgOvrSafe === 'function') {
+        starterAvg = getClubStarterAvgOvrSafe(club);
+      } else if (typeof getPlayerOverallRating === 'function') {
+        const starters = players.filter(p => p.isStarter);
+        const pool = starters.length >= 11
+          ? starters.slice(0, 11)
+          : [...players].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
+        starterAvg = pool.reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.max(1, pool.length);
+      }
+      if (typeof starterAvg === 'number' && !Number.isNaN(starterAvg) && starterAvg > 0) {
+        return Math.max(38, Math.min(82, starterAvg - 4));
+      }
+    }
+    if (divHint === 'd4' || cid.startsWith('l2_')) {
+      return Math.max(36, (typeof club.basePower === 'number' ? club.basePower : 53) - 14);
+    }
+    if (divHint === 'd3' || cid.startsWith('l1_')) {
+      return Math.max(43, (typeof club.basePower === 'number' ? club.basePower : 61) - 14);
+    }
+    if (divHint === 'd2') {
+      const bp = typeof club.basePower === 'number' ? club.basePower : 54;
+      return (/^c\d+$/.test(cid) || bp >= 64) ? Math.max(49, bp - 14) : Math.max(48, bp);
+    }
+    if (typeof club.basePower === 'number') {
+      return typeof getCalibratedForeignClubPower === 'function' ? getCalibratedForeignClubPower(club) : club.basePower;
+    }
+    if (typeof club.avgOvr === 'number' && club.avgOvr > 0) {
+      return Math.max(40, Math.min(82, club.avgOvr - 4));
+    }
+    return 66;
+  };
+
+  const playerDiv = (typeof getPlayerDivision === 'function' ? getPlayerDivision() : ((typeof gameState !== 'undefined' && gameState && gameState.playerDivision) || playerClub.division || 'd1'));
+  const playerPower = estimateClubPowerScale(playerClub, playerDiv);
+
+  // 1. 海外クラブ総合プールを構築（他国1部＋欧州その他リーグ＋他国2部以下）
+  const foreignRaw = [];
+  const pushWithMeta = (list, divKey, fallbackCountry = null) => {
+    if (!Array.isArray(list)) return;
+    for (const c of list) {
+      if (!c || !c.id) continue;
+      const cc = String(c.country || fallbackCountry || '').toUpperCase();
+      foreignRaw.push({ ...c, country: cc || c.country, _wctDiv: divKey });
+    }
+  };
+
+  if (typeof getEuropeanMajorClubDefinitions === 'function') {
+    pushWithMeta(getEuropeanMajorClubDefinitions({ countryCode: activeCountry }), 'd1');
+  }
+  if (activeCountry !== 'ENG') {
+    pushWithMeta(CHAMPIONSHIP_CLUBS_DEFINITIONS, 'd2', 'ENG');
+    pushWithMeta(LEAGUE_ONE_CLUBS_DEFINITIONS, 'd3', 'ENG');
+    pushWithMeta(LEAGUE_TWO_CLUBS_DEFINITIONS, 'd4', 'ENG');
+  }
+  if (activeCountry !== 'ESP') pushWithMeta(SPAIN_D2_CLUBS_DEFINITIONS, 'd2', 'ESP');
+  if (activeCountry !== 'ITA') pushWithMeta(ITALY_D2_CLUBS_DEFINITIONS, 'd2', 'ITA');
+  if (activeCountry !== 'GER') pushWithMeta(GERMANY_D2_CLUBS_DEFINITIONS, 'd2', 'GER');
+  if (activeCountry !== 'FRA') pushWithMeta(FRANCE_D2_CLUBS_DEFINITIONS, 'd2', 'FRA');
+
+  const dedupeAndScore = (rawList, requireForeign) => {
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const out = [];
+    for (const c of rawList) {
+      if (!c || !c.id || c.isPlayer) continue;
+      if (excludedIds.has(c.id)) continue;
+      const nm = normName(c.name);
+      if (nm && excludedNames.has(nm)) continue;
+      if (seenIds.has(c.id) || (nm && seenNames.has(nm))) continue;
+      const cc = String(c.country || '').toUpperCase();
+      if (requireForeign && cc && cc === activeCountry) continue;
+      const existing = (typeof getClubById === 'function') ? getClubById(c.id) : null;
+      if (existing && existing.isPlayer) continue;
+      const power = estimateClubPowerScale(existing && Array.isArray(existing.players) && existing.players.length >= 11 ? existing : c, c._wctDiv || 'd1');
+      seenIds.add(c.id);
+      if (nm) seenNames.add(nm);
+      out.push({
+        raw: c,
+        country: cc || 'EUR',
+        divKey: c._wctDiv || 'd1',
+        power,
+        diff: Math.abs(power - playerPower)
+      });
+    }
+    return out;
+  };
+
+  const shuffleList = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  // 実力相応のレンジ（段階的拡大）から、できるだけ異なる国のクラブを選出
+  const pickDiverseFromPool = (pool, needCount, pickedSoFar) => {
+    if (needCount <= 0 || pool.length === 0) return [];
+    const tolerances = [4, 6, 9, 13, 18, 999];
+    let scoped = [];
+    for (const tol of tolerances) {
+      const inBand = pool.filter(item => item.diff <= tol);
+      // 近い帯で十分なバリエーション（6チーム以上、または終盤レンジで必要数以上）が揃えば採用
+      if (inBand.length >= Math.max(needCount, tol <= 9 ? 6 : needCount)) {
+        scoped = inBand;
+        break;
+      }
+      if (inBand.length >= needCount && scoped.length < needCount) {
+        scoped = inBand;
+      }
+    }
+    if (scoped.length < needCount) {
+      scoped = [...pool].sort((a, b) => a.diff - b.diff).slice(0, Math.max(needCount * 2, needCount));
+    }
+
+    const usedCountries = new Set(pickedSoFar.map(x => String(x.country || '').toUpperCase()).filter(Boolean));
+    const shuffled = shuffleList(scoped);
+    const chosen = [];
+    const chosenIds = new Set();
+
+    // 1周目: まだ選ばれていない国のクラブを優先して国際色を高める
+    for (const item of shuffled) {
+      if (chosen.length >= needCount) break;
+      if (chosenIds.has(item.raw.id)) continue;
+      if (item.country && usedCountries.has(item.country)) continue;
+      chosen.push(item);
+      chosenIds.add(item.raw.id);
+      if (item.country) usedCountries.add(item.country);
+    }
+    // 2周目: 不足分を実力差の近い順＋ランダムから補完
+    if (chosen.length < needCount) {
+      const rest = shuffled.filter(item => !chosenIds.has(item.raw.id)).sort((a, b) => a.diff - b.diff);
+      for (const item of rest) {
+        if (chosen.length >= needCount) break;
+        chosen.push(item);
+        chosenIds.add(item.raw.id);
+      }
+    }
+    return chosen;
+  };
+
+  const foreignPool = dedupeAndScore(foreignRaw, true);
+  const pickedEntries = pickDiverseFromPool(foreignPool, count, []);
+
+  // 万一海外プールのみで不足した場合のみ、国内他クラブから実力相応の相手を補完
+  if (pickedEntries.length < count) {
+    const domesticRaw = [];
+    if (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.clubs)) {
+      pushWithMeta(gameState.clubs, 'd1', activeCountry);
+    }
+    const d2Live = (typeof gameState !== 'undefined' && gameState && gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
+      ? gameState.competitions.championship.clubs
+      : (typeof getCountryD2Definitions === 'function' ? getCountryD2Definitions(activeCountry) : CHAMPIONSHIP_CLUBS_DEFINITIONS);
+    pushWithMeta(d2Live, 'd2', activeCountry);
+    const alreadyIds = new Set(pickedEntries.map(e => e.raw.id));
+    const domesticPool = dedupeAndScore(domesticRaw, false).filter(e => !alreadyIds.has(e.raw.id));
+    pickedEntries.push(...pickDiverseFromPool(domesticPool, count - pickedEntries.length, pickedEntries));
+  }
+
+  return pickedEntries.slice(0, count).map(entry => {
+    const c = entry.raw;
+    const divKey = entry.divKey || 'd1';
+    const existing = (c && c.id && typeof getClubById === 'function') ? getClubById(c.id) : null;
+    const baseClub = (existing && !existing.isPlayer && Array.isArray(existing.players) && existing.players.length >= 11)
+      ? existing
+      : ((Array.isArray(c.players) && c.players.length >= 11)
+        ? c
+        : { ...c, division: c.division || divKey, isPlayer: false, avgOvr: c.basePower || Math.round(entry.power) });
+    delete baseClub._wctDiv;
+    if ((!Array.isArray(baseClub.players) || baseClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
+      ensurePlayableClubStructure(baseClub, divKey);
+    }
+    if (Array.isArray(baseClub.players) && baseClub.players.length > 11 && !baseClub.players.some(p => p && !p.isStarter && p.isBench === true) && typeof optimizeClubBench === 'function') {
+      optimizeClubBench(baseClub, 'preseasonCup');
+    }
+    return baseClub;
+  });
+}
+
+/**
+ * 既存セーブでWCT招待枠に自クラブ自身（homeId === awayId）が混入していた場合に海外の相応クラブへ自動修復する
+ */
+function repairPreseasonCupInvalidMatches() {
+  if (typeof gameState === 'undefined' || !gameState || !gameState.competitions || !gameState.competitions.preseasonCup) return false;
+  const comp = gameState.competitions.preseasonCup;
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
+  if (!playerClub || !Array.isArray(comp.participants) || !Array.isArray(comp.matches)) return false;
+
+  const normName = (n) => String(n || '').replace(/\s+/g, '').trim().toLowerCase();
+  const playerNameNorm = normName(playerClub.name);
+  const isSameAsPlayer = (c, cid) => Boolean(
+    (cid && cid === playerClub.id)
+    || (c && (c.id === playerClub.id || normName(c.name) === playerNameNorm))
+  );
+
+  // participants[1..3] の中に自クラブと重複する枠があるか、または未消化試合に自クラブ同士のカードがあるか検査
+  const invalidInviteIndices = [];
+  for (let i = 1; i < comp.participants.length; i++) {
+    const p = comp.participants[i];
+    if (!p || isSameAsPlayer(p, p.id)) invalidInviteIndices.push(i);
+  }
+  const hasSelfMatch = comp.matches.some(m => m && !m.played && (
+    m.homeId === m.awayId
+    || (isSameAsPlayer(m.homeClub, m.homeId) && isSameAsPlayer(m.awayClub, m.awayId))
+  ));
+  if (invalidInviteIndices.length === 0 && !hasSelfMatch) return false;
+
+  const usedIds = new Set([playerClub.id]);
+  const usedNames = new Set([playerClub.name]);
+  comp.participants.forEach((p, idx) => {
+    if (idx >= 1 && p && !isSameAsPlayer(p, p.id)) {
+      if (p.id) usedIds.add(p.id);
+      if (p.name) usedNames.add(p.name);
+    }
+  });
+
+  // 無効な招待枠を新しい海外クラブへ差し替え
+  const replacedBySlot = new Map();
+  for (const idx of invalidInviteIndices) {
+    const [replacement] = selectPreseasonCupInvites(playerClub, 1, usedIds, usedNames);
+    if (!replacement) continue;
+    comp.participants[idx] = replacement;
+    replacedBySlot.set(idx, replacement);
+    if (replacement.id) usedIds.add(replacement.id);
+    if (replacement.name) usedNames.add(replacement.name);
+  }
+
+  // 未消化試合で自クラブと重複している相手を差し替えクラブへ更新
+  const invites = comp.participants.slice(1).filter(Boolean);
+  comp.matches.forEach((m) => {
+    if (!m || m.played) return;
+    const rIdx = Math.max(0, Math.min(invites.length - 1, (m.round || 1) - 1));
+    const expectedInvite = invites[rIdx] || Array.from(replacedBySlot.values())[0];
+    if (!expectedInvite) return;
+    const selfVsSelf = m.homeId === m.awayId || (isSameAsPlayer(m.homeClub, m.homeId) && isSameAsPlayer(m.awayClub, m.awayId));
+    if (selfVsSelf) {
+      if (m.round === 2) {
+        m.homeId = expectedInvite.id;
+        m.homeClub = expectedInvite;
+        m.awayId = playerClub.id;
+        m.awayClub = comp.participants[0] || playerClub;
+      } else {
+        m.homeId = playerClub.id;
+        m.homeClub = comp.participants[0] || playerClub;
+        m.awayId = expectedInvite.id;
+        m.awayClub = expectedInvite;
+      }
+    }
+    // 裏カードの自クラブ混入も整合修復
+    if (invites.length >= 3) {
+      const others = invites.filter(c => c && c.id !== expectedInvite.id);
+      if (others.length >= 2 && (isSameAsPlayer(m.otherHomeClub, m.otherHomeId) || isSameAsPlayer(m.otherAwayClub, m.otherAwayId) || m.otherHomeId === m.otherAwayId)) {
+        m.otherHomeId = others[0].id;
+        m.otherHomeClub = others[0];
+        m.otherAwayId = others[1].id;
+        m.otherAwayClub = others[1];
+      }
+    }
+  });
+  return true;
+}
+if (typeof window !== 'undefined') {
+  window.selectPreseasonCupInvites = selectPreseasonCupInvites;
+  window.repairPreseasonCupInvalidMatches = repairPreseasonCupInvalidMatches;
 }
 
 // 下部リーグ（ENG-D2 / D3 / D4）汎用初期化

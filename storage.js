@@ -2530,6 +2530,9 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof rehydrateCompetitionsClubRefs === 'function') {
         rehydrateCompetitionsClubRefs();
       }
+      if (typeof repairPreseasonCupInvalidMatches === 'function') {
+        repairPreseasonCupInvalidMatches();
+      }
       // 旧セーブデータの atk/def/sta フィールドを6能力（attributes）へ自動移行し旧フィールドを削除
       if (typeof getPlayerFiveAttributes === 'function') {
         const migratePlayerObj = (p) => {
