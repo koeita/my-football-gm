@@ -51712,7 +51712,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
     border-top-left-radius: 20px !important;
     border-top-right-radius: 20px !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+    border-bottom: none !important;
     flex-shrink: 0 !important;
     touch-action: none !important;
   }
@@ -53302,4 +53302,130 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 :is(#match-phase-summary, #past-match-modal) .summary-detail-stats-panel,
 :is(#match-phase-summary, #past-match-modal) .detail-stat-possession-row {
   background: transparent !important;
+}
+
+/* ==========================================================================
+   アプリ全体デザイン統一：不要な構造横線の一括撤去 ＆ 行線トーン極薄統一
+   （アクティブタブ緑線・チーム識別縦線・新聞/契約書演出・データ行線は維持）
+   ========================================================================== */
+
+/* 1) 全モーダル・パネル共通ヘッダー直下の不要な横線を撤去 */
+.info-popup-header,
+.modal-header,
+.profile-modal-header,
+.club-detail-header,
+.club-identity-modal-header,
+.commercial-modal-header,
+.match-modal-header,
+.gm-prop-header,
+.office-comm-header,
+.panel-header,
+.pitch-sub-header,
+.matchday-preview-header,
+.scout-panel-header,
+.weekly-schedule-header,
+.offer-card-header,
+.neg-box-header,
+.gm-tasks-header {
+  border-bottom: none !important;
+}
+
+/* 2) 全タブバー土台の全幅横線を撤去（アクティブタブ自身の緑ラインで識別） */
+.profile-subnav-bar,
+.commercial-subnav,
+.club-identity-subnav,
+.records-subnav-bar,
+.sponsor-slot-tabs,
+.season-hub-tabs,
+.finance-inner-tabs,
+.global-club-country-tabs,
+.stats-domain-tabs,
+.cup-round-tabs,
+.euro-schedule-tabs,
+.neg-dealtype-tabs,
+.gm-prop-mode-tabs,
+.ui-inline-subtabs,
+.comp-subnav-row {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* 3) 全セクション見出し直下の不要な横線を撤去 */
+.flat-section-label,
+.records-section-title,
+.skip-report-section-title,
+.halftime-section-title,
+.finance-section-head,
+.commercial-facilities-head,
+.comm-ov-block-head,
+.gm-prop-section-head,
+.gm-prop-picker-head,
+.gm-report-section-head,
+.glossary-section-heading,
+.fotmob-yearly-head {
+  border-bottom: none !important;
+}
+
+/* 4) 全モーダルフッター・アクションバー直上の不要な横線を撤去 */
+.modal-footer-bar,
+.profile-modal-footer,
+.sponsor-modal-footer,
+.commercial-modal-footer,
+.club-identity-modal-footer,
+.global-club-editor-footer,
+.bulk-renewal-footer,
+.season-hub-footer,
+.shop-modal-footer,
+.player-editor-footer,
+.settings-modal-footer,
+.fixture-preview-footer,
+.skip-date-modal-footer,
+.skip-confirm-footer,
+.gm-prop-footer,
+.gm-job-offer-footer,
+.job-market-footer,
+.initial-staff-footer,
+.press-conf-footer,
+.single-num-footer,
+.season-summary-modal-footer,
+.app-dialog-actions,
+.modal-actions,
+.club-detail-pitch-footer,
+.gm-tasks-footer-bar,
+.facility-card-footer,
+.facility-upgrade-footer,
+#neg-modal-footer {
+  border-top: none !important;
+}
+
+/* 5) モーダル内サマリー帯・ツール帯の不要な区切り線を撤去 */
+.sponsor-payout-bar,
+.sponsor-reroll-bar,
+.club-identity-hero-wrap,
+.commercial-hero-nav,
+.commercial-summary-strip,
+.commercial-modal-sticky-top,
+.commercial-modal-sticky-top .commercial-summary-strip,
+.tactics-viewer-nav {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* 6) 必要なデータ行・タップ可能リスト行の区切り線は極薄トーン（0.06）へ統一 */
+.ui-kv-row:not(:last-child),
+.settings-row:not(:last-child),
+.sponsor-option-row:not(:last-child),
+.gce-club-row:not(:last-child),
+.data-table tbody tr:not(:last-child) td,
+.standings-table tbody tr:not(:last-child) td,
+.roster-table tbody tr:not(:last-child) td,
+.market-table tbody tr:not(:last-child) td {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+.data-table thead th,
+.standings-table thead th,
+.roster-table thead th,
+.market-table thead th {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
