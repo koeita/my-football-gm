@@ -1931,7 +1931,7 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     }
   }
   // 既に同一の必須設定モーダルが表示中または待機中なら重複キュー積みを防ぐ
-  const requiredTitle = 'スポンサー契約・興行計画の設定が必要です';
+  const requiredTitle = '開幕前の必須設定が必要です';
   if (Array.isArray(gmModalQueue) && gmModalQueue.some(m => m && m.title === requiredTitle)) {
     return true;
   }
@@ -1950,6 +1950,7 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     ).join('')}</div>`;
     const hasSponsor = items.some(it => it.key === 'sponsor');
     const hasCommercial = items.some(it => it.key === 'commercial');
+    const hasIdentity = items.some(it => it.key === 'identity');
     const actions = [];
     if (hasSponsor) {
       actions.push({
@@ -1976,10 +1977,21 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
         }
       });
     }
+    if (hasIdentity) {
+      actions.push({
+        label: 'エンブレム・ユニフォームを設定する',
+        className: (hasSponsor || hasCommercial) ? 'btn btn-secondary' : 'btn btn-primary',
+        onClick: () => {
+          if (typeof openClubIdentityModal === 'function') {
+            openClubIdentityModal('emblem');
+          }
+        }
+      });
+    }
     showSecretaryModal({
       topic: 'シーズン開幕前の必須設定',
-      title: 'スポンサー契約・興行計画の設定が必要です',
-      speechPages: ['リーグ開幕戦の前日までに、スポンサー契約およびスタジアム・興行計画の確定が必要です。未設定の項目を完了してから日程・試合をお進めください。'],
+      title: requiredTitle,
+      speechPages: ['リーグ開幕戦の前日までに、スポンサー契約・スタジアム興行計画・エンブレム／ユニフォームの確定が必要です。未設定の項目を完了してから日程・試合をお進めください。'],
       detailHtml,
       actions
     });
@@ -2044,6 +2056,15 @@ function getUnconfirmedClubSetupItems() {
       detail: '未設定'
     });
   }
+  const canEditIdentity = typeof isClubIdentityEditablePeriod === 'function' ? isClubIdentityEditablePeriod() : false;
+  const identityConfirmedThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1);
+  if (canEditIdentity && !identityConfirmedThisSeason) {
+    items.push({
+      key: 'identity',
+      label: 'エンブレム・ユニフォーム',
+      detail: '未確定'
+    });
+  }
   return items;
 }
 
@@ -2078,6 +2099,7 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
 
   const hasSponsor = items.some(it => it.key === 'sponsor');
   const hasCommercial = items.some(it => it.key === 'commercial');
+  const hasIdentity = items.some(it => it.key === 'identity');
   const btnDefs = [];
   if (hasSponsor) {
     btnDefs.push({
@@ -2095,6 +2117,15 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
       cls: 'btn btn-primary btn-sm',
       onClick: () => {
         if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
+      }
+    });
+  }
+  if (hasIdentity) {
+    btnDefs.push({
+      label: 'エンブレム・ユニフォームを設定',
+      cls: 'btn btn-primary btn-sm',
+      onClick: () => {
+        if (typeof openClubIdentityModal === 'function') openClubIdentityModal('emblem');
       }
     });
   }
@@ -24631,6 +24662,18 @@ function renderGmDuties() {
       action: 'open-commercial-setup'
     });
   }
+  if (typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod()) {
+    const editedThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1);
+    if (!editedThisSeason) {
+      duties.push({
+        level: 'critical',
+        badge: '重要',
+        title: 'エンブレム・ユニフォーム設定',
+        desc: '今季のエンブレムと Home / Away / 3RD ユニフォームを確認・確定します',
+        action: 'open-club-identity'
+      });
+    }
+  }
 
   // 1. 必須タスク（CRITICAL）
   let criticalDuty = null;
@@ -24843,15 +24886,15 @@ function renderGmDuties() {
   duties.push(optionalDuty);
   if (typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod()) {
     const editedThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1);
-    duties.push({
-      level: 'optional',
-      badge: '任意',
-      title: 'エンブレム・ユニフォーム設定',
-      desc: editedThisSeason
-        ? '今季デザイン変更済み（開幕戦前日まで再編集可能）'
-        : '今季のエンブレムと Home / Away ユニフォームを編集します',
-      action: 'open-club-identity'
-    });
+    if (editedThisSeason) {
+      duties.push({
+        level: 'optional',
+        badge: '任意',
+        title: 'エンブレム・ユニフォーム設定',
+        desc: '今季デザイン確定済み（開幕戦前日まで再編集可能）',
+        action: 'open-club-identity'
+      });
+    }
   }
   if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
     const maxProps = typeof getGmProposalMaxCount === 'function' ? getGmProposalMaxCount() : 2;
