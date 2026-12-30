@@ -11481,6 +11481,7 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
 function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   const md = matchData || {};
   const curDay = currentDayOverride || (typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null);
+  const codeStr = String(md.compCode || md.compLabel || '').toUpperCase();
   const titleStr = String(md.compTitle || md.title || md.compLabel || '').toUpperCase();
   const compKey = String(md.compKey || md.compType || (curDay && curDay.cupCompType) || '').trim();
   const matchType = String(md.matchType || '').trim();
@@ -11509,9 +11510,9 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   };
 
   // 1) 欧州大会（ECT / EPC / ECS）
-  const isEct = compKey === 'championsCup' || titleStr.includes('ECT') || md.euroTier === 'ect';
-  const isEpc = compKey === 'europaCup' || titleStr.includes('EPC') || md.euroTier === 'epc';
-  const isEcs = compKey === 'conferenceCup' || titleStr.includes('ECS') || md.euroTier === 'ecs';
+  const isEct = compKey === 'championsCup' || codeStr === 'ECT' || titleStr.includes('ECT') || md.euroTier === 'ect';
+  const isEpc = compKey === 'europaCup' || codeStr === 'EPC' || titleStr.includes('EPC') || md.euroTier === 'epc';
+  const isEcs = compKey === 'conferenceCup' || codeStr === 'ECS' || titleStr.includes('ECS') || md.euroTier === 'ecs';
   if (isEct || isEpc || isEcs) {
     if (isEct) {
       return {
@@ -11547,7 +11548,7 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   }
 
   // 2) WCT（プレシーズン大会）
-  if (compKey === 'preseasonCup' || matchType === 'preseason' || titleStr.includes('WCT')) {
+  if (compKey === 'preseasonCup' || matchType === 'preseason' || codeStr === 'WCT' || titleStr.includes('WCT')) {
     return {
       layout: 'cup',
       tier: 'wct',
@@ -11560,7 +11561,7 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   }
 
   // 3) リーグトロフィー（EFT）
-  if (compKey === 'leagueTrophy' || titleStr.includes('EFT')) {
+  if (compKey === 'leagueTrophy' || codeStr === 'EFT' || titleStr.includes('EFT')) {
     return {
       layout: 'cup',
       tier: 'eft',
@@ -11573,7 +11574,7 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   }
 
   // 4) リーグカップ（L-CUP）
-  if (compKey === 'leagueCup' || titleStr.includes('L-CUP') || titleStr.includes('リーグカップ')) {
+  if (compKey === 'leagueCup' || codeStr === 'L-CUP' || codeStr === 'LGC' || titleStr.includes('L-CUP') || titleStr.includes('リーグカップ')) {
     return {
       layout: 'cup',
       tier: 'lcup',
@@ -11586,8 +11587,8 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   }
 
   // 5) 国内カップ（E-CUP / N-CUP）
-  if (compKey === 'nationalCup' || titleStr.includes('E-CUP') || titleStr.includes('N-CUP') || titleStr.includes('カップ')) {
-    const cupCode = titleStr.includes('E-CUP') ? 'E-CUP' : (titleStr.includes('N-CUP') ? 'N-CUP' : 'CUP');
+  if (compKey === 'nationalCup' || codeStr === 'E-CUP' || codeStr === 'N-CUP' || codeStr === 'NAT' || titleStr.includes('E-CUP') || titleStr.includes('N-CUP') || titleStr.includes('カップ')) {
+    const cupCode = (codeStr === 'E-CUP' || titleStr.includes('E-CUP')) ? 'E-CUP' : ((codeStr === 'N-CUP' || titleStr.includes('N-CUP')) ? 'N-CUP' : 'CUP');
     return {
       layout: 'cup',
       tier: 'ncup',
@@ -11600,7 +11601,7 @@ function resolveMatchBroadcastTheme(matchData, currentDayOverride = null) {
   }
 
   // 6) 昇格プレーオフ（PO）
-  if (compKey === 'promotionPlayoff' || titleStr.includes('プレーオフ') || titleStr.includes('PO')) {
+  if (compKey === 'promotionPlayoff' || codeStr === 'PO' || titleStr.includes('プレーオフ') || titleStr.includes('PO')) {
     const poDiv = divColors[rawDiv] || divColors.d2;
     return {
       layout: 'cup',
@@ -11638,6 +11639,7 @@ function applyMatchdayBadgeCalendarColor(badgeEl, theme) {
 
 if (typeof window !== 'undefined') {
   window.resolveMatchBroadcastTheme = resolveMatchBroadcastTheme;
+  window.applyMatchdayBadgeCalendarColor = applyMatchdayBadgeCalendarColor;
 }
 
 /**
@@ -13150,7 +13152,9 @@ function openMatchPrecheckModal() {
     weekBadge.textContent = matchInfo.title;
     const preThemeBadge = resolveMatchBroadcastTheme({
       compTitle: matchInfo.title,
-      compKey: currentDay && currentDay.cupCompType,
+      compKey: matchInfo.compKey || (currentDay && currentDay.cupCompType),
+      compCode: matchInfo.compCode,
+      compLabel: matchInfo.compCode,
       homeClub: matchInfo.isHome ? playerClub : matchInfo.oppClub,
       country: playerClub.country || gameState.playerCountry,
       division: playerClub.division || gameState.playerDivision
