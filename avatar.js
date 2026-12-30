@@ -537,21 +537,56 @@ function findAvatarClubForPlayer(player) {
   return null;
 }
 
-function getAvatarKitColors(player, club) {
+const AVATAR_GK_KIT_CANDIDATES = [
+  ['#f1c40f', '#111827', 'solid'],
+  ['#00d2d3', '#111827', 'solid'],
+  ['#ff6b35', '#ffffff', 'solid'],
+  ['#a855f7', '#ffffff', 'solid'],
+  ['#10b981', '#ffffff', 'solid']
+];
+
+function isGoalkeeperAvatarPlayer(player) {
+  if (!player || player.isSecretary || player.isManager || player.isCoach) return false;
+  const pos = String(player.pos || player.position || '').trim().toUpperCase();
+  return pos === 'GK';
+}
+
+function _isAvatarKitColorClose(hexA, hexB) {
+  if (!hexA || !hexB) return false;
+  if (typeof isKitColorClash === 'function') {
+    try {
+      return Boolean(isKitColorClash(hexA, hexB));
+    } catch (e) {}
+  }
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const dist = Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  return dist < 135;
+}
+
+function pickAvatarGoalkeeperKit(outfieldKit, resolvedClub) {
+  if (resolvedClub && resolvedClub.kit && resolvedClub.kit.gk && resolvedClub.kit.gk.primary) {
+    return [
+      resolvedClub.kit.gk.primary,
+      resolvedClub.kit.gk.secondary || '#111827',
+      resolvedClub.kit.gk.pattern || 'solid'
+    ];
+  }
+  const avoidPrimary = Array.isArray(outfieldKit) && outfieldKit[0] ? outfieldKit[0] : null;
+  for (const cand of AVATAR_GK_KIT_CANDIDATES) {
+    if (!avoidPrimary || !_isAvatarKitColorClose(cand[0], avoidPrimary)) {
+      return [cand[0], cand[1], cand[2]];
+    }
+  }
+  return [AVATAR_GK_KIT_CANDIDATES[0][0], AVATAR_GK_KIT_CANDIDATES[0][1], AVATAR_GK_KIT_CANDIDATES[0][2]];
+}
+
+function _resolveOutfieldAvatarKitColors(player, club) {
   if (Array.isArray(club) && club.length >= 2) {
-    return [club[0], club[1], club[2] || null];
+    return { kit: [club[0], club[1], club[2] || null], resolvedClub: null };
   }
   if (club && Array.isArray(club.kitColors) && club.kitColors.length >= 2) {
-    return [club.kitColors[0], club.kitColors[1], club.kitColors[2] || null];
-  }
-  if (player && player.isSecretary) {
-    return Array.isArray(player.kitColors) && player.kitColors.length >= 2 ? player.kitColors : ['#1e293b', '#38bdf8'];
-  }
-  if (player && player.isManager) {
-    return ['#222a35', '#ffffff'];
-  }
-  if (player && player.isCoach) {
-    return getCoachKitColors(player.category);
+    return { kit: [club.kitColors[0], club.kitColors[1], club.kitColors[2] || null], resolvedClub: club };
   }
 
   const resolvedClub = club || findAvatarClubForPlayer(player);
@@ -562,33 +597,66 @@ function getAvatarKitColors(player, club) {
       resolvedClub.kit.home.primary &&
       (resolvedClub.customIdentity || resolvedClub.kit._customized || resolvedClub.kit.home._customized)
     ) {
-      return [
-        resolvedClub.kit.home.primary,
-        resolvedClub.kit.home.secondary || '#ffffff',
-        resolvedClub.kit.home.pattern || null
-      ];
+      return {
+        kit: [
+          resolvedClub.kit.home.primary,
+          resolvedClub.kit.home.secondary || '#ffffff',
+          resolvedClub.kit.home.pattern || null
+        ],
+        resolvedClub
+      };
     }
     if (Array.isArray(resolvedClub.kitColors) && resolvedClub.kitColors.length >= 2) {
-      return [resolvedClub.kitColors[0], resolvedClub.kitColors[1], resolvedClub.kitColors[2] || null];
+      return {
+        kit: [resolvedClub.kitColors[0], resolvedClub.kitColors[1], resolvedClub.kitColors[2] || null],
+        resolvedClub
+      };
     }
     if (resolvedClub.kit && resolvedClub.kit.home && resolvedClub.kit.home.primary) {
-      return [
-        resolvedClub.kit.home.primary,
-        resolvedClub.kit.home.secondary || '#ffffff',
-        resolvedClub.kit.home.pattern || null
-      ];
+      return {
+        kit: [
+          resolvedClub.kit.home.primary,
+          resolvedClub.kit.home.secondary || '#ffffff',
+          resolvedClub.kit.home.pattern || null
+        ],
+        resolvedClub
+      };
     }
     if (resolvedClub.id && CLUB_KIT_COLORS[resolvedClub.id]) {
-      return CLUB_KIT_COLORS[resolvedClub.id];
+      return { kit: CLUB_KIT_COLORS[resolvedClub.id], resolvedClub };
     }
     if (resolvedClub.primaryColor) {
-      return [resolvedClub.primaryColor, resolvedClub.secondaryColor || '#ffffff', resolvedClub.pattern || null];
+      return {
+        kit: [resolvedClub.primaryColor, resolvedClub.secondaryColor || '#ffffff', resolvedClub.pattern || null],
+        resolvedClub
+      };
     }
     if (resolvedClub.emblem && resolvedClub.emblem.primaryColor) {
-      return [resolvedClub.emblem.primaryColor, resolvedClub.emblem.secondaryColor || '#ffffff', resolvedClub.emblem.pattern || null];
+      return {
+        kit: [resolvedClub.emblem.primaryColor, resolvedClub.emblem.secondaryColor || '#ffffff', resolvedClub.emblem.pattern || null],
+        resolvedClub
+      };
     }
   }
-  return AVATAR_DEFAULT_KIT;
+  return { kit: AVATAR_DEFAULT_KIT, resolvedClub: resolvedClub || null };
+}
+
+function getAvatarKitColors(player, club) {
+  if (player && player.isSecretary) {
+    return Array.isArray(player.kitColors) && player.kitColors.length >= 2 ? player.kitColors : ['#1e293b', '#38bdf8'];
+  }
+  if (player && player.isManager) {
+    return ['#222a35', '#ffffff'];
+  }
+  if (player && player.isCoach) {
+    return getCoachKitColors(player.category);
+  }
+
+  const { kit, resolvedClub } = _resolveOutfieldAvatarKitColors(player, club);
+  if (isGoalkeeperAvatarPlayer(player)) {
+    return pickAvatarGoalkeeperKit(kit, resolvedClub);
+  }
+  return kit;
 }
 
 // ---------------------------------------------------------------------------

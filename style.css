@@ -46361,8 +46361,8 @@ body:not(.main-menu-active) .tab-view {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: clamp(24px, 6vh, 52px) 8px clamp(28px, 6vh, 52px);
+  justify-content: flex-start;
+  padding: clamp(20px, 5vh, 48px) 8px 28px;
   overflow-y: auto;
   cursor: pointer;
   touch-action: manipulation;
