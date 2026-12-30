@@ -21288,7 +21288,6 @@ function renderShortlist() {
     const isFree = Boolean(p.isFreeAgent || !ctx.club);
     const preContractBadge = isPreContracted ? '<span class="sub-badge badge-precontract">内定済</span>' : '';
     const freeBadge = isFree ? '<span class="sub-badge badge-free">無所属</span>' : '';
-    const bargainBadge = isBargain ? '<span class="sub-badge badge-bargain">契約最終年</span>' : '';
     const failedBadge = p.negotiationFailed ? '<span class="sub-badge badge-refused">交渉決裂済</span>' : '';
 
     const activeOutOffer = (gameState.outgoingOffers || []).find(o => o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
@@ -21330,7 +21329,7 @@ function renderShortlist() {
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
               ${getPlayerAvatarHtml(p, ctx.club, 'avatar-sm table-avatar')}<span class="player-name-text">${p.name}</span>
             </button>
-            ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
+            ${preContractBadge}${freeBadge}${failedBadge}${offerStatusBadge}
           </div>
         </td>
         <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${(!isFree && ctx.club) ? getClubShortDisplayName(ctx.club) : clubName}</span></span></td>
@@ -63334,9 +63333,7 @@ function openGmJobMarketModal(initialTab = null) {
   if (!modal.dataset.jmBound) {
     modal.dataset.jmBound = '1';
     const closeBtn = document.getElementById('btn-close-gm-job-market');
-    const cancelBtn = document.getElementById('btn-cancel-gm-job-market');
     if (closeBtn) closeBtn.addEventListener('click', closeGmJobMarketModal);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeGmJobMarketModal);
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeGmJobMarketModal();
     });
