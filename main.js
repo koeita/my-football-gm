@@ -16140,6 +16140,8 @@ function startNextSeason() {
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
   gameState.sponsorRerollCountBySlot = {};
+  gameState.managerRerollCount = 0;
+  gameState.coachRerollCountByCategory = {};
   gameState.bonusYouthScoutSlotsSeason = 0;
   gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.trackedLineupProposals = [];
@@ -32211,8 +32213,13 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     fitness: (COACHES_DATABASE.fitness || []).slice(1).map(d => createCoach(d, 'fitness', usedNames))
   };
 
-  // 未就任の監督をフリー監督候補プールとして初期化（架空名動的付与）
-  gameState.freeManagers = MANAGERS_DATABASE.filter((m, idx) => !usedManagerIndexes.has(idx)).map(m => createManager(m, null, usedNames));
+  // 未就任の監督をフリー監督候補プールとして初期化（架空名動的付与・最大10名に絞って見やすく統一）
+  const unusedMgrs = MANAGERS_DATABASE.filter((m, idx) => !usedManagerIndexes.has(idx));
+  for (let i = unusedMgrs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [unusedMgrs[i], unusedMgrs[j]] = [unusedMgrs[j], unusedMgrs[i]];
+  }
+  gameState.freeManagers = unusedMgrs.slice(0, 10).map(m => createManager(m, null, usedNames));
   if (gameState.freeManagers.length < 3) {
     const backupDefs = [
       { nationality: 'Germany', age: 59, preferredFormation: '4-2-3-1', preferredTactic: 'gegenpress', weeklyWage: 95, bio: '縦への推進力と徹底したゲーゲンプレスを叩き込む強豪指揮官。' },
@@ -32314,6 +32321,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
   gameState.sponsorRerollCountBySlot = {};
+  gameState.managerRerollCount = 0;
+  gameState.coachRerollCountByCategory = {};
   gameState.bonusYouthScoutSlotsSeason = 0;
   gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.agentRelations = {};
@@ -35448,6 +35457,11 @@ function seedInitialStaffMarketForClub(club) {
 
   if (seededManagers.length > 0) {
     gameState.freeManagers = [...seededManagers, ...gameState.freeManagers];
+    if (typeof trimFreeManagersToPoolSize === 'function') {
+      trimFreeManagersToPoolSize(club, 10);
+    } else if (gameState.freeManagers.length > 10) {
+      gameState.freeManagers = gameState.freeManagers.slice(0, 10);
+    }
   }
 
   ['attacking', 'defending', 'goalkeeping', 'fitness'].forEach((cat) => {
@@ -35467,6 +35481,11 @@ function seedInitialStaffMarketForClub(club) {
     }).filter(Boolean);
     if (seededCoaches.length > 0) {
       gameState.freeCoaches[cat] = [...seededCoaches, ...(gameState.freeCoaches[cat] || [])];
+      if (typeof trimFreeCoachesToPoolSize === 'function') {
+        trimFreeCoachesToPoolSize(club, cat, 8);
+      } else if (gameState.freeCoaches[cat].length > 8) {
+        gameState.freeCoaches[cat] = gameState.freeCoaches[cat].slice(0, 8);
+      }
     }
   });
 }
@@ -36133,14 +36152,18 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = [], playerRe
   });
   const desiredRankCycle = ['S', 'A', 'A', 'B', 'B', 'C'];
   let cycleIdx = 0;
-  while (gameState.freeManagers.length < 14) {
+  while (gameState.freeManagers.length < 10) {
     const rep = createReplacementFreeManager(desiredRankCycle[cycleIdx % desiredRankCycle.length]);
     cycleIdx++;
     agedStaffIds.add(rep.id);
     gameState.freeManagers.push(rep);
   }
+  if (typeof trimFreeManagersToPoolSize === 'function') {
+    trimFreeManagersToPoolSize(typeof getPlayerClub === 'function' ? getPlayerClub() : null, 10);
+  }
 
   if (gameState.freeCoaches && typeof gameState.freeCoaches === 'object') {
+    const pClubForTrim = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
     for (const cat of ['attacking', 'defending', 'goalkeeping', 'fitness']) {
       const arr = Array.isArray(gameState.freeCoaches[cat]) ? gameState.freeCoaches[cat] : [];
       gameState.freeCoaches[cat] = arr.filter(co => {
@@ -36151,10 +36174,13 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = [], playerRe
         }
         return co.age < 68;
       });
-      while (gameState.freeCoaches[cat].length < 4) {
+      while (gameState.freeCoaches[cat].length < 8) {
         const repCo = createReplacementFreeCoach(cat);
         agedStaffIds.add(repCo.id);
         gameState.freeCoaches[cat].push(repCo);
+      }
+      if (typeof trimFreeCoachesToPoolSize === 'function') {
+        trimFreeCoachesToPoolSize(pClubForTrim, cat, 8);
       }
     }
   }
@@ -36163,6 +36189,287 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = [], playerRe
 /**
  * 監督交代・後任スカウトモーダルを開く
  */
+/**
+ * フリー監督候補を適正人数（デフォルト10名）へバランス調整（既存セーブの過剰プールも整理）
+ */
+function trimFreeManagersToPoolSize(club, maxCount = 10) {
+  if (!Array.isArray(gameState.freeManagers) || gameState.freeManagers.length <= maxCount) return;
+  const playerClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const clubRep = playerClub ? Number(playerClub.reputation || 4000) : 4000;
+  const normalized = gameState.freeManagers
+    .filter(Boolean)
+    .map(m => (typeof ensureManagerRankAndStats === 'function' ? ensureManagerRankAndStats(m) : m));
+  const isHireable = (m) => {
+    const eff = typeof getManagerRankEffects === 'function' ? getManagerRankEffects(m) : { minReputation: 0 };
+    return clubRep >= (eff.minReputation || 0);
+  };
+  const avgStat = (m) => {
+    const s = m.stats || { tactics: 70, motivation: 70, development: 70, discipline: 70 };
+    return s.tactics + s.motivation + s.development + s.discipline;
+  };
+  // 招聘可能な候補を優先しつつ、4つの得意タイプから均等にピックして上位枠も混ぜる
+  const sorted = [...normalized].sort((a, b) => (Number(isHireable(b)) - Number(isHireable(a))) || (avgStat(b) - avgStat(a)));
+  const picked = [];
+  const pickedIds = new Set();
+  const specs = ['戦術の鬼', '人心掌握', '育成の名匠', '規律重視'];
+  for (let round = 0; round < 3 && picked.length < maxCount; round++) {
+    for (const sp of specs) {
+      if (picked.length >= maxCount) break;
+      const cand = sorted.find(m => !pickedIds.has(m.id) && (m.specialty || '') === sp);
+      if (cand) {
+        picked.push(cand);
+        pickedIds.add(cand.id);
+      }
+    }
+  }
+  for (const m of sorted) {
+    if (picked.length >= maxCount) break;
+    if (!pickedIds.has(m.id)) {
+      picked.push(m);
+      pickedIds.add(m.id);
+    }
+  }
+  gameState.freeManagers = picked;
+}
+
+/**
+ * フリーコーチ候補を適正人数（デフォルト8名）へバランス調整
+ */
+function trimFreeCoachesToPoolSize(club, category, maxCount = 8) {
+  if (!gameState.freeCoaches || !Array.isArray(gameState.freeCoaches[category])) return;
+  if (gameState.freeCoaches[category].length <= maxCount) return;
+  const playerClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const clubRep = playerClub ? Number(playerClub.reputation || 4000) : 4000;
+  const normalized = gameState.freeCoaches[category]
+    .filter(Boolean)
+    .map(c => (typeof ensureCoachStats === 'function' ? ensureCoachStats(c) : c));
+  const isHireable = (co) => {
+    const s = co.stats || { coaching: 70, youthDev: 70, analysis: 70 };
+    const avg = (s.coaching + s.youthDev + s.analysis) / 3;
+    const req = avg >= 80 ? 5200 : (avg >= 72 ? 3800 : 0);
+    return clubRep >= req;
+  };
+  const sumStat = (co) => {
+    const s = co.stats || { coaching: 70, youthDev: 70, analysis: 70 };
+    return s.coaching + s.youthDev + s.analysis;
+  };
+  const sorted = [...normalized].sort((a, b) => (Number(isHireable(b)) - Number(isHireable(a))) || (sumStat(b) - sumStat(a)));
+  const picked = [];
+  const pickedIds = new Set();
+  const specs = ['実戦指導型', '若手育成型', '戦術分析型'];
+  for (let round = 0; round < 3 && picked.length < maxCount; round++) {
+    for (const sp of specs) {
+      if (picked.length >= maxCount) break;
+      const cand = sorted.find(c => !pickedIds.has(c.id) && (c.specialty || '') === sp);
+      if (cand) {
+        picked.push(cand);
+        pickedIds.add(cand.id);
+      }
+    }
+  }
+  for (const c of sorted) {
+    if (picked.length >= maxCount) break;
+    if (!pickedIds.has(c.id)) {
+      picked.push(c);
+      pickedIds.add(c.id);
+    }
+  }
+  gameState.freeCoaches[category] = picked;
+}
+
+/**
+ * 監督候補をリワード特典で再探索（直前候補・直近履歴・全クラブ在任監督との被りを徹底回避）
+ */
+function rerollFreeManagersForClub(club) {
+  const playerClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const clubRep = playerClub ? Number(playerClub.reputation || 4000) : 4000;
+  const prevList = Array.isArray(gameState.freeManagers) ? gameState.freeManagers : [];
+  const targetCount = 10;
+
+  if (!Array.isArray(gameState._recentRerolledManagerNames)) {
+    gameState._recentRerolledManagerNames = [];
+  }
+  const usedNames = new Set();
+  // 全クラブの在任監督名を除外
+  const allClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  for (const c of allClubs) {
+    if (c && c.manager) {
+      if (c.manager.name) usedNames.add(c.manager.name);
+      if (c.manager.fullName) usedNames.add(c.manager.fullName);
+    }
+  }
+  // 直前のフリー候補＋直近リロール履歴を除外（被り防止）
+  const prevNames = [];
+  for (const m of prevList) {
+    if (!m) continue;
+    if (m.name) { usedNames.add(m.name); prevNames.push(m.name); }
+    if (m.fullName) usedNames.add(m.fullName);
+  }
+  for (const oldName of gameState._recentRerolledManagerNames) {
+    if (oldName) usedNames.add(oldName);
+  }
+
+  // クラブ格に見合ったランク配分（上振れ1名枠を自然に含める）
+  let rankPlan;
+  if (clubRep >= 7000) {
+    rankPlan = ['S', 'S', 'A', 'A', 'A', 'B', 'B', 'S', 'A', 'B'];
+  } else if (clubRep >= 5000) {
+    rankPlan = ['S', 'A', 'A', 'A', 'B', 'B', 'B', 'C', 'A', 'B'];
+  } else if (clubRep >= 3200) {
+    rankPlan = ['A', 'A', 'B', 'B', 'B', 'B', 'C', 'C', 'B', 'A'];
+  } else {
+    rankPlan = ['A', 'B', 'B', 'B', 'B', 'C', 'C', 'C', 'B', 'C'];
+  }
+
+  const formPool = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '3-4-3', '4-1-2-3', '5-3-2', '4-3-1-2'];
+  const tacPool = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
+  const specPool = ['戦術の鬼', '人心掌握', '育成の名匠', '規律重視'];
+  const natPool = ['England', 'Spain', 'Italy', 'Germany', 'France', 'Portugal', 'Netherlands', 'Argentina', 'Croatia', 'Belgium', 'Japan'];
+  const shuffleCopy = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  const forms = shuffleCopy(formPool);
+  const tacs = shuffleCopy(tacPool);
+  const specs = shuffleCopy(specPool);
+  const db = (typeof MANAGERS_DATABASE !== 'undefined' && Array.isArray(MANAGERS_DATABASE) && MANAGERS_DATABASE.length > 0)
+    ? MANAGERS_DATABASE
+    : [{ nationality: 'England', age: 44, preferredFormation: '4-3-3', preferredTactic: 'possession', weeklyWage: 80, bio: '現代的な戦術眼と指導力でチームを牽引する指揮官。' }];
+
+  const nextList = [];
+  for (let i = 0; i < targetCount; i++) {
+    const rank = rankPlan[i % rankPlan.length];
+    const dynSpec = specs[i % specs.length];
+    const dynForm = forms[i % forms.length];
+    const dynTac = tacs[i % tacs.length];
+    const dynNat = natPool[randInt(0, natPool.length - 1)];
+    const rankStatRange = { S: [81, 88], A: [73, 81], B: [65, 73], C: [56, 65] }[rank] || [66, 73];
+    const rankWageRange = { S: [95, 135], A: [54, 86], B: [25, 48], C: [10, 24] }[rank] || [26, 48];
+    const baseStat = randInt(rankStatRange[0], rankStatRange[1]);
+    const isHighlight = i === 0;
+    const bonus = isHighlight ? 2 : 0;
+    const dynStats = {
+      tactics: clamp(baseStat + bonus + randInt(-4, 5) + (dynSpec === '戦術の鬼' ? 5 : 0), 48, 95),
+      motivation: clamp(baseStat + bonus + randInt(-4, 5) + (dynSpec === '人心掌握' ? 5 : 0), 48, 95),
+      development: clamp(baseStat + bonus + randInt(-4, 5) + (dynSpec === '育成の名匠' ? 5 : 0), 48, 95),
+      discipline: clamp(baseStat + bonus + randInt(-4, 5) + (dynSpec === '規律重視' ? 5 : 0), 48, 95)
+    };
+    const tpl = db[(i + randInt(0, db.length - 1)) % db.length];
+    const created = createManager({
+      ...tpl,
+      rank,
+      weeklyWage: randInt(rankWageRange[0], rankWageRange[1]),
+      nationality: dynNat,
+      age: randInt(36, 58),
+      preferredFormation: dynForm,
+      preferredTactic: dynTac,
+      specialty: dynSpec,
+      stats: dynStats,
+      bio: `${dynForm}を軸に${dynSpec}として評価を高める新候補。`,
+      contractYears: 3
+    }, null, usedNames);
+    if (created) {
+      if (created.name) usedNames.add(created.name);
+      if (created.fullName) usedNames.add(created.fullName);
+      nextList.push(created);
+    }
+  }
+
+  gameState._recentRerolledManagerNames = [...prevNames, ...gameState._recentRerolledManagerNames].slice(0, 24);
+  gameState.freeManagers = nextList;
+  return nextList;
+}
+
+/**
+ * コーチ候補をリワード特典で再探索（部門別・直前候補との被り回避＋得意型均等分散）
+ */
+function rerollFreeCoachesForCategory(club, category) {
+  const playerClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const clubRep = playerClub ? Number(playerClub.reputation || 4000) : 4000;
+  if (!gameState.freeCoaches || typeof gameState.freeCoaches !== 'object') {
+    gameState.freeCoaches = { attacking: [], defending: [], goalkeeping: [], fitness: [] };
+  }
+  const prevList = Array.isArray(gameState.freeCoaches[category]) ? gameState.freeCoaches[category] : [];
+  const targetCount = 8;
+
+  if (!gameState._recentRerolledCoachNames || typeof gameState._recentRerolledCoachNames !== 'object') {
+    gameState._recentRerolledCoachNames = {};
+  }
+  const recentHist = Array.isArray(gameState._recentRerolledCoachNames[category]) ? gameState._recentRerolledCoachNames[category] : [];
+
+  const usedNames = new Set();
+  const allClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  for (const c of allClubs) {
+    if (!c || !c.coaches) continue;
+    for (const catKey of ['attacking', 'defending', 'goalkeeping', 'fitness']) {
+      const val = c.coaches[catKey];
+      const arr = Array.isArray(val) ? val : (val ? [val] : []);
+      arr.forEach(co => {
+        if (!co) return;
+        if (co.name) usedNames.add(co.name);
+        if (co.fullName) usedNames.add(co.fullName);
+      });
+    }
+  }
+  const prevNames = [];
+  for (const co of prevList) {
+    if (!co) continue;
+    if (co.name) { usedNames.add(co.name); prevNames.push(co.name); }
+    if (co.fullName) usedNames.add(co.fullName);
+  }
+  for (const oldName of recentHist) {
+    if (oldName) usedNames.add(oldName);
+  }
+
+  let rankPlan;
+  if (clubRep >= 5500) {
+    rankPlan = ['S', 'A', 'A', 'B', 'B', 'A', 'S', 'B'];
+  } else if (clubRep >= 3800) {
+    rankPlan = ['A', 'A', 'B', 'B', 'B', 'C', 'A', 'B'];
+  } else {
+    rankPlan = ['A', 'B', 'B', 'B', 'C', 'C', 'B', 'C'];
+  }
+
+  const focusOrder = ['coaching', 'youthDev', 'analysis'];
+  const natPool = ['England', 'Spain', 'Italy', 'Germany', 'France', 'Portugal', 'Netherlands', 'Brazil', 'Argentina', 'Japan'];
+  const db = (typeof COACHES_DATABASE !== 'undefined' && Array.isArray(COACHES_DATABASE[category]) && COACHES_DATABASE[category].length > 0)
+    ? COACHES_DATABASE[category]
+    : [{ rank: 'B', nationality: 'England', age: 42, weeklyWage: 20 }];
+
+  const nextList = [];
+  for (let i = 0; i < targetCount; i++) {
+    const rank = rankPlan[i % rankPlan.length];
+    const focus = focusOrder[i % focusOrder.length];
+    const nat = natPool[randInt(0, natPool.length - 1)];
+    const wageRange = { S: [34, 52], A: [22, 35], B: [12, 22], C: [6, 13] }[rank] || [12, 22];
+    const tpl = db[(i + randInt(0, db.length - 1)) % db.length];
+    const created = createCoach({
+      ...tpl,
+      rank,
+      focus,
+      stats: null,
+      nationality: nat,
+      age: randInt(34, 56),
+      weeklyWage: randInt(wageRange[0], wageRange[1]),
+      contractYears: randInt(2, 3)
+    }, category, usedNames);
+    if (created) {
+      if (created.name) usedNames.add(created.name);
+      if (created.fullName) usedNames.add(created.fullName);
+      nextList.push(created);
+    }
+  }
+
+  gameState._recentRerolledCoachNames[category] = [...prevNames, ...recentHist].slice(0, 20);
+  gameState.freeCoaches[category] = nextList;
+  return nextList;
+}
+
 function openManagerHireModal() {
   const modal = document.getElementById('manager-hire-modal');
   const body = document.getElementById('manager-modal-body');
@@ -36177,7 +36484,10 @@ function openManagerHireModal() {
     titleEl.textContent = currentMgr ? '監督 交代' : '監督 招聘';
   }
 
-  const freeList = (gameState.freeManagers || []).map(m => typeof ensureManagerRankAndStats === 'function' ? ensureManagerRankAndStats(m) : m);
+  if (typeof trimFreeManagersToPoolSize === 'function') {
+    trimFreeManagersToPoolSize(club, 10);
+  }
+  let freeList = (gameState.freeManagers || []).map(m => typeof ensureManagerRankAndStats === 'function' ? ensureManagerRankAndStats(m) : m);
   if (freeList.length === 0) {
     body.innerHTML = `
       <div class="mono text-muted" style="padding: 30px 20px; text-align: center;">
@@ -36187,8 +36497,10 @@ function openManagerHireModal() {
   } else {
     const clubRep = club ? (club.reputation || 4000) : 4000;
     let specFilter = 'ALL';
+    const MAX_MGR_REROLLS = 2;
 
     const renderList = () => {
+      freeList = (gameState.freeManagers || []).map(m => typeof ensureManagerRankAndStats === 'function' ? ensureManagerRankAndStats(m) : m);
       const avgOf = (m) => {
         const s = m.stats || { tactics: 70, motivation: 70, development: 70, discipline: 70 };
         return s.tactics + s.motivation + s.development + s.discipline;
@@ -36213,6 +36525,15 @@ function openManagerHireModal() {
           </div>
         </div>
       `;
+
+      const usedMgrRerolls = Number(gameState.managerRerollCount || 0);
+      const remMgrRerolls = Math.max(0, MAX_MGR_REROLLS - usedMgrRerolls);
+      const mgrRerollLabel = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
+        ? AppMonetization.getRewardActionLabel(`候補を入れ替える (残${remMgrRerolls}/${MAX_MGR_REROLLS})`)
+        : `広告で候補を入れ替える (残${remMgrRerolls}/${MAX_MGR_REROLLS})`;
+      const mgrRerollBarHtml = remMgrRerolls > 0
+        ? `<div class="sponsor-reroll-bar"><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-manager-reroll">${mgrRerollLabel}</button></div>`
+        : '';
 
       const specList = ['ALL', '戦術の鬼', '人心掌握', '育成の名匠', '規律重視'];
       const filterHtml = `
@@ -36270,7 +36591,29 @@ function openManagerHireModal() {
         </div>
       `;
 
-      body.innerHTML = noteHtml + filterHtml + cardsHtml;
+      body.innerHTML = noteHtml + mgrRerollBarHtml + filterHtml + cardsHtml;
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+
+      const rerollMgrBtn = body.querySelector('#btn-reward-manager-reroll');
+      if (rerollMgrBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+        rerollMgrBtn.addEventListener('click', () => {
+          if (Number(gameState.managerRerollCount || 0) >= MAX_MGR_REROLLS) return;
+          AppMonetization.claimRewardedBenefit('manager_reroll', (res) => {
+            gameState.managerRerollCount = Number(gameState.managerRerollCount || 0) + 1;
+            rerollFreeManagersForClub(club);
+            specFilter = 'ALL';
+            if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+              saveGameToStorage(true);
+            }
+            if (typeof showToast === 'function') {
+              showToast(res && res.skippedAd ? '監督候補を新しく入れ替えました' : '特典適用：監督候補を新しく入れ替えました', 'success');
+            }
+            if (!modal.classList.contains('hidden')) {
+              renderList();
+            }
+          }, { triggerEl: rerollMgrBtn });
+        });
+      }
 
       body.querySelectorAll('.btn-mgr-rank-filter').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -36668,7 +37011,10 @@ function openCoachHireModal(category, slotIndex) {
   const currentBuyoutFee = (currentCoach && !gameState.pendingInitialStaffSetup && typeof getCoachBuyoutFee === 'function')
     ? getCoachBuyoutFee(currentCoach)
     : 0;
-  const list = (gameState.freeCoaches[category] || []).map(c => typeof ensureCoachStats === 'function' ? ensureCoachStats(c) : c);
+  if (typeof trimFreeCoachesToPoolSize === 'function') {
+    trimFreeCoachesToPoolSize(club, category, 8);
+  }
+  let list = (gameState.freeCoaches[category] || []).map(c => typeof ensureCoachStats === 'function' ? ensureCoachStats(c) : c);
   if (list.length === 0) {
     body.innerHTML = `
       <div class="mono text-muted text-center" style="padding: 24px;">
@@ -36679,7 +37025,9 @@ function openCoachHireModal(category, slotIndex) {
     if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
   } else {
     let coachSpecFilter = 'ALL';
+    const MAX_COACH_REROLLS = 2;
     const renderCoachList = () => {
+      list = (gameState.freeCoaches[category] || []).map(c => typeof ensureCoachStats === 'function' ? ensureCoachStats(c) : c);
       const isHireableCoach = (co) => {
         const s = co.stats || { coaching: 70, youthDev: 70, analysis: 70 };
         const avg = (s.coaching + s.youthDev + s.analysis) / 3;
@@ -36708,7 +37056,15 @@ function openCoachHireModal(category, slotIndex) {
           </div>
         </div>
       `;
-      const filterBar = noteHtml + `
+      const usedCoachRerolls = Number((gameState.coachRerollCountByCategory && gameState.coachRerollCountByCategory[category]) || 0);
+      const remCoachRerolls = Math.max(0, MAX_COACH_REROLLS - usedCoachRerolls);
+      const coachRerollLabel = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
+        ? AppMonetization.getRewardActionLabel(`候補を入れ替える (残${remCoachRerolls}/${MAX_COACH_REROLLS})`)
+        : `広告で候補を入れ替える (残${remCoachRerolls}/${MAX_COACH_REROLLS})`;
+      const coachRerollBarHtml = remCoachRerolls > 0
+        ? `<div class="sponsor-reroll-bar"><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-coach-reroll">${coachRerollLabel}</button></div>`
+        : '';
+      const filterBar = noteHtml + coachRerollBarHtml + `
         <div class="mgr-filter-bar" style="margin-top:0;">
           ${specs.map(sp => `
             <button type="button" class="btn btn-sm mono ${coachSpecFilter === sp ? 'btn-primary' : 'btn-secondary'} btn-coach-spec-filter" data-spec="${sp}">
@@ -36755,6 +37111,33 @@ function openCoachHireModal(category, slotIndex) {
         `;
       }).join('') + `</div>`;
       body.innerHTML = filterBar + cards;
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+
+      const rerollCoachBtn = body.querySelector('#btn-reward-coach-reroll');
+      if (rerollCoachBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+        rerollCoachBtn.addEventListener('click', () => {
+          const curUsed = Number((gameState.coachRerollCountByCategory && gameState.coachRerollCountByCategory[category]) || 0);
+          if (curUsed >= MAX_COACH_REROLLS) return;
+          AppMonetization.claimRewardedBenefit('coach_reroll', (res) => {
+            if (!gameState.coachRerollCountByCategory || typeof gameState.coachRerollCountByCategory !== 'object') {
+              gameState.coachRerollCountByCategory = {};
+            }
+            gameState.coachRerollCountByCategory[category] = Number(gameState.coachRerollCountByCategory[category] || 0) + 1;
+            rerollFreeCoachesForCategory(club, category);
+            coachSpecFilter = 'ALL';
+            if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+              saveGameToStorage(true);
+            }
+            if (typeof showToast === 'function') {
+              showToast(res && res.skippedAd ? `${label}コーチ候補を新しく入れ替えました` : `特典適用：${label}コーチ候補を新しく入れ替えました`, 'success');
+            }
+            if (!modal.classList.contains('hidden')) {
+              renderCoachList();
+            }
+          }, { triggerEl: rerollCoachBtn });
+        });
+      }
+
       body.querySelectorAll('.btn-coach-spec-filter').forEach(btn => {
         btn.addEventListener('click', (e) => {
           coachSpecFilter = e.currentTarget.dataset.spec || 'ALL';
@@ -39825,6 +40208,8 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         AppMonetization.claimRewardedBenefit('sponsor_reroll', (res) => {
           if (!gameState.sponsorRerollCountBySlot || typeof gameState.sponsorRerollCountBySlot !== 'object') {
             gameState.sponsorRerollCountBySlot = {};
+  gameState.managerRerollCount = 0;
+  gameState.coachRerollCountByCategory = {};
           }
           gameState.sponsorRerollCountBySlot[slotKey] = Number(gameState.sponsorRerollCountBySlot[slotKey] || 0) + 1;
           if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
@@ -41471,6 +41856,8 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
   gameState.sponsorRerollCountBySlot = {};
+  gameState.managerRerollCount = 0;
+  gameState.coachRerollCountByCategory = {};
   gameState.bonusYouthScoutSlotsSeason = 0;
   gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.managerWishes = null;
@@ -58362,6 +58749,8 @@ function acceptGmJobOffer(targetClubId) {
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
   gameState.sponsorRerollCountBySlot = {};
+  gameState.managerRerollCount = 0;
+  gameState.coachRerollCountByCategory = {};
   gameState.bonusYouthScoutSlotsSeason = 0;
   gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.pendingBoardCrisis = false;
@@ -60890,9 +61279,12 @@ function renderClubIdentityModal() {
 
   const embCatalog = (typeof EMBLEM_PARTS_CATALOG !== 'undefined' && EMBLEM_PARTS_CATALOG) ? EMBLEM_PARTS_CATALOG : { shapes: [], patterns: [], motifs: [], banners: [] };
   const kitCatalog = (typeof KIT_PARTS_CATALOG !== 'undefined' && KIT_PARTS_CATALOG) ? KIT_PARTS_CATALOG : { patterns: [], collars: [], sleeves: [] };
-  const ownersShapeIds = new Set(['laurel-circle', 'crown-shield']);
-  const ownersEmbPatIds = new Set(['checkers', 'cross', 'saltire']);
-  const ownersKitPatIds = new Set(['checkers', 'cross', 'sash-diagonal']);
+  const ownersShapeIds = new Set(['laurel-circle', 'crown-shield', 'wing-shield', 'royal-crest', 'star-wreath']);
+  const ownersEmbPatIds = new Set(['checkers', 'cross', 'saltire', 'sunburst', 'argyle', 'royal-stripes', 'double-chevron']);
+  const ownersMotifIds = new Set(['twin-lions', 'imperial-eagle', 'golden-wings', 'royal-orb']);
+  const ownersKitPatIds = new Set(['checkers', 'cross', 'sash-diagonal', 'argyle', 'lightning', 'royal-stripes', 'dual-sash', 'herringbone']);
+  const ownersCollarIds = new Set(['double-trim']);
+  const ownersSleeveIds = new Set(['royal-cuff']);
   const renderPartLockTag = (locked) => locked ? '<span class="ci-owners-lock mono">限定</span>' : '';
 
   let rowsHtml = '';
@@ -60915,10 +61307,11 @@ function renderClubIdentityModal() {
     }).join('');
     const motifChips = embCatalog.motifs.map(m => {
       const sel = emb.motif === m.id;
+      const locked = !isOwners && ownersMotifIds.has(m.id);
       const thumb = typeof getClubEmblemSvgFromConfig === 'function'
         ? getClubEmblemSvgFromConfig({ ...emb, motif: m.id, banner: 'none' }, 26, '')
         : '';
-      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.motif" data-value="${m.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${m.label}</span></button>`;
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="emblem.motif" data-value="${m.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${thumb}<span>${m.label}</span>${renderPartLockTag(locked)}</button>`;
     }).join('');
     const bannerChips = embCatalog.banners.map(b => {
       const sel = emb.banner === b.id;
@@ -60996,11 +61389,13 @@ function renderClubIdentityModal() {
     }).join('');
     const collarChips = kitCatalog.collars.map(c => {
       const sel = sideKit.collar === c.id;
-      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.collar" data-value="${c.id}" ${editable ? '' : 'disabled'}>${c.label}</button>`;
+      const locked = !isOwners && ownersCollarIds.has(c.id);
+      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="${sideKey}.collar" data-value="${c.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${c.label}${renderPartLockTag(locked)}</button>`;
     }).join('');
     const sleeveChips = kitCatalog.sleeves.map(s => {
       const sel = sideKit.sleeve === s.id;
-      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.sleeve" data-value="${s.id}" ${editable ? '' : 'disabled'}>${s.label}</button>`;
+      const locked = !isOwners && ownersSleeveIds.has(s.id);
+      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="${sideKey}.sleeve" data-value="${s.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${s.label}${renderPartLockTag(locked)}</button>`;
     }).join('');
 
     const awayCopyBar = (subtab === 'away' && editable)
@@ -61188,9 +61583,12 @@ function bindClubIdentityModalEvents() {
         return pick(cands.length > 0 ? cands : pal);
       };
       const isOwnersRand = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
-      const lockedShapes = new Set(['laurel-circle', 'crown-shield']);
-      const lockedEmbPats = new Set(['checkers', 'cross', 'saltire']);
-      const lockedKitPats = new Set(['checkers', 'cross', 'sash-diagonal']);
+      const lockedShapes = new Set(['laurel-circle', 'crown-shield', 'wing-shield', 'royal-crest', 'star-wreath']);
+      const lockedEmbPats = new Set(['checkers', 'cross', 'saltire', 'sunburst', 'argyle', 'royal-stripes', 'double-chevron']);
+      const lockedMotifs = new Set(['twin-lions', 'imperial-eagle', 'golden-wings', 'royal-orb']);
+      const lockedKitPats = new Set(['checkers', 'cross', 'sash-diagonal', 'argyle', 'lightning', 'royal-stripes', 'dual-sash', 'herringbone']);
+      const lockedCollars = new Set(['double-trim']);
+      const lockedSleeves = new Set(['royal-cuff']);
       const st = _clubIdentityDraft.subtab;
       if (st === 'emblem' && typeof EMBLEM_PARTS_CATALOG !== 'undefined') {
         const pCol = pick(pal);
@@ -61198,9 +61596,10 @@ function bindClubIdentityModalEvents() {
         const aCol = pick(pal.filter(c => c !== pCol));
         const shapePool = isOwnersRand ? EMBLEM_PARTS_CATALOG.shapes : EMBLEM_PARTS_CATALOG.shapes.filter(x => !lockedShapes.has(x.id));
         const patPool = isOwnersRand ? EMBLEM_PARTS_CATALOG.patterns : EMBLEM_PARTS_CATALOG.patterns.filter(x => !lockedEmbPats.has(x.id));
+        const motifPool = isOwnersRand ? EMBLEM_PARTS_CATALOG.motifs : EMBLEM_PARTS_CATALOG.motifs.filter(x => !lockedMotifs.has(x.id));
         _clubIdentityDraft.emblem.shape = pick(shapePool.length ? shapePool : EMBLEM_PARTS_CATALOG.shapes).id;
         _clubIdentityDraft.emblem.pattern = pick(patPool.length ? patPool : EMBLEM_PARTS_CATALOG.patterns).id;
-        _clubIdentityDraft.emblem.motif = pick(EMBLEM_PARTS_CATALOG.motifs).id;
+        _clubIdentityDraft.emblem.motif = pick(motifPool.length ? motifPool : EMBLEM_PARTS_CATALOG.motifs).id;
         _clubIdentityDraft.emblem.banner = pick(EMBLEM_PARTS_CATALOG.banners).id;
         _clubIdentityDraft.emblem.primaryColor = pCol;
         _clubIdentityDraft.emblem.secondaryColor = sCol;
@@ -61221,14 +61620,16 @@ function bindClubIdentityModalEvents() {
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
         const kitPatPool = isOwnersRand ? KIT_PARTS_CATALOG.patterns : KIT_PARTS_CATALOG.patterns.filter(x => !lockedKitPats.has(x.id));
+        const collarPool = isOwnersRand ? KIT_PARTS_CATALOG.collars : KIT_PARTS_CATALOG.collars.filter(x => !lockedCollars.has(x.id));
+        const sleevePool = isOwnersRand ? KIT_PARTS_CATALOG.sleeves : KIT_PARTS_CATALOG.sleeves.filter(x => !lockedSleeves.has(x.id));
         side.primary = pCol;
         side.secondary = sCol;
         side.accent = aCol;
         side.shortsColor = Math.random() < 0.65 ? sCol : pCol;
         side.socksColor = Math.random() < 0.7 ? pCol : sCol;
         side.pattern = pick(kitPatPool.length ? kitPatPool : KIT_PARTS_CATALOG.patterns).id;
-        side.collar = pick(KIT_PARTS_CATALOG.collars).id;
-        side.sleeve = pick(KIT_PARTS_CATALOG.sleeves).id;
+        side.collar = pick(collarPool.length ? collarPool : KIT_PARTS_CATALOG.collars).id;
+        side.sleeve = pick(sleevePool.length ? sleevePool : KIT_PARTS_CATALOG.sleeves).id;
       }
       renderClubIdentityModal();
       return;

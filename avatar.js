@@ -709,7 +709,7 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   if (roleType === 'player') {
     const patternSeed = avatarHashString(`${kitMain}|${kitAccent}`) % 4;
     const pName = kitPattern || '';
-    if (pName === 'stripes-vertical' || pName === 'pinstripes' || (!pName && patternSeed === 1)) {
+    if (pName === 'stripes-vertical' || pName === 'pinstripes' || pName === 'royal-stripes' || (!pName && patternSeed === 1)) {
       // 縦ストライプ
       set(kitAccent);
       for (const sx of [10, 16, 22, 28, 34]) {
@@ -720,7 +720,7 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
       set(kitAccent);
       px(6, 43, 36, 2);
       if (pName !== 'chest-band') px(4, 46, 40, 1);
-    } else if (pName === 'sash-diagonal' || pName === 'chevron' || (!pName && patternSeed === 3)) {
+    } else if (pName === 'sash-diagonal' || pName === 'dual-sash' || pName === 'chevron' || pName === 'herringbone' || pName === 'lightning' || (!pName && patternSeed === 3)) {
       // 斜めサッシュ / シェブロン風
       set(kitAccent);
       px(14, 40, 4, 2);
@@ -736,7 +736,7 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
     } else if (pName === 'halves-horizontal') {
       set(kitAccent);
       px(4, 44, 40, 4);
-    } else if (pName === 'checkers') {
+    } else if (pName === 'checkers' || pName === 'argyle') {
       set(kitAccent);
       for (let cx = 8; cx < 40; cx += 6) {
         px(cx, 42, 3, 2);
@@ -1672,7 +1672,7 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   px(19, 27, 10, 2);
   px(20, 29, 8, 1);
   px(22, 30, 4, 2);
-  if (kitPat === 'stripes-vertical' || kitPat === 'pinstripes') {
+  if (kitPat === 'stripes-vertical' || kitPat === 'pinstripes' || kitPat === 'royal-stripes') {
     for (const sx of [14, 20, 26, 32]) px(sx, 31, kitPat === 'pinstripes' ? 1 : 2, 23);
   } else if (kitPat === 'hoops' || kitPat === 'chest-band') {
     px(11, 35, 26, 3);
@@ -1681,7 +1681,7 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
     px(24, 30, 13, 24);
   } else if (kitPat === 'halves-horizontal') {
     px(11, 42, 26, 12);
-  } else if (kitPat === 'sash-diagonal') {
+  } else if (kitPat === 'sash-diagonal' || kitPat === 'dual-sash' || kitPat === 'lightning') {
     px(14, 30, 4, 5); px(18, 35, 4, 5); px(22, 40, 4, 5); px(26, 45, 4, 9);
   } else if (kitPat === 'solid') {
     // 無地時は襟と袖トリムのみ強調
@@ -3053,20 +3053,27 @@ const KIT_PARTS_CATALOG = {
     { id: 'chevron', label: 'V字シェブロン' },
     { id: 'cross', label: 'クロス十字' },
     { id: 'checkers', label: '市松チェッカー' },
-    { id: 'ring', label: '首裾リング' }
+    { id: 'ring', label: '首裾リング' },
+    { id: 'argyle', label: 'アーガイル' },
+    { id: 'lightning', label: 'ライトニング' },
+    { id: 'royal-stripes', label: '金縁ストライプ' },
+    { id: 'dual-sash', label: 'ダブルサッシュ' },
+    { id: 'herringbone', label: 'ヘリンボーン' }
   ],
   collars: [
     { id: 'crew', label: '丸首リブ' },
     { id: 'vneck', label: 'Vネック' },
     { id: 'polo', label: '襟付きポロ' },
     { id: 'mandarin', label: 'スタンドカラー' },
-    { id: 'lace', label: 'クラシック切込' }
+    { id: 'lace', label: 'クラシック切込' },
+    { id: 'double-trim', label: 'ダブルトリム襟' }
   ],
   sleeves: [
     { id: 'standard', label: '標準' },
     { id: 'cuff', label: '太袖リブ' },
     { id: 'raglan', label: 'ラグラン袖' },
-    { id: 'stripe', label: '袖ライン' }
+    { id: 'stripe', label: '袖ライン' },
+    { id: 'royal-cuff', label: '金線太袖リブ' }
   ]
 };
 
@@ -3338,6 +3345,54 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
       <path d="M58 223 Q120 233.5 182 223" fill="none" stroke="${spec.secondary}" stroke-width="3.6" opacity="0.92"/>
       <path d="M58 217.5 Q120 228 182 217.5" fill="none" stroke="${spec.accent}" stroke-width="1.6" opacity="0.9"/>
     `;
+  } else if (spec.pattern === 'argyle') {
+    // 名門クラシック・アーガイルダイヤ格子＋極細アクセントクロス
+    const dPaths = [];
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 5; col++) {
+        const cx = 60 + col * 30 + (row % 2 === 0 ? 0 : 15);
+        const cy = 36 + row * 32;
+        dPaths.push(`<polygon points="${cx},${cy - 15} ${cx + 15},${cy} ${cx},${cy + 15} ${cx - 15},${cy}" fill="${spec.secondary}" opacity="0.88"/>`);
+      }
+    }
+    patternHtml = `
+      ${dPaths.join('')}
+      <path d="M50 38 L190 186 M80 22 L195 144 M50 102 L176 236 M190 38 L50 186 M160 22 L45 144 M190 102 L64 236" stroke="${spec.accent}" stroke-width="1.4" opacity="0.72"/>
+    `;
+    sidePanelFill = spec.primary;
+    sidePanelOpacity = 0.88;
+  } else if (spec.pattern === 'lightning') {
+    // 90s名作風シャープ・ジグザグ稲妻パターン＋アクセントエッジ
+    const bands = [48, 92, 136, 180].map(y => `
+      <path d="M44 ${y} L72 ${y - 16} L96 ${y + 8} L120 ${y - 16} L144 ${y + 8} L168 ${y - 16} L196 ${y} L196 ${y + 15} L168 ${y - 1} L144 ${y + 23} L120 ${y - 1} L96 ${y + 23} L72 ${y - 1} L44 ${y + 15} Z" fill="${spec.secondary}" opacity="0.93"/>
+      <path d="M44 ${y + 16.5} L72 ${y + 0.5} L96 ${y + 24.5} L120 ${y + 0.5} L144 ${y + 24.5} L168 ${y + 0.5} L196 ${y + 16.5}" fill="none" stroke="${spec.accent}" stroke-width="1.8" opacity="0.88"/>
+    `).join('');
+    patternHtml = bands;
+  } else if (spec.pattern === 'royal-stripes') {
+    // 王道縦ストライプ＋全ライン両縁に極細アクセント金線
+    const stripeXs = [41, 77, 113, 149, 185];
+    patternHtml = stripeXs.map(x => `
+      <rect x="${x}" y="20" width="14" height="224" fill="${spec.secondary}"/>
+      <rect x="${x - 2}" y="20" width="1.6" height="224" fill="${spec.accent}" opacity="0.92"/>
+      <rect x="${x + 14.4}" y="20" width="1.6" height="224" fill="${spec.accent}" opacity="0.92"/>
+    `).join('');
+  } else if (spec.pattern === 'dual-sash') {
+    // 2本平行斜めサッシュ＋中央極細アクセントライン
+    patternHtml = `
+      <polygon points="48,22 72,20 176,222 152,234" fill="${spec.secondary}"/>
+      <polygon points="84,20 108,20 202,204 184,218" fill="${spec.secondary}"/>
+      <line x1="78" y1="20" x2="180" y2="218" stroke="${spec.accent}" stroke-width="2.6" opacity="0.94"/>
+    `;
+  } else if (spec.pattern === 'herringbone') {
+    // 欧州名門ジャカード風・連続立体ヘリンボーンV字織り
+    const chevrons = [46, 74, 102, 130, 158, 186, 214].map((y, idx) => `
+      <path d="M48 ${y} L120 ${y + 24} L192 ${y} L192 ${y + 11} L120 ${y + 35} L48 ${y + 11} Z" fill="${spec.secondary}" opacity="${idx % 2 === 0 ? '0.92' : '0.58'}"/>
+    `).join('');
+    patternHtml = `
+      ${chevrons}
+      <path d="M48 72 L120 96 L192 72" fill="none" stroke="${spec.accent}" stroke-width="2" opacity="0.9"/>
+      <path d="M48 128 L120 152 L192 128" fill="none" stroke="${spec.accent}" stroke-width="2" opacity="0.9"/>
+    `;
   } else {
     // solid: 純粋な無地（余計な縦線や柄を一切入れず、生地の立体陰影のみで魅せる）
     patternHtml = '';
@@ -3350,7 +3405,7 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     leftCuffColor = spec.primary;
     rightCuffColor = spec.primary;
   }
-  const cuffMainWidth = spec.sleeve === 'cuff' ? 8.2 : 4.0;
+  const cuffMainWidth = (spec.sleeve === 'cuff' || spec.sleeve === 'royal-cuff') ? 8.2 : 4.0;
   const sleeveStripeHtml = spec.sleeve === 'stripe'
     ? `
       <g opacity="0.94">
@@ -3362,7 +3417,16 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         <path d="M154 32.5 Q176 42 187 48 L213 97" fill="none" stroke="${spec.secondary}" stroke-width="2.2"/>
       </g>
     `
-    : '';
+    : (spec.sleeve === 'royal-cuff'
+      ? `
+        <g opacity="0.94">
+          <path d="M84 25 Q60 34.5 46 42 L20 92" fill="none" stroke="${spec.accent}" stroke-width="2.2"/>
+          <path d="M156 25 Q180 34.5 194 42 L220 92" fill="none" stroke="${spec.accent}" stroke-width="2.2"/>
+          <line x1="15" y1="90" x2="54" y2="108" stroke="${spec.accent}" stroke-width="2.2"/>
+          <line x1="225" y1="90" x2="186" y2="108" stroke="${spec.accent}" stroke-width="2.2"/>
+        </g>
+      `
+      : '');
   const sleeveSeamHtml = spec.sleeve === 'raglan'
     ? `
       <path d="M84 25 Q70 55 60 88" stroke="${spec.accent}" stroke-width="1.4" fill="none" opacity="0.86"/>
@@ -3436,6 +3500,16 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         <line x1="116.2" y1="53.5" x2="123.8" y2="60.5" stroke="${spec.accent}" stroke-width="1.4" stroke-linecap="round"/>
         <line x1="123.8" y1="53.5" x2="116.2" y2="60.5" stroke="${spec.accent}" stroke-width="1.4" stroke-linecap="round"/>
         <line x1="117" y1="63.5" x2="123" y2="68.5" stroke="${spec.accent}" stroke-width="1.2" stroke-linecap="round"/>
+      `;
+    } else if (spec.collar === 'double-trim') {
+      // リッチな二重装飾リブ襟（サブ＋アクセント＋深Vインサート）
+      collarHtml = `
+        <path d="M84 24.5 Q120 17 156 24.5 L120 56 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <path d="M82 25 Q120 53 158 25" fill="none" stroke="${spec.secondary}" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M84.5 25 Q120 49 155.5 25" fill="none" stroke="${spec.accent}" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M87.5 25 Q120 44.5 152.5 25" fill="none" stroke="${spec.secondary}" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+        <polygon points="116,44 124,44 120,57" fill="${spec.accent}" opacity="0.92"/>
       `;
     } else {
       // crew（すっきり二重リブ丸首）

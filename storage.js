@@ -1515,6 +1515,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         promiseEvalHistory: (gameState.promiseEvalHistory && typeof gameState.promiseEvalHistory === 'object') ? gameState.promiseEvalHistory : {},
         gmProposalBonusMatchCount: Number(gameState.gmProposalBonusMatchCount) || 0,
         sponsorRerollCountBySlot: (gameState.sponsorRerollCountBySlot && typeof gameState.sponsorRerollCountBySlot === 'object') ? gameState.sponsorRerollCountBySlot : {},
+        managerRerollCount: Number(gameState.managerRerollCount) || 0,
+        coachRerollCountByCategory: (gameState.coachRerollCountByCategory && typeof gameState.coachRerollCountByCategory === 'object') ? gameState.coachRerollCountByCategory : {},
         bonusYouthScoutSlotsSeason: Number(gameState.bonusYouthScoutSlotsSeason) || 0,
         bonusYouthScoutSlotsSeasonNum: Number(gameState.bonusYouthScoutSlotsSeasonNum) || 0,
         randomEventState: (gameState.randomEventState && typeof gameState.randomEventState === 'object') ? gameState.randomEventState : { seasonCount: 0, lastSeason: 1, cooldowns: {} },
@@ -2202,6 +2204,8 @@ function resetGameStateForLoad() {
     promiseEvalHistory: {},
     gmProposalBonusMatchCount: 0,
     sponsorRerollCountBySlot: {},
+    managerRerollCount: 0,
+    coachRerollCountByCategory: {},
     bonusYouthScoutSlotsSeason: 0,
     bonusYouthScoutSlotsSeasonNum: 0,
     randomEventState: { seasonCount: 0, lastSeason: 1, cooldowns: {} },
@@ -2965,6 +2969,8 @@ function loadGameFromStorage(targetSlot = null) {
     if (!gameState.promiseEvalHistory || typeof gameState.promiseEvalHistory !== 'object') gameState.promiseEvalHistory = {};
     if (typeof gameState.gmProposalBonusMatchCount !== 'number') gameState.gmProposalBonusMatchCount = 0;
     if (!gameState.sponsorRerollCountBySlot || typeof gameState.sponsorRerollCountBySlot !== 'object') gameState.sponsorRerollCountBySlot = {};
+    if (typeof gameState.managerRerollCount !== 'number') gameState.managerRerollCount = 0;
+    if (!gameState.coachRerollCountByCategory || typeof gameState.coachRerollCountByCategory !== 'object') gameState.coachRerollCountByCategory = {};
     if (typeof gameState.bonusYouthScoutSlotsSeason !== 'number') gameState.bonusYouthScoutSlotsSeason = 0;
     if (typeof gameState.bonusYouthScoutSlotsSeasonNum !== 'number') gameState.bonusYouthScoutSlotsSeasonNum = 0;
     if (!gameState.randomEventState || typeof gameState.randomEventState !== 'object') {

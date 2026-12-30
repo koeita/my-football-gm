@@ -628,7 +628,10 @@ const EMBLEM_PARTS_CATALOG = {
     { id: 'ribbon-crest', label: '尖頭リボン盾' },
     { id: 'octagon', label: 'オクタゴン' },
     { id: 'laurel-circle', label: '月桂冠リング' },
-    { id: 'classic-banner', label: 'フラット盾' }
+    { id: 'classic-banner', label: 'フラット盾' },
+    { id: 'wing-shield', label: 'ウィング盾' },
+    { id: 'royal-crest', label: 'ロイヤル盾' },
+    { id: 'star-wreath', label: 'スターリース' }
   ],
   patterns: [
     { id: 'solid', label: 'ソリッド' },
@@ -646,7 +649,11 @@ const EMBLEM_PARTS_CATALOG = {
     { id: 'cross', label: '十字' },
     { id: 'saltire', label: '斜め十字' },
     { id: 'checkers', label: '市松チェッカー' },
-    { id: 'center-band', label: '中央縦帯' }
+    { id: 'center-band', label: '中央縦帯' },
+    { id: 'sunburst', label: 'サンバースト' },
+    { id: 'argyle', label: 'アーガイル' },
+    { id: 'royal-stripes', label: '金線ストライプ' },
+    { id: 'double-chevron', label: 'ダブルV字' }
   ],
   motifs: [
     { id: 'star-1', label: 'ワンスター' },
@@ -679,6 +686,10 @@ const EMBLEM_PARTS_CATALOG = {
     { id: 'honeycomb', label: 'ハニカム' },
     { id: 'wave-star', label: '波と星' },
     { id: 'halo-wave', label: '輪と波' },
+    { id: 'twin-lions', label: '双獅子王冠' },
+    { id: 'imperial-eagle', label: '双頭イーグル' },
+    { id: 'golden-wings', label: '黄金の双翼' },
+    { id: 'royal-orb', label: '王冠と宝珠' },
     { id: 'none', label: 'モチーフなし' }
   ],
   banners: [
@@ -796,6 +807,33 @@ function buildEmblemShapeSpec(shape, accentColor) {
           <path d="M 20 18 L 80 18 L 80 47 L 70.5 72 L 50 87.5 L 29.5 72 L 20 47 Z" fill="none" stroke="${rimAccent}" stroke-width="1.2" stroke-opacity="0.7" stroke-linejoin="round"/>
         `
       };
+    case 'wing-shield':
+      return {
+        clip: '<path d="M 16 16 Q 50 9 84 16 L 84 52 C 84 75, 50 93, 50 93 C 50 93, 16 75, 16 52 Z"/>',
+        border: `
+          <path d="M 15 24 L 6 19 L 10 30 L 4 33 L 12 42 L 7 47 L 15 53 M 85 24 L 94 19 L 90 30 L 96 33 L 88 42 L 93 47 L 85 53" fill="none" stroke="${rimAccent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 16 16 Q 50 9 84 16 L 84 52 C 84 75, 50 93, 50 93 C 50 93, 16 75, 16 52 Z" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-opacity="0.96" stroke-linejoin="round"/>
+          <path d="M 20 20 Q 50 14 80 20 L 80 51 C 80 71, 50 87.5, 50 87.5 C 50 87.5, 20 71, 20 51 Z" fill="none" stroke="${rimAccent}" stroke-width="1.4" stroke-opacity="0.88" stroke-linejoin="round"/>
+        `
+      };
+    case 'royal-crest':
+      return {
+        clip: '<path d="M 15 22 L 28 11 L 40 19 L 50 7 L 60 19 L 72 11 L 85 22 L 85 55 C 85 77, 50 94, 50 94 C 50 94, 15 77, 15 55 Z"/>',
+        border: `
+          <path d="M 15 22 L 28 11 L 40 19 L 50 7 L 60 19 L 72 11 L 85 22 L 85 55 C 85 77, 50 94, 50 94 C 50 94, 15 77, 15 55 Z" fill="none" stroke="${rimAccent}" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M 19 24.5 L 29.5 16 L 40.5 23 L 50 13 L 59.5 23 L 70.5 16 L 81 24.5 L 81 54 C 81 73, 50 88.5, 50 88.5 C 50 88.5, 19 73, 19 54 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.92" stroke-linejoin="round"/>
+        `
+      };
+    case 'star-wreath':
+      return {
+        clip: '<circle cx="50" cy="50" r="37"/>',
+        border: `
+          <circle cx="50" cy="50" r="43.5" fill="none" stroke="${rimAccent}" stroke-width="1.5" stroke-dasharray="2.4 5.2" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="38" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-opacity="0.96"/>
+          <circle cx="50" cy="50" r="34" fill="none" stroke="${rimAccent}" stroke-width="1.4" stroke-opacity="0.9"/>
+          <polygon points="50,3 51.8,7.4 56.5,7.6 52.8,10.5 54,15 50,12.4 46,15 47.2,10.5 43.5,7.6 48.2,7.4" fill="${rimAccent}" stroke="rgba(0,0,0,0.4)" stroke-width="0.6"/>
+        `
+      };
     default:
       return {
         clip: '<path d="M 14 12 L 86 12 L 86 52 C 86 77, 50 94, 50 94 C 50 94, 14 77, 14 52 Z"/>',
@@ -891,6 +929,52 @@ function buildEmblemPatternSvg(pattern, primaryColor, secondaryColor, accentColo
         <rect x="38" y="0" width="24" height="100" fill="${secondaryColor}" opacity="0.94"/>
         <line x1="38" y1="0" x2="38" y2="100" stroke="${accentColor}" stroke-width="2" opacity="0.85"/>
         <line x1="62" y1="0" x2="62" y2="100" stroke="${accentColor}" stroke-width="2" opacity="0.85"/>
+      `;
+    case 'sunburst': {
+      const rays = [];
+      for (let i = 0; i < 12; i++) {
+        const a1 = (i * 30 - 7) * Math.PI / 180;
+        const a2 = (i * 30 + 7) * Math.PI / 180;
+        const x1 = (50 + 80 * Math.cos(a1)).toFixed(1);
+        const y1 = (50 + 80 * Math.sin(a1)).toFixed(1);
+        const x2 = (50 + 80 * Math.cos(a2)).toFixed(1);
+        const y2 = (50 + 80 * Math.sin(a2)).toFixed(1);
+        rays.push(`<polygon points="50,50 ${x1},${y1} ${x2},${y2}" fill="${i % 2 === 0 ? secondaryColor : accentColor}" opacity="${i % 2 === 0 ? '0.88' : '0.45'}"/>`);
+      }
+      return `${rays.join('')}<circle cx="50" cy="50" r="16" fill="${primaryColor}" stroke="${accentColor}" stroke-width="1.6" opacity="0.92"/>`;
+    }
+    case 'argyle': {
+      const diamonds = [];
+      for (let row = -1; row <= 4; row++) {
+        for (let col = -1; col <= 4; col++) {
+          const cx = col * 28 + (row % 2 === 0 ? 0 : 14);
+          const cy = row * 28;
+          diamonds.push(`<polygon points="${cx},${cy - 14} ${cx + 14},${cy} ${cx},${cy + 14} ${cx - 14},${cy}" fill="${secondaryColor}" opacity="0.86"/>`);
+        }
+      }
+      return `
+        ${diamonds.join('')}
+        <path d="M 0 14 L 86 100 M 28 0 L 100 72 M 0 42 L 58 100 M 56 0 L 100 44 M 100 14 L 14 100 M 72 0 L 0 72 M 100 42 L 42 100 M 44 0 L 0 44" stroke="${accentColor}" stroke-width="1.2" opacity="0.72"/>
+      `;
+    }
+    case 'royal-stripes':
+      return `
+        <rect x="17" y="0" width="14" height="100" fill="${secondaryColor}" opacity="0.94"/>
+        <rect x="43" y="0" width="14" height="100" fill="${secondaryColor}" opacity="0.94"/>
+        <rect x="69" y="0" width="14" height="100" fill="${secondaryColor}" opacity="0.94"/>
+        <line x1="17" y1="0" x2="17" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+        <line x1="31" y1="0" x2="31" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+        <line x1="43" y1="0" x2="43" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+        <line x1="57" y1="0" x2="57" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+        <line x1="69" y1="0" x2="69" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+        <line x1="83" y1="0" x2="83" y2="100" stroke="${accentColor}" stroke-width="1.6" opacity="0.9"/>
+      `;
+    case 'double-chevron':
+      return `
+        <path d="M 0 18 L 50 48 L 100 18 L 100 32 L 50 62 L 0 32 Z" fill="${secondaryColor}" opacity="0.95"/>
+        <path d="M 0 42 L 50 72 L 100 42 L 100 54 L 50 84 L 0 54 Z" fill="${secondaryColor}" opacity="0.95"/>
+        <path d="M 0 34 L 50 64 L 100 34" fill="none" stroke="${accentColor}" stroke-width="2.2" opacity="0.9"/>
+        <path d="M 0 56 L 50 86 L 100 56" fill="none" stroke="${accentColor}" stroke-width="2.2" opacity="0.9"/>
       `;
     case 'circle-center':
       return `
@@ -1110,6 +1194,31 @@ function buildEmblemMotifSvg(motif, accentColor, secondaryColor) {
         ${starPath(50, 26, 5)}
         <path d="M 36 70 C 39 78 45 81 50 81 C 55 81 61 78 64 70" fill="none" stroke="${c1}" stroke-width="2.2" stroke-linecap="round"/>
       `;
+    case 'twin-lions':
+      return `
+        ${crownTop}
+        <path d="M 32 77 C 33 70 38 66 43 68 L 46 73 L 42 82 L 35 82 Z" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.9"/>
+        <path d="M 68 77 C 67 70 62 66 57 68 L 54 73 L 58 82 L 65 82 Z" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.9"/>
+        ${starPath(50, 76, 4.4)}
+      `;
+    case 'imperial-eagle':
+      return `
+        ${crownTop}
+        <path d="M 24 70 L 38 67 L 46 73 L 50 69 L 54 73 L 62 67 L 76 70 L 66 78 L 56 76 L 50 84 L 44 76 L 34 78 Z" fill="${c1}" stroke="rgba(0,0,0,0.48)" stroke-width="0.9" stroke-linejoin="round"/>
+      `;
+    case 'golden-wings':
+      return `
+        <path d="M 24 27 L 36 22 L 45 28 L 50 23 L 55 28 L 64 22 L 76 27 L 64 33 L 50 30 L 36 33 Z" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.8"/>
+        ${starPath(50, 74, 5.2)}
+        <path d="M 31 74 C 37 78 43 80 50 80 C 57 80 63 78 69 74" fill="none" stroke="${c2}" stroke-width="1.8" stroke-linecap="round"/>
+      `;
+    case 'royal-orb':
+      return `
+        ${crownTop}
+        <circle cx="50" cy="75" r="7" fill="${c1}" stroke="rgba(0,0,0,0.5)" stroke-width="0.9"/>
+        <line x1="43" y1="75" x2="57" y2="75" stroke="${c2}" stroke-width="1.4"/>
+        <line x1="50" y1="68" x2="50" y2="82" stroke="${c2}" stroke-width="1.4"/>
+      `;
     default:
       return `${starPath(50, 26, 5.2)}${starPath(50, 75, 4.6)}`;
   }
@@ -1275,7 +1384,7 @@ function getClubEmblemSvgFromConfig(conf, size = 24, extraClass = '') {
     `;
     textHtml = `<text x="50" y="50.5" font-family="'Barlow Condensed', 'Roboto Mono', 'Arial Black', sans-serif" font-weight="800" font-size="21" letter-spacing="1.1" text-anchor="middle" dominant-baseline="central" fill="#ffffff">${code}</text>`;
   } else {
-    bannerSvg = shape === 'circle' || shape === 'laurel-circle'
+    bannerSvg = shape === 'circle' || shape === 'laurel-circle' || shape === 'star-wreath'
       ? `
         <rect x="4" y="38" width="92" height="24" fill="rgba(12, 16, 22, 0.90)"/>
         <line x1="4" y1="38.8" x2="96" y2="38.8" stroke="${bannerBorderColor}" stroke-width="1.8"/>
