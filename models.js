@@ -2675,9 +2675,9 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
 
   const potentialRoll = Math.random();
   let potential = 'B';
-  if (potentialRoll < 0.08) potential = 'S';
-  else if (potentialRoll < 0.32) potential = 'A';
-  else if (potentialRoll < 0.76) potential = 'B';
+  if (potentialRoll < 0.03) potential = 'S';
+  else if (potentialRoll < 0.17) potential = 'A';
+  else if (potentialRoll < 0.70) potential = 'B';
   else potential = 'C';
 
   const profs = generatePlayerProficiencies(pos);
@@ -4311,6 +4311,33 @@ function resolveTurnoverProfile(compCategory = 'league', options = {}) {
 }
 
 /**
+ * 左右CBスロットと選手の利き足の一致度を評価する（左CBに左利き・右CBに右利きを優先配置）
+ */
+function getCbFootCompatibilityBonus(player, slotOrLabel, slotX = null) {
+  if (!player) return 0;
+  let slotPos = null;
+  let label = '';
+  let x = slotX;
+  if (slotOrLabel && typeof slotOrLabel === 'object') {
+    slotPos = slotOrLabel.pos || null;
+    label = String(slotOrLabel.label || '').toUpperCase();
+    if (typeof slotOrLabel.x === 'number') x = slotOrLabel.x;
+  } else if (typeof slotOrLabel === 'string') {
+    label = slotOrLabel.toUpperCase();
+    if (label === 'LCB' || label === 'RCB' || label === 'CB') slotPos = 'CB';
+  }
+  if (slotPos && slotPos !== 'CB') return 0;
+  const isLeftCb = label === 'LCB' || (typeof x === 'number' && x < 45);
+  const isRightCb = label === 'RCB' || (typeof x === 'number' && x > 55);
+  if (!isLeftCb && !isRightCb) return 0;
+
+  const foot = String(player.preferredFoot || 'Right');
+  if (foot === 'Both') return 1.0;
+  if (isLeftCb) return foot === 'Left' ? 3.0 : -3.0;
+  return foot === 'Right' ? 3.0 : -3.0;
+}
+
+/**
  * スロットと選手の最適マッチング用スコア計算
  */
 function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', options = {}) {
@@ -4349,19 +4376,23 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
     }
   }
 
-  // 3. 適性タイプ（main / sub / adjacent / none）と実効OVR（適性係数適用済みのため加算幅は抑える）
+  // 3. 適性タイプ（main / sub / adjacent / none）と実効OVR（疲労・出場数補正に負けて不適性起用されない重み付け）
   const fitInfo = getPositionFitInfo(player, slotPos);
   const effOvr = getEffectivePlayerRatingForSlot(player, slotPos);
   score += effOvr;
 
   if (fitInfo.type === 'main') {
-    score += 4;  // 本職適性を軽く優遇
+    score += 18;  // 本職適性を明確に最優先
   } else if (fitInfo.type === 'sub') {
-    score += 1;  // サブ適性（factor: 0.92）
+    score += 6;   // サブ適性（factor: 0.92）
   } else if (fitInfo.type === 'semi' || fitInfo.type === 'adjacent') {
-    score -= 5;  // 同系列未習得
+    score -= 22;  // 同系列未習得は本職・サブ控え不在時のみ
   } else {
-    score -= 20; // 完全不適性
+    score -= 90;  // 完全不適性は緊急穴埋め時以外起用しない
+  }
+
+  if (slotPos === 'CB' && options && options.slot) {
+    score += getCbFootCompatibilityBonus(player, options.slot);
   }
 
   const isEuroComp = (compCategory === 'championsCup' || compCategory === 'europaCup' || compCategory === 'conferenceCup');
@@ -4570,10 +4601,13 @@ function findOptimalAssignment(players, slots, compCategory = 'league', options 
       const fitInfo = getPositionFitInfo(players[i], slotPos);
       const effOvr = clamp(Math.round(baseOvrs[i] * fitInfo.factor * nonFitFactors[i]), 1, 99);
       sc += effOvr;
-      if (fitInfo.type === 'main') sc += 4;
-      else if (fitInfo.type === 'sub') sc += 1;
-      else if (fitInfo.type === 'semi' || fitInfo.type === 'adjacent') sc -= 5;
-      else sc -= 20;
+      if (fitInfo.type === 'main') sc += 18;
+      else if (fitInfo.type === 'sub') sc += 6;
+      else if (fitInfo.type === 'semi' || fitInfo.type === 'adjacent') sc -= 22;
+      else sc -= 90;
+      if (slotPos === 'CB') {
+        sc += getCbFootCompatibilityBonus(players[i], slots[j]);
+      }
       rowW[i] = sc;
     }
   }
@@ -5755,11 +5789,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
   if (Array.isArray(club.youthSquad) && club.youthSquad.length > 0) {
     const trainingLv = isPlayerClub && gameState && gameState.facilities ? (gameState.facilities.training || 1) : 2;
     const trainEff = isPlayerClub && typeof getFacilityConditionEfficiency === 'function' ? getFacilityConditionEfficiency('training') : 1.0;
-    const facilityMult = 1.0 + (trainingLv - 1) * 0.055 * trainEff;
+    const facilityMult = Math.min(1.22, 1.0 + (trainingLv - 1) * 0.028 * trainEff);
     let coachMult = 1.0;
     if (isPlayerClub && typeof getClubCoachingEffects === 'function') {
       const ce = getClubCoachingEffects(club);
-      coachMult = 1.0 + Math.min(0.28, (ce.youthDevBonus || 0) * 0.65);
+      coachMult = 1.0 + Math.min(0.16, (ce.youthDevBonus || 0) * 0.40);
     }
     const topReadyThreshold = typeof getYouthTopTeamReadyThreshold === 'function'
       ? getYouthTopTeamReadyThreshold(club)
@@ -5770,11 +5804,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
       const cap = ensurePlayerPotential(yp);
       const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 50;
       const potRank = yp.potential || yp.potentialGrade || 'B';
-      const annualBaseByPot = { S: 4.0, A: 3.2, B: 2.4, C: 1.6, D: 1.0 };
-      const annualBase = annualBaseByPot[potRank] || 2.8;
+      const annualBaseByPot = { S: 2.8, A: 2.2, B: 1.6, C: 1.1, D: 0.7 };
+      const annualBase = annualBaseByPot[potRank] || 1.6;
 
-      // 14〜17歳は伸びが良く、トップ水準（または最大72）を超えるとアカデミーのままでは頭打ちになる
-      const ageMult = yp.age <= 16 ? 1.15 : (yp.age <= 18 ? 1.00 : 0.80);
+      // 14〜16歳はやや伸びが良く、トップ水準（または最大72）を超えるとアカデミーのままでは頭打ちになる
+      const ageMult = yp.age <= 16 ? 1.05 : (yp.age <= 18 ? 0.92 : 0.70);
       const academySoftCap = Math.min(72, Math.max(topReadyThreshold + 2, Math.round(cap * 0.80)));
       const academyCapMult = curOvr >= academySoftCap ? 0.25 : (curOvr >= academySoftCap - 3 ? 0.60 : 1.0);
       const potFactor = getPotentialHeadroomFactor(yp, curOvr);
@@ -8241,8 +8275,19 @@ function evaluateClubNationalityRules(club) {
     : [];
 
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const clubCountry = (club && club.country) ? String(club.country).toUpperCase() : null;
+  const isForeignClub = Boolean(
+    club && !club.isPlayer && (
+      (clubCountry && clubCountry !== activeCC)
+      || club.isForeign
+      || club.isEuroClub
+      || (activePlayers.length > 0 && activePlayers.some(p => p && p.euroClubId))
+    )
+  );
   const activeCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
-  const ruleMode = (activeCfg && activeCfg.registrationRule) || (activeCC === 'ENG' ? 'hg' : 'non_eu');
+  const ruleMode = isForeignClub
+    ? 'open'
+    : ((activeCfg && activeCfg.registrationRule) || (activeCC === 'ENG' ? 'hg' : 'non_eu'));
   const isNonEuRule = ruleMode === 'non_eu';
   const isOpenRule = ruleMode === 'open';
 
@@ -8275,11 +8320,11 @@ function evaluateClubNationalityRules(club) {
   const baseBench = rules.BASE_BENCH_LIMIT || 9;
   const minBench = rules.MIN_BENCH_LIMIT || 3;
 
-  const excessSenior = Math.max(0, seniorCount - maxSenior);
+  const excessSenior = isForeignClub ? 0 : Math.max(0, seniorCount - maxSenior);
   const excessNonHg = isOpenRule ? 0 : Math.max(0, nonHgCount - maxNonHg);
-  const benchPenaltySlots = Math.max(excessSenior, excessNonHg);
+  const benchPenaltySlots = isForeignClub ? 0 : Math.max(excessSenior, excessNonHg);
   const effectiveMaxBench = Math.max(minBench, baseBench - benchPenaltySlots);
-  const isWarning = excessSenior > 0 || excessNonHg > 0;
+  const isWarning = !isForeignClub && (excessSenior > 0 || excessNonHg > 0);
 
   return {
     ruleMode,
@@ -8372,10 +8417,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     }
     prospect.attributes = pAttrs;
   }
-  const sBonusRoll = Math.random() - ((sLv - 1) * 0.008) - ((regionDef.potentialBonus || 0) * 0.012);
-  if (sBonusRoll < 0.06) prospect.potential = 'S';
-  else if (sBonusRoll < 0.28) prospect.potential = 'A';
-  else if (sBonusRoll < 0.72) prospect.potential = 'B';
+  const sBonusRoll = Math.random() - ((sLv - 1) * 0.004) - ((regionDef.potentialBonus || 0) * 0.006);
+  if (sBonusRoll < 0.025) prospect.potential = 'S';
+  else if (sBonusRoll < 0.155) prospect.potential = 'A';
+  else if (sBonusRoll < 0.70) prospect.potential = 'B';
   else prospect.potential = 'C';
   prospect.potentialGrade = prospect.potential;
   if (typeof syncPlayerPotentialCap === 'function') {

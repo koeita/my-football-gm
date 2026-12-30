@@ -4381,8 +4381,8 @@ const SNS_DYNAMIC_DICTIONARY = {
         '{player} 選手が{dealText}で {club} の一員に加わります。'
       ],
       reasons: [
-        '{posTitle}として目標の {targetLabel} 達成へ向け大きな力になります。',
-        '{manager} 監督のシステムに適性が高く、即戦力としての活躍が期待されます。',
+        '{roleLabel}として目標の {targetLabel} 達成へ向け大きな力になります。',
+        '{manager} 監督のシステムに適性が高く、{signingRoleExpectation}',
         '新しい背番号を背負う {player} 選手へ温かい声援をお願いいたします。',
         'メディカルチェックを完了し、間もなくチームへ合流する予定です。'
       ],
@@ -4579,9 +4579,9 @@ const SNS_DYNAMIC_DICTIONARY = {
       ],
       reasons: [
         '{signingPhrase}。今後のさらなる躍進へ的確なピースが揃った。',
-        '条件面も合理的で、{manager} 監督の戦術にすぐ馴染む補強と評価できる。',
-        'ライバルとの争奪戦を制したスピード決着。新天地でのプレーが楽しみだ。',
-        'すでにメディカルチェックも問題なく通過し、即戦力として期待がかかる。'
+        '条件面も合理的で、{roleLabel}枠として {manager} 監督の戦術に馴染む補強と評価できる。',
+        '契約面でも合意に達した決着。{roleLabel}としての新天地でのプレーに注目が集まる。',
+        'すでにメディカルチェックも問題なく通過。{signingRoleExpectation}'
       ],
       tags: ['#移籍成立', '#補強完了']
     },
@@ -4754,16 +4754,16 @@ const SNS_DYNAMIC_DICTIONARY = {
     },
     signing_eval: {
       openings: [
-        '補強評価。{club} に加わった {player} は現スカッドの質を高める戦力だ。',
-        '移籍評。{pos} の {player} 獲得は戦術面から見て理にかなった補強と言える。',
-        '新戦力分析。{player} の加入が {club} のシステムに何をもたらすか注目。',
+        '補強評価。{club} に{roleLabel}枠として加わった {player} の役割に注目が集まる。',
+        '移籍評。{pos} の {player} 獲得は戦術面と編成バランスから見て理にかなった動きと言える。',
+        '新戦力分析。{player} の加入が {club} のシステムと選手層に何をもたらすか注目。',
         '強化部評価。{player} の確保は目標の {targetLabel} へ向けた的確な動きだ。'
       ],
       reasons: [
-        '{signingPhrase}。既存選手との競争激化もチームにとって大きなプラスになる。',
-        '{myTactic} との相性が良く、過密日程を乗り切る上で計算できるピースだ。',
-        '財務規律を守りつつ的確に弱点を補ったフロントの交渉手腕が光った。',
-        'さらなる上昇気流を生む起爆剤になれるか、ピッチでの躍動が楽しみだ。'
+        '{signingPhrase}。既存選手との競争もチームにとって大きなプラスになる。',
+        '{myTactic} との相性が良く、{signingRoleExpectation}',
+        '財務規律を守りつつ的確に編成の穴を補ったフロントの交渉手腕が光った。',
+        '与えられた{roleLabel}の役割をどこまでこなせるか、ピッチでの働きに注目したい。'
       ],
       tags: ['#補強評価', '#新戦力分析']
     }
@@ -4991,6 +4991,19 @@ const SNS_DYNAMIC_DICTIONARY = {
       ],
       tags: ['#新加入', '#歓迎']
     },
+    quick_signing_depth: {
+      lines: [
+        '{player} 加入か、{roleLabel}として選手層が厚くなるの助かるな',
+        '{signingPhrase}。長いシーズン考えたらこういう補強が効いてくる',
+        'ベンチに {player} みたいな控えがいると安心感が違うわ',
+        '{club} ようこそ {player}！カップ戦や連戦でしっかり頼むぞ',
+        '過密日程の保険として {pos} の {player} を押さえたのは堅実だな',
+        '派手さはないけどフロントがいい仕事した感ある、{player} 期待してる',
+        '{roleLabel}枠で {player} を連れてこられたのは編成的に大きい',
+        'まずは途中出場やカップ戦からアピールしてほしいな {player}！'
+      ],
+      tags: ['#新加入', '#選手層強化']
+    },
     quick_chatter: {
       lines: [
         '次の試合まで長すぎる、早くキックオフ来てくれ',
@@ -5172,6 +5185,21 @@ const SNS_DYNAMIC_DICTIONARY = {
         'ずっと {club} のユニフォームを着続ける姿を見せてくれ {player}！'
       ],
       tags: ['#契約更新希望', '#残留祈願']
+    },
+    signing_react: {
+      openings: [
+        '{player} の {club} {dealText}が正式決定！{roleLabel}枠としての加入だな',
+        '{pos} に {player} が来てくれたの嬉しいな、編成のバランス良くなりそう',
+        'ついに {player} 獲得がまとまったか！{gmName} GMとフロントお疲れ様',
+        '{player} の{dealText}発表きた！{manager} 監督がどう起用するか楽しみ'
+      ],
+      closings: [
+        '{signingPhrase}。シーズン通してしっかり力を貸してほしい！',
+        '{signingRoleExpectation} ピッチでのプレーを早く観たいな。',
+        'まずはチームに馴染んで、目標の {targetLabel} 達成に貢献してくれ！',
+        'ポジション争いもいい刺激になりそうだし、ようこそ {club} へ！'
+      ],
+      tags: ['#新加入', '#補強完了']
     },
     transfer_hype: {
       openings: [

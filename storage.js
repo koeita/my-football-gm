@@ -938,8 +938,6 @@ function compactPlayerForSave(p, compressHist = false) {
     delete rest._av;
     delete rest.recentFormRatings;
     delete rest.lastDiff;
-    delete rest._hofSynced;
-    delete rest._clubSeasonStats;
     delete rest.injuryHistory;
     delete rest._careerOriginMeta;
     delete rest._formerClubName;
