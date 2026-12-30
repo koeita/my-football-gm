@@ -2115,6 +2115,51 @@
     }
   }
 
+  function getHostOverlay(containerEl) {
+    if (!containerEl) return null;
+    if (typeof containerEl.closest === 'function') {
+      const ov = containerEl.closest('.gm-cinema-overlay');
+      if (ov) return ov;
+    }
+    return containerEl.parentElement || null;
+  }
+
+  function ensureLoadingIndicator(containerEl) {
+    const host = getHostOverlay(containerEl);
+    if (!host) return null;
+    let el = host.querySelector('.gm-press-3d-loading');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'gm-press-3d-loading';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<span class="gm-press-3d-spinner" aria-hidden="true"></span><span class="gm-press-3d-loading-text mono">会見場を準備中...</span>';
+      host.appendChild(el);
+    }
+    return el;
+  }
+
+  function setLoadingState(containerEl, isLoading) {
+    const host = getHostOverlay(containerEl);
+    if (!host) return;
+    if (isLoading) {
+      ensureLoadingIndicator(containerEl);
+      host.classList.add('is-press3d-loading');
+    } else {
+      host.classList.remove('is-press3d-loading');
+    }
+  }
+
+  function yieldForPaint() {
+    return new Promise(resolve => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
+  }
+
   async function mount(containerEl, options = {}) {
     unmount({ keepBgmSuppress: true });
     if (!containerEl) {
@@ -2123,10 +2168,23 @@
     }
     mountContainer = containerEl;
     setPressBgmSuppressed(true);
+    setLoadingState(containerEl, true);
     reducedMotion = prefersReducedMotion();
 
     try {
+      await yieldForPaint();
+      if (mountContainer !== containerEl || !containerEl.isConnected || containerEl.classList.contains('hidden')) {
+        unmount();
+        return false;
+      }
+
       const THREE = await ensureThreeLoaded();
+      if (mountContainer !== containerEl || !containerEl.isConnected || containerEl.classList.contains('hidden')) {
+        unmount();
+        return false;
+      }
+
+      await yieldForPaint();
       if (mountContainer !== containerEl || !containerEl.isConnected || containerEl.classList.contains('hidden')) {
         unmount();
         return false;
@@ -2159,7 +2217,6 @@
 
       containerEl.innerHTML = '';
       containerEl.appendChild(renderer.domElement);
-      containerEl.classList.add('is-ready');
 
       const canvasEl = renderer.domElement;
       canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
@@ -2187,6 +2244,11 @@
         SoundEngine.playPressReaction(options.mood || 'normal');
       }
       focusQuestion(options.questionIndex || 0, { flash: true, flashCount: initFlashCount });
+
+      // 初回フレームを描画完了させてからフェードインし、ロード中表記を閉じる
+      renderer.render(scene, camera);
+      containerEl.classList.add('is-ready');
+      setLoadingState(containerEl, false);
 
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => syncSize());
@@ -2316,6 +2378,7 @@
     camera = null;
     if (mountContainer) {
       mountContainer.classList.remove('is-ready');
+      setLoadingState(mountContainer, false);
     }
     mountContainer = null;
     if (!opts || !opts.keepBgmSuppress) {

@@ -45906,6 +45906,41 @@ body:not(.main-menu-active) .tab-view {
 .gm-cinema-3d-mount.hidden {
   display: none !important;
 }
+.gm-press-3d-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.gm-cinema-overlay.is-press3d-loading .gm-press-3d-loading {
+  opacity: 1;
+}
+.gm-press-3d-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--accent-green);
+  animation: gmPressSpin 0.8s linear infinite;
+}
+@keyframes gmPressSpin {
+  to { transform: rotate(360deg); }
+}
+.gm-press-3d-loading-text {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(240, 243, 246, 0.82);
+  white-space: nowrap;
+}
 .gm-cinema-vignette {
   position: absolute;
   inset: 0;
