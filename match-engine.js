@@ -2185,6 +2185,9 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
 
   // 0. プレシーズン親善杯（ワールド・チャレンジ・トロフィー）の場合
   if (currentDay.cupCompType === 'preseasonCup') {
+    if (typeof repairPreseasonCupInvalidMatches === 'function') {
+      repairPreseasonCupInvalidMatches();
+    }
     const comp = gameState.competitions && gameState.competitions.preseasonCup;
     const roundNum = currentDay.preseasonRound || 1;
     const myMatch = comp && comp.matches && comp.matches.find(m => m.round === roundNum);
@@ -11895,7 +11898,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
       const { rat, isMom, pillClass } = getRatInfo(p, false, 90, goalsCount, assistsCount, false);
       const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
       const isCap = Boolean(captainId && p.id === captainId);
-      const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
+      const capHtml = isCap ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 14 }) : 'C'}</span>` : '';
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 40)
         : '';
@@ -11930,16 +11933,16 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           data-player-id="${p.id}"
           style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%;"
           title="${p.name} (${p.assignedPos || p.pos || '-'}) ${rat}">
-          <span class="sbn-avatar-wrap">
+          <span class="sbn-avatar-wrap${isCap ? ' has-cap' : ''}">
             <span class="cd-node-avatar-circle sbn-avatar-circle">${avatarHtml}</span>
             ${subOutBadge}
             ${cardMidLeft}
+            ${capHtml}
             <span class="cd-node-ovr sbn-rating-pill mono ${pillClass}">${momBadge}${rat}</span>
             ${assistBadge}
             ${goalBadge}
           </span>
           <span class="cd-node-label sbn-name-label">
-            ${capHtml}
             ${p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : ''}
             <span class="cd-node-name">${shortName}</span>
           </span>
@@ -11979,7 +11982,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           const { rat, isMom, pillClass } = getRatInfo(p, true, playedMins, goalsCount, assistsCount, !playedSub);
           const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
           const isCap = Boolean(captainId && p.id === captainId);
-          const capHtml = isCap ? `<span class="cd-node-cap sbsr-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 13 }) : 'C'}</span>` : '';
+          const capHtml = isCap ? `<span class="cd-node-cap is-armband is-avatar-corner sbsr-cap" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 12 }) : 'C'}</span>` : '';
           const avatarHtml = typeof getPlayerAvatarHtml === 'function'
             ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 32)
             : '';
@@ -12000,10 +12003,12 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
 
           return `
             <button type="button" class="summary-board-sub-row ${playedSub ? '' : 'is-unused'}" data-player-id="${p.id}" title="${p.name} (${pos})">
-              <span class="sbsr-avatar-circle">${avatarHtml}</span>
+              <span class="sbsr-avatar-wrap">
+                <span class="sbsr-avatar-circle">${avatarHtml}</span>
+                ${capHtml}
+              </span>
               <span class="sbsr-body">
                 <span class="sbsr-name-line">
-                  ${capHtml}
                   ${p.squadNumber ? `<span class="sbsr-num mono">${p.squadNumber}</span>` : ''}
                   <span class="sbsr-name">${shortName}</span>
                 </span>
@@ -13212,7 +13217,7 @@ function openMatchPrecheckModal() {
     const cornerHtml = typeof _buildTacticalBoardLeftCornerHtml === 'function'
       ? _buildTacticalBoardLeftCornerHtml(p, precheckDiscCat)
       : (pInjured ? '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>' : '');
-    const capHtml = (captainId && p.id === captainId) ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
+    const capHtml = (captainId && p.id === captainId) ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 14 }) : 'C'}</span>` : '';
     const numHtml = p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : '';
     const flagHtml = typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : '';
 
@@ -13221,10 +13226,11 @@ function openMatchPrecheckModal() {
         <span class="cd-node-avatar-wrap">
           <span class="cd-node-avatar-circle">${avatarHtml}</span>
           ${cornerHtml}
+          ${capHtml}
           <span class="cd-node-ovr mono ${ovrTierCls}">${baseOvr}</span>
           ${flagHtml}
         </span>
-        <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+        <span class="cd-node-label">${numHtml}<span class="cd-node-name">${shortName}</span></span>
         <span class="precheck-node-ftg-track" aria-hidden="true">
           <span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span>
         </span>

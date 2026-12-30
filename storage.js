@@ -755,7 +755,7 @@ const appSettings = {
   cinematicMode: 'all',
   pressConferenceEnabled: true,
   stadium3dEnabled: true,
-  stadium3dQuality: 'standard',
+  stadium3dQuality: 'high',
   matchCameraMode: 'tv',
   tabTutorialCompleted: false,
   skipStop: {
@@ -2530,6 +2530,9 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof rehydrateCompetitionsClubRefs === 'function') {
         rehydrateCompetitionsClubRefs();
       }
+      if (typeof repairPreseasonCupInvalidMatches === 'function') {
+        repairPreseasonCupInvalidMatches();
+      }
       // 旧セーブデータの atk/def/sta フィールドを6能力（attributes）へ自動移行し旧フィールドを削除
       if (typeof getPlayerFiveAttributes === 'function') {
         const migratePlayerObj = (p) => {
@@ -3751,7 +3754,7 @@ function updateSettingsNavSummaries() {
     const is3d = appSettings.stadium3dEnabled !== false;
     const qMap = { low: '軽量', standard: '標準', high: '高画質' };
     const cMap = { tv: 'TV', vip: 'VIP席', bench: 'ベンチ裏', goal: 'ゴール裏' };
-    const qLbl = qMap[appSettings.stadium3dQuality] || '標準';
+    const qLbl = qMap[appSettings.stadium3dQuality] || '高画質';
     const cLbl = cMap[appSettings.matchCameraMode] || 'TV';
     matchSum.innerHTML = is3d
       ? `3D ${qLbl}<span class="settings-nav-sep" aria-hidden="true">・</span>${cLbl}`
@@ -3860,7 +3863,7 @@ function openSettingsModal() {
   const stadium3dEnabled = appSettings.stadium3dEnabled !== false;
   if (stadium3dCheck) stadium3dCheck.checked = stadium3dEnabled;
   if (stadium3dLabel) stadium3dLabel.textContent = stadium3dEnabled ? 'ON' : 'OFF';
-  const qualityMode = (appSettings.stadium3dQuality === 'low' || appSettings.stadium3dQuality === 'high') ? appSettings.stadium3dQuality : 'standard';
+  const qualityMode = (appSettings.stadium3dQuality === 'low' || appSettings.stadium3dQuality === 'standard' || appSettings.stadium3dQuality === 'high') ? appSettings.stadium3dQuality : 'high';
   const qualitySelect = document.getElementById('setting-stadium-3d-quality');
   const qualitySeg = document.getElementById('setting-stadium-3d-quality-seg');
   const qualityRow = document.getElementById('setting-stadium-3d-quality-row');
@@ -4270,7 +4273,7 @@ function initMainMenuAndModals() {
     });
   }
   const applyStadium3dQuality = (val) => {
-    const nextVal = (val === 'low' || val === 'high') ? val : 'standard';
+    const nextVal = (val === 'low' || val === 'standard' || val === 'high') ? val : 'high';
     appSettings.stadium3dQuality = nextVal;
     const qualitySelect = document.getElementById('setting-stadium-3d-quality');
     const qualitySeg = document.getElementById('setting-stadium-3d-quality-seg');

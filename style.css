@@ -3790,16 +3790,16 @@ tbody tr.row-injured:hover {
 
 .btn-modal-close {
   position: relative;
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  background-color: transparent;
+  color: #cbd5e1;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -25199,15 +25199,15 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .profile-top-status-badge.is-danger { color: #f87171; }
 
 .profile-top-club-bar .btn-modal-close {
-  width: 28px !important;
-  height: 28px !important;
-  min-width: 28px !important;
-  min-height: 28px !important;
-  border-radius: 999px;
-  font-size: 13px;
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e2e8f0;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  border-radius: 50%;
+  font-size: 18px;
+  background-color: transparent;
+  border: none;
+  color: #cbd5e1;
 }
 
 #player-profile-modal .profile-modal-header {
@@ -41621,6 +41621,10 @@ body::-webkit-scrollbar,
   left: -8px;
   z-index: 4;
 }
+.sbn-avatar-wrap.has-cap .sbn-corner-bl {
+  left: 11px;
+  bottom: -5px;
+}
 
 /* 右下：ゴール */
 .sbn-corner-br {
@@ -41694,6 +41698,13 @@ body::-webkit-scrollbar,
   width: 12px;
   height: 12px;
   font-size: 8px;
+}
+.cd-node-cap.is-armband.is-avatar-corner.sbsr-cap {
+  width: auto;
+  height: 11px;
+  left: -4px;
+  bottom: -2px;
+  padding: 1px 1.5px;
 }
 
 .sbn-name-label {
@@ -41788,6 +41799,13 @@ body::-webkit-scrollbar,
 }
 .summary-board-sub-row.is-unused {
   opacity: 0.56;
+}
+.sbsr-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .sbsr-avatar-circle {
   width: 28px;
@@ -52431,23 +52449,42 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     text-overflow: ellipsis !important;
   }
 
-  /* 全ボトムシートの閉じるボタンを選手プロフィール基準（28px丸ボタン）に統一 */
+  /* 全ボトムシートの閉じるボタンを枠線・背景なしのフラットな×ボタンに統一 */
   .modal-overlay .profile-top-club-bar .btn-modal-close,
   .modal-overlay .info-popup-header .btn-modal-close,
   .modal-overlay .profile-modal-header .btn-modal-close,
+  .modal-overlay .precheck-modal-header .btn-modal-close,
   .modal-overlay .modal-header .btn-modal-close {
-    width: 28px !important;
-    height: 28px !important;
-    min-width: 28px !important;
-    min-height: 28px !important;
-    border-radius: 999px !important;
-    font-size: 13px !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    border-radius: 50% !important;
+    font-size: 18px !important;
     line-height: 1 !important;
     padding: 0 !important;
-    background: rgba(255, 255, 255, 0.08) !important;
-    border: 1px solid rgba(255, 255, 255, 0.14) !important;
-    color: #e2e8f0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #cbd5e1 !important;
     flex-shrink: 0 !important;
+  }
+  .modal-overlay .profile-top-club-bar .btn-modal-close:hover,
+  .modal-overlay .info-popup-header .btn-modal-close:hover,
+  .modal-overlay .profile-modal-header .btn-modal-close:hover,
+  .modal-overlay .precheck-modal-header .btn-modal-close:hover,
+  .modal-overlay .modal-header .btn-modal-close:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #e2e8f0 !important;
+  }
+  .modal-overlay .profile-top-club-bar .btn-modal-close:active,
+  .modal-overlay .info-popup-header .btn-modal-close:active,
+  .modal-overlay .profile-modal-header .btn-modal-close:active,
+  .modal-overlay .precheck-modal-header .btn-modal-close:active,
+  .modal-overlay .modal-header .btn-modal-close:active {
+    background: rgba(255, 255, 255, 0.14) !important;
+    transform: scale(0.92) !important;
   }
 
   #settings-modal-overlay .settings-back-btn {
