@@ -17468,6 +17468,62 @@ function resetTabScrollPositions() {
   for (const k of Object.keys(tabScrollPositions)) {
     tabScrollPositions[k] = 0;
   }
+  if (typeof document === 'undefined') return;
+
+  const resetDomScrolls = () => {
+    try {
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        try {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        } catch (_) {
+          window.scrollTo(0, 0);
+        }
+      }
+      if (document.documentElement) {
+        document.documentElement.scrollTop = 0;
+        document.documentElement.scrollLeft = 0;
+      }
+      if (document.body) {
+        document.body.scrollTop = 0;
+        document.body.scrollLeft = 0;
+      }
+      const scrollSelectors = [
+        '.tab-view',
+        '.team-subview',
+        '.roster-subview',
+        '.market-subview',
+        '.facilities-subview',
+        '[id$="-subview-standings"]',
+        '[id$="-subview-schedule"]',
+        '[id$="-subview-stats"]',
+        '[id$="-subview-records"]',
+        '[id$="-subview-board"]',
+        '[id$="-subview-players"]',
+        '[id$="-subview-tactics"]',
+        '[id$="-subview-market"]',
+        '[id$="-subview-shortlist"]',
+        '[id$="-subview-offers"]',
+        '[id$="-subview-finance"]',
+        '[id$="-subview-commercial"]',
+        '[id$="-subview-staff"]',
+        '[id$="-subview-youth"]',
+        '.table-wrapper',
+        '.weekly-schedule-track',
+        '.roster-subnav-bar',
+        '.squad-preset-bar'
+      ].join(',');
+      document.querySelectorAll(scrollSelectors).forEach((el) => {
+        if (!el) return;
+        if (el.scrollTop) el.scrollTop = 0;
+        if (el.scrollLeft) el.scrollLeft = 0;
+      });
+    } catch (_) {}
+  };
+
+  resetDomScrolls();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(resetDomScrolls);
+  }
 }
 
 /**
@@ -17513,9 +17569,9 @@ function switchTab(tabName) {
     }
   }
 
-  // 1. 直前のタブのスクロール位置を保存（モバイル App Shell 時はタブビュー自身の scrollTop）
+  // 1. 直前のタブのスクロール位置を保存（同一タブ再選択時はリセット直後の上書きを防ぐ）
   const previousTab = gameState.activeTab;
-  if (previousTab) {
+  if (previousTab && previousTab !== tabName) {
     const prevEl = _getTabScrollEl(previousTab);
     const currentScrollY = prevEl
       ? prevEl.scrollTop
@@ -31921,7 +31977,14 @@ function confirmIntroAndStartGame() {
       });
     }
   }
+  if (typeof switchTeamSubtab === 'function') switchTeamSubtab('standings', false);
+  if (typeof switchRosterSubtab === 'function') switchRosterSubtab('board', false);
+  if (typeof switchMarketSubtab === 'function') switchMarketSubtab('market', false);
+  if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab('finance', false);
+  if (typeof switchTab === 'function') switchTab('office');
+  resetTabScrollPositions();
   renderAll();
+  resetTabScrollPositions();
   if (typeof saveGameToStorage === 'function') {
     saveGameToStorage(true);
   }

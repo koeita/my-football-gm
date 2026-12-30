@@ -512,6 +512,9 @@ function cleanupActiveUiResourcesForSlotChange() {
   if (typeof markAllViewsDirty === 'function') {
     try { markAllViewsDirty(); } catch (_) {}
   }
+  if (typeof resetTabScrollPositions === 'function') {
+    try { resetTabScrollPositions(); } catch (_) {}
+  }
   try {
     if (typeof lastRenderedWeeklyDayIndex !== 'undefined') lastRenderedWeeklyDayIndex = null;
   } catch (_) {}
