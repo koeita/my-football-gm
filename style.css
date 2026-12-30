@@ -49028,8 +49028,9 @@ body:not(.main-menu-active) .tab-view {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .stats-cat-select {
-  min-width: 140px;
-  max-width: 210px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 260px;
 }
 .stats-toolbar-sub-right {
   display: flex;
@@ -49266,7 +49267,7 @@ body:not(.main-menu-active) .tab-view {
     padding: 6px 10px;
   }
   .stats-cat-select {
-    min-width: 120px;
+    min-width: 0;
     font-size: 12px;
   }
   .stats-domain-tabs {

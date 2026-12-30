@@ -20260,23 +20260,15 @@ function renderLeagueStats(catKey = null) {
   const domains = scope === 'team' ? TEAM_STATS_DOMAINS : PLAYER_STATS_DOMAINS;
   const catMap = scope === 'team' ? TEAM_STATS_CATEGORIES : LEAGUE_STATS_CATEGORIES;
 
-  let activeDomainKey = gameState.statsDomain || domains[0].key;
-  let activeDomain = domains.find(d => d.key === activeDomainKey) || domains[0];
-
-  let requestedCat = catKey || (scope === 'team' ? gameState.statsTeamCategory : currentLeagueStatsCategory) || activeDomain.cats[0];
-  if (!activeDomain.cats.includes(requestedCat)) {
-    const matchedDom = domains.find(d => d.cats.includes(requestedCat));
-    if (matchedDom) {
-      activeDomain = matchedDom;
-    } else {
-      requestedCat = activeDomain.cats[0];
-    }
+  const defaultCat = (domains[0] && domains[0].cats[0]) || Object.keys(catMap)[0];
+  let requestedCat = catKey || (scope === 'team' ? gameState.statsTeamCategory : currentLeagueStatsCategory) || defaultCat;
+  if (!catMap[requestedCat]) {
+    requestedCat = defaultCat;
   }
-  gameState.statsDomain = activeDomain.key;
   if (scope === 'team') gameState.statsTeamCategory = requestedCat;
   else currentLeagueStatsCategory = requestedCat;
 
-  const config = catMap[requestedCat] || catMap[activeDomain.cats[0]];
+  const config = catMap[requestedCat] || catMap[defaultCat];
   const { compKey, compShortLabel } = resolveStatsCompetitionAndRenderNav();
 
   // スコープ切替UI同期
@@ -20287,21 +20279,20 @@ function renderLeagueStats(catKey = null) {
     });
   }
 
-  // 領域タブ（第1段）描画
-  const domainTabsEl = document.getElementById('stats-domain-tabs');
-  if (domainTabsEl) {
-    domainTabsEl.innerHTML = domains.map(d => `
-      <button type="button" class="euro-phase-btn stats-domain-btn ${d.key === activeDomain.key ? 'active' : ''}" data-stats-domain="${d.key}" role="tab" aria-selected="${d.key === activeDomain.key ? 'true' : 'false'}">${d.label}</button>
-    `).join('');
-  }
-
-  // 指標セレクト（第2段）同期
+  // 指標セレクト（全項目をグループ別に一覧表示）同期
   const catSelect = document.getElementById('stats-category-select');
   if (catSelect) {
-    catSelect.innerHTML = activeDomain.cats.map(ck => {
-      const def = catMap[ck];
-      return def ? `<option value="${ck}">${def.label || def.mainColHeader}</option>` : '';
-    }).join('');
+    const seenCats = new Set();
+    catSelect.innerHTML = domains.map(d => {
+      const opts = d.cats.map(ck => {
+        if (seenCats.has(ck)) return '';
+        const def = catMap[ck];
+        if (!def) return '';
+        seenCats.add(ck);
+        return `<option value="${ck}">${def.label || def.mainColHeader}</option>`;
+      }).filter(Boolean).join('');
+      return opts ? `<optgroup label="${d.label}">${opts}</optgroup>` : '';
+    }).filter(Boolean).join('');
     catSelect.value = config.id;
   }
 
@@ -35467,24 +35458,7 @@ function initGame() {
       const nextScope = btn.dataset.statsScope === 'team' ? 'team' : 'player';
       if (gameState.statsScope === nextScope) return;
       gameState.statsScope = nextScope;
-      gameState.statsDomain = nextScope === 'team' ? 'attack' : 'main';
       renderLeagueStats();
-    });
-  }
-
-  // スタッツ（領域タブ：主要 / 攻撃 / パス / 守備 / GK / 反則）
-  const statsDomainTabs = document.getElementById('stats-domain-tabs');
-  if (statsDomainTabs) {
-    statsDomainTabs.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-stats-domain]');
-      if (!btn || !btn.dataset.statsDomain) return;
-      const nextDom = btn.dataset.statsDomain;
-      const scope = gameState.statsScope === 'team' ? 'team' : 'player';
-      const domains = scope === 'team' ? TEAM_STATS_DOMAINS : PLAYER_STATS_DOMAINS;
-      const domObj = domains.find(d => d.key === nextDom);
-      if (!domObj) return;
-      gameState.statsDomain = domObj.key;
-      renderLeagueStats(domObj.cats[0]);
     });
   }
 
