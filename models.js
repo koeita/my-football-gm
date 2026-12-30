@@ -8698,6 +8698,14 @@ function getSecretaryBriefingText(club) {
         : '全日程お疲れさまでした。オフシーズンの契約更新や補強が整いましたら、新シーズン開幕へお進みください。');
   }
 
+  if (typeof isPlayerSeasonMatchesCompleted === 'function' && isPlayerSeasonMatchesCompleted()) {
+    return tone === 'active'
+      ? '今季の公式戦はすべて終了しました。シーズン終了日（6/30）へ進んで、総括会見と各大会結果を確認しましょう。'
+      : (tone === 'calm'
+        ? '自チームの全公式戦が完了しています。「シーズン終了へ」で6/30へ進み、シーズン総括と各大会の最終結果を確認できます。'
+        : '今季の全公式戦、誠にお疲れさまでございました。シーズン終了日へお進みいただき、総括をご確認ください。');
+  }
+
   if (isMatchPending) {
     const mInfo = curDay && typeof getCalendarDayPlayerMatch === 'function' ? getCalendarDayPlayerMatch(curDay) : null;
     const mTitle = mInfo ? mInfo.title : '公式戦';

@@ -49292,6 +49292,11 @@ body:not(.main-menu-active) .tab-view {
   overflow: hidden;
 }
 
+.season-hub-card {
+  width: min(560px, 94vw);
+  height: min(88dvh, 760px);
+}
+
 #bulk-renewal-modal .info-popup-header,
 #season-summary-hub-modal .info-popup-header {
   flex-shrink: 0;
@@ -49465,7 +49470,7 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   align-items: stretch;
   gap: 2px;
-  padding: 6px 10px 0;
+  padding: 6px 8px 0;
   background: #161a1e;
   border-bottom: 1px solid var(--border-color);
 }
@@ -49473,12 +49478,12 @@ body:not(.main-menu-active) .tab-view {
 .season-hub-tab-btn {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 4px 9px;
+  padding: 8px 2px 9px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -49488,6 +49493,176 @@ body:not(.main-menu-active) .tab-view {
 .season-hub-tab-btn.active {
   color: var(--accent-green);
   border-bottom-color: var(--accent-green);
+}
+
+/* 年間総括ハブ：大会結果タブ（全5カ国・欧州・国際大会フラットリスト） */
+.season-hub-dom-note {
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.season-hub-comp-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.season-hub-comp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.season-hub-comp-row:last-child {
+  border-bottom: none;
+}
+
+.season-hub-comp-row.is-clickable {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.season-hub-comp-row.is-clickable:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.season-hub-comp-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.season-hub-comp-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.season-hub-comp-code {
+  width: 48px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.season-hub-comp-emb-wrap {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.season-hub-comp-emblem {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.season-hub-comp-winner-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.season-hub-comp-winner {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.season-hub-comp-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.season-hub-comp-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 56px;
+}
+
+.season-hub-comp-detail-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.season-hub-comp-detail-key {
+  width: 34px;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.season-hub-comp-detail-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #cbd5e1;
+  word-break: break-word;
+}
+
+.season-hub-comp-pts {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.season-hub-comp-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.season-hub-comp-right-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.season-hub-comp-right-main {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.season-hub-comp-right-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.season-hub-comp-chevron {
+  font-size: 12px;
+  color: var(--text-muted);
+  opacity: 0.65;
+  flex-shrink: 0;
 }
 
 .season-hub-tab-btn .nav-badge-pill {
@@ -49668,7 +49843,13 @@ body:not(.main-menu-active) .tab-view {
 }
 
 @media (max-width: 768px) {
-  #season-summary-hub-modal .season-hub-card,
+  #season-summary-hub-modal .season-hub-card {
+    height: 92dvh !important;
+    min-height: 92dvh !important;
+    max-height: calc(100dvh - max(var(--safe-top, 0px), 12px)) !important;
+    padding-bottom: 0 !important;
+  }
+
   #bulk-renewal-modal .bulk-renewal-card,
   #gm-job-market-modal .job-market-card,
   #board-crisis-modal .board-crisis-modal-card {

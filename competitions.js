@@ -2904,40 +2904,38 @@ function syncForeignLeaguesToSeasonEnd() {
   }
 }
 
-function processForeignLeaguesPromotionAndRelegation() {
+function evaluateForeignLeaguesPromotionAndRelegation() {
   if (typeof gameState === 'undefined' || !gameState) return;
   syncForeignLeaguesToSeasonEnd();
   const flMap = gameState.foreignLeagues;
   if (!flMap) return;
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
-  const nextSeasonYear = 2025 + (gameState.season || 1);
+
+  const runLightPromoPo = (sortedList, autoCount) => {
+    const poPool = sortedList.slice(autoCount, autoCount + 4);
+    if (poPool.length >= 4) {
+      const sf1 = _simLightweightForeignMatch(poPool[0], poPool[3]);
+      const w1 = sf1.homeScore >= sf1.awayScore ? poPool[0] : poPool[3];
+      const sf2 = _simLightweightForeignMatch(poPool[1], poPool[2]);
+      const w2 = sf2.homeScore >= sf2.awayScore ? poPool[1] : poPool[2];
+      const fin = _simLightweightForeignMatch(w1, w2);
+      return fin.homeScore >= fin.awayScore ? w1 : w2;
+    }
+    return sortedList[autoCount] || null;
+  };
 
   for (const cc of FOREIGN_BIG5_COUNTRY_CODES) {
     if (cc === activeCC) continue;
     const entry = flMap[cc];
     if (!entry || !entry.d1 || !entry.d2) continue;
+    if (entry.pendingPromotionRelegation && entry.pendingPromotionRelegation.seasonYear === entry.seasonYear) {
+      continue;
+    }
 
     const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
     const useRelegationPlayoff = Boolean(cfg && cfg.relegationPlayoff);
     const d1Sorted = _sortForeignClubs(entry.d1.clubs);
     const d2Sorted = _sortForeignClubs(entry.d2.clubs);
-
-    entry.lastSeasonD1Order = d1Sorted.map(c => c.id);
-
-    // 数十年単位で欧州の勢力図が変化するよう、成績・世代交代に応じて他国クラブの basePower を緩やかに動的変動
-    d1Sorted.forEach((fc, idx) => {
-      if (!fc || typeof fc.basePower !== 'number') return;
-      const perfDelta = idx < 4 ? 1 : (idx >= d1Sorted.length - 4 ? -1 : 0);
-      const cycleDelta = Math.floor(Math.random() * 3) - 1; // -1..+1
-      const totalDelta = perfDelta + cycleDelta;
-      fc.basePower = Math.max(60, Math.min(84, fc.basePower + totalDelta));
-    });
-    d2Sorted.forEach((fc, idx) => {
-      if (!fc || typeof fc.basePower !== 'number') return;
-      const perfDelta = idx < 3 ? 1 : (idx >= d2Sorted.length - 3 ? -1 : 0);
-      const cycleDelta = Math.floor(Math.random() * 3) - 1;
-      fc.basePower = Math.max(54, Math.min(72, fc.basePower + perfDelta + cycleDelta));
-    });
 
     let relegated = [];
     let promoted = [];
@@ -2959,32 +2957,8 @@ function processForeignLeaguesPromotionAndRelegation() {
       }
     } else {
       relegated = d1Sorted.slice(Math.max(0, d1Sorted.length - 3));
-      promoted = d2Sorted.slice(0, 2);
-      const poPool = d2Sorted.slice(2, 6);
-      if (poPool.length >= 4) {
-        const sf1 = _simLightweightForeignMatch(poPool[0], poPool[3]);
-        const w1 = sf1.homeScore >= sf1.awayScore ? poPool[0] : poPool[3];
-        const sf2 = _simLightweightForeignMatch(poPool[1], poPool[2]);
-        const w2 = sf2.homeScore >= sf2.awayScore ? poPool[1] : poPool[2];
-        const fin = _simLightweightForeignMatch(w1, w2);
-        promoted.push(fin.homeScore >= fin.awayScore ? w1 : w2);
-      } else if (d2Sorted[2]) {
-        promoted.push(d2Sorted[2]);
-      }
+      promoted = [...d2Sorted.slice(0, 2), runLightPromoPo(d2Sorted, 2)].filter(Boolean);
     }
-
-    const runLightPromoPo = (sortedList, autoCount) => {
-      const poPool = sortedList.slice(autoCount, autoCount + 4);
-      if (poPool.length >= 4) {
-        const sf1 = _simLightweightForeignMatch(poPool[0], poPool[3]);
-        const w1 = sf1.homeScore >= sf1.awayScore ? poPool[0] : poPool[3];
-        const sf2 = _simLightweightForeignMatch(poPool[1], poPool[2]);
-        const w2 = sf2.homeScore >= sf2.awayScore ? poPool[1] : poPool[2];
-        const fin = _simLightweightForeignMatch(w1, w2);
-        return fin.homeScore >= fin.awayScore ? w1 : w2;
-      }
-      return sortedList[autoCount] || null;
-    };
 
     const hasD3D4 = cc === 'ENG' && entry.d3 && Array.isArray(entry.d3.clubs) && entry.d3.clubs.length >= 2
       && entry.d4 && Array.isArray(entry.d4.clubs) && entry.d4.clubs.length >= 2;
@@ -2999,6 +2973,81 @@ function processForeignLeaguesPromotionAndRelegation() {
     const d4Pro = hasD3D4
       ? [...d4Sorted.slice(0, 3), runLightPromoPo(d4Sorted, 3)].filter(Boolean)
       : [];
+
+    entry.pendingPromotionRelegation = {
+      seasonYear: entry.seasonYear,
+      d1_d2: {
+        relegated: relegated.map(c => c.name),
+        promoted: promoted.map(c => c.name),
+        relegatedIds: relegated.map(c => c.id),
+        promotedIds: promoted.map(c => c.id)
+      },
+      d2_d3: hasD3D4 ? {
+        relegated: d2Rel.map(c => c.name),
+        promoted: d3Pro.map(c => c.name),
+        relegatedIds: d2Rel.map(c => c.id),
+        promotedIds: d3Pro.map(c => c.id)
+      } : null,
+      d3_d4: hasD3D4 ? {
+        relegated: d3Rel.map(c => c.name),
+        promoted: d4Pro.map(c => c.name),
+        relegatedIds: d3Rel.map(c => c.id),
+        promotedIds: d4Pro.map(c => c.id)
+      } : null
+    };
+  }
+}
+
+function processForeignLeaguesPromotionAndRelegation() {
+  if (typeof gameState === 'undefined' || !gameState) return;
+  evaluateForeignLeaguesPromotionAndRelegation();
+  const flMap = gameState.foreignLeagues;
+  if (!flMap) return;
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const nextSeasonYear = 2025 + (gameState.season || 1);
+
+  for (const cc of FOREIGN_BIG5_COUNTRY_CODES) {
+    if (cc === activeCC) continue;
+    const entry = flMap[cc];
+    if (!entry || !entry.d1 || !entry.d2) continue;
+
+    const d1Sorted = _sortForeignClubs(entry.d1.clubs);
+    const d2Sorted = _sortForeignClubs(entry.d2.clubs);
+
+    entry.lastSeasonD1Order = d1Sorted.map(c => c.id);
+
+    // 数十年単位で欧州の勢力図が変化するよう、成績・世代交代に応じて他国クラブの basePower を緩やかに動的変動
+    d1Sorted.forEach((fc, idx) => {
+      if (!fc || typeof fc.basePower !== 'number') return;
+      const perfDelta = idx < 4 ? 1 : (idx >= d1Sorted.length - 4 ? -1 : 0);
+      const cycleDelta = Math.floor(Math.random() * 3) - 1; // -1..+1
+      const totalDelta = perfDelta + cycleDelta;
+      fc.basePower = Math.max(60, Math.min(84, fc.basePower + totalDelta));
+    });
+    d2Sorted.forEach((fc, idx) => {
+      if (!fc || typeof fc.basePower !== 'number') return;
+      const perfDelta = idx < 3 ? 1 : (idx >= d2Sorted.length - 3 ? -1 : 0);
+      const cycleDelta = Math.floor(Math.random() * 3) - 1;
+      fc.basePower = Math.max(54, Math.min(72, fc.basePower + perfDelta + cycleDelta));
+    });
+
+    const hasD3D4 = cc === 'ENG' && entry.d3 && Array.isArray(entry.d3.clubs) && entry.d3.clubs.length >= 2
+      && entry.d4 && Array.isArray(entry.d4.clubs) && entry.d4.clubs.length >= 2;
+    const d3Sorted = hasD3D4 ? _sortForeignClubs(entry.d3.clubs) : [];
+    const d4Sorted = hasD3D4 ? _sortForeignClubs(entry.d4.clubs) : [];
+
+    const pending = entry.pendingPromotionRelegation;
+    const pickByIds = (pool, ids) => {
+      const idSet = new Set(ids || []);
+      return pool.filter(c => c && idSet.has(c.id));
+    };
+
+    const relegated = (pending && pending.d1_d2) ? pickByIds(d1Sorted, pending.d1_d2.relegatedIds) : d1Sorted.slice(Math.max(0, d1Sorted.length - 3));
+    const promoted = (pending && pending.d1_d2) ? pickByIds(d2Sorted, pending.d1_d2.promotedIds) : d2Sorted.slice(0, 3);
+    const d2Rel = (hasD3D4 && pending && pending.d2_d3) ? pickByIds(d2Sorted, pending.d2_d3.relegatedIds) : [];
+    const d3Pro = (hasD3D4 && pending && pending.d2_d3) ? pickByIds(d3Sorted, pending.d2_d3.promotedIds) : [];
+    const d3Rel = (hasD3D4 && pending && pending.d3_d4) ? pickByIds(d3Sorted, pending.d3_d4.relegatedIds) : [];
+    const d4Pro = (hasD3D4 && pending && pending.d3_d4) ? pickByIds(d4Sorted, pending.d3_d4.promotedIds) : [];
 
     const relIds = new Set(relegated.map(c => c.id));
     const proIds = new Set(promoted.map(c => c.id));
@@ -3041,6 +3090,7 @@ function processForeignLeaguesPromotionAndRelegation() {
     }
     entry.cup = _buildForeignCupObject(cc, newD1, newD2);
     entry.leagueCup = _buildForeignLeagueCupObject(cc, newD1, newD2);
+    delete entry.pendingPromotionRelegation;
     entry.lastPromotionRelegation = {
       promotedIds: Array.from(proIds),
       relegatedIds: Array.from(relIds),
@@ -3386,7 +3436,9 @@ function initDomesticCups() {
       name: cupName,
       enName: cupEnName,
       shortCode: cupCode,
+      country: activeCC,
       is64ClubCup: true,
+      participants: pool64,
       currentRoundKey: 'R64',
       rounds: {
         R64: generateKnockoutRound(pool64),
@@ -4538,13 +4590,29 @@ function advanceEuroLeaguePhase(md, targetEuroKeys = null) {
   return { playerMatch, playerComp };
 }
 
-function resolveCanonicalClubForKnockout(c) {
-  if (!c) return c;
-  if (c.id && typeof getClubById === 'function') {
-    const canonical = getClubById(c.id);
+function resolveRegionalCupClubById(cid) {
+  if (!cid || typeof cid !== 'string') return null;
+  const m = cid.match(/^(es|it|de|fr)_reg_(\d+)$/i);
+  if (!m) return null;
+  const pfxMap = { es: 'ESP', it: 'ITA', de: 'GER', fr: 'FRA' };
+  const cc = pfxMap[m[1].toLowerCase()];
+  const num = parseInt(m[2], 10);
+  if (!cc || !num || num < 1) return null;
+  const list = buildRegionalCupClubs(cc, Math.max(28, num));
+  return list[num - 1] || null;
+}
+
+function resolveCanonicalClubForKnockout(c, fallbackId = null) {
+  const cid = (c && c.id) || fallbackId;
+  if (cid && typeof getClubById === 'function') {
+    const canonical = getClubById(cid);
     if (canonical && Array.isArray(canonical.players) && canonical.players.length > 0) {
       return canonical;
     }
+  }
+  if (!c && cid) {
+    const regClub = resolveRegionalCupClubById(cid);
+    if (regClub) return regClub;
   }
   return c;
 }
@@ -4841,7 +4909,10 @@ function advanceCupBracketIfRoundComplete(comp, roundKey) {
   const matches = comp.rounds[roundKey];
   if (matches.length === 0 || !matches.every(m => m.played)) return;
 
-  const winners = matches.map(m => resolveCanonicalClubForKnockout(m.winnerClub || (m.winnerId === m.homeId ? m.homeClub : m.awayClub))).filter(Boolean);
+  const winners = matches.map(m => {
+    const rawWin = m.winnerClub || (m.winnerId === m.homeId ? m.homeClub : m.awayClub);
+    return resolveCanonicalClubForKnockout(rawWin, m.winnerId || m.homeId || m.awayId);
+  }).filter(Boolean);
   const nextKey = (comp.shortCode === 'EFT' && roundKey === 'R1') ? 'R32' : ROUND_NEXT_KEYS[roundKey];
   if (nextKey) {
     if (!comp.rounds[nextKey] || comp.rounds[nextKey].length === 0) {
@@ -5435,6 +5506,11 @@ function rehydrateCompetitionsClubRefs() {
       }
       clubMap.set(cid, rawClub);
       return rawClub;
+    }
+    const regionalClub = resolveRegionalCupClubById(cid);
+    if (regionalClub) {
+      clubMap.set(cid, regionalClub);
+      return regionalClub;
     }
     return rawClub;
   };
@@ -6321,6 +6397,9 @@ function evaluatePromotionAndRelegation() {
     playoffs: { d2: d2Po, d3: d3Po, d4: d4Po }
   };
 
+  if (typeof evaluateForeignLeaguesPromotionAndRelegation === 'function') {
+    evaluateForeignLeaguesPromotionAndRelegation();
+  }
   gameState.lastPromotionRelegation = result;
   return result;
 }
@@ -6488,6 +6567,9 @@ function processPromotionAndRelegation() {
 
   if (typeof processForeignLeaguesPromotionAndRelegation === 'function') {
     processForeignLeaguesPromotionAndRelegation();
+  }
+  if (typeof evaluateForeignLeaguesPromotionAndRelegation === 'function') {
+    evaluateForeignLeaguesPromotionAndRelegation();
   }
   gameState.lastPromotionRelegation = result;
   return result;
@@ -7448,6 +7530,7 @@ window.getForeignManagedClubIdSet = getForeignManagedClubIdSet;
 window.ensureForeignLeaguesInitialized = ensureForeignLeaguesInitialized;
 window.advanceForeignLeaguesForDay = advanceForeignLeaguesForDay;
 window.syncForeignLeaguesToSeasonEnd = syncForeignLeaguesToSeasonEnd;
+window.evaluateForeignLeaguesPromotionAndRelegation = evaluateForeignLeaguesPromotionAndRelegation;
 window.processForeignLeaguesPromotionAndRelegation = processForeignLeaguesPromotionAndRelegation;
 window.snapshotActiveCountryToForeignLeague = snapshotActiveCountryToForeignLeague;
 window.advanceEuroLeaguePhase = advanceEuroLeaguePhase;
