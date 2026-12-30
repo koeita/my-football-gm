@@ -53473,8 +53473,16 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 .fotmob-yearly-total {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-radius: 6px;
+  background: transparent !important;
+  border-radius: 0;
+  padding: 10px 8px 6px !important;
+  margin-top: 6px;
+  line-height: 1.3;
+}
+@media (max-width: 768px) {
+  .fotmob-yearly-total {
+    padding: 10px 4px 6px !important;
+  }
 }
 
 /* 8) クラブ詳細（戦術・チーム概要・戦績・リーダーズ）の不要な横線撤去 */
