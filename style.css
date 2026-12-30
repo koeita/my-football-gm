@@ -6582,6 +6582,34 @@ body.modal-open .tab-view {
   color: #2ecc71 !important;
 }
 
+.market-table thead th.is-sorted[data-sort-dir]::after,
+.roster-table thead th.is-sorted[data-sort-dir]::after,
+.cd-squad-table thead th.is-sorted[data-sort-dir]::after {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  vertical-align: middle;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  transform: translateY(-0.5px);
+}
+
+.market-table thead th.is-sorted[data-sort-dir="desc"]::after,
+.roster-table thead th.is-sorted[data-sort-dir="desc"]::after,
+.cd-squad-table thead th.is-sorted[data-sort-dir="desc"]::after {
+  border-top: 4.5px solid currentColor;
+  border-bottom: 0;
+}
+
+.market-table thead th.is-sorted[data-sort-dir="asc"]::after,
+.roster-table thead th.is-sorted[data-sort-dir="asc"]::after,
+.cd-squad-table thead th.is-sorted[data-sort-dir="asc"]::after {
+  border-bottom: 4.5px solid currentColor;
+  border-top: 0;
+}
+
 .market-search-input {
   width: 100%;
   background-color: var(--bg-surface);
@@ -25494,7 +25522,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .profile-inline-label {
   font-size: 11px;
   font-weight: 800;
-  color: #f87171;
+  color: #8b949e;
   white-space: nowrap;
   flex-shrink: 0;
   padding-top: 2px;
