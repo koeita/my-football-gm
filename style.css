@@ -46264,6 +46264,17 @@ body:not(.main-menu-active) .tab-view {
 }
 
 /* ---------- Scene 2: ミニマル・プロローグ（背景画像の上に文字だけが静かに浮かぶ） ---------- */
+#gm-onboarding-modal[data-narrative-tap="1"],
+#gm-cinema-event-modal[data-narrative-tap="1"],
+#gm-onboarding-modal[data-narrative-tap="1"] .gm-cinema-shell,
+#gm-cinema-event-modal[data-narrative-tap="1"] .gm-cinema-shell {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .gm-prologue-stage-inner {
   flex: 1 1 auto;
   display: flex;
@@ -46271,8 +46282,11 @@ body:not(.main-menu-active) .tab-view {
   justify-content: flex-start;
   padding: clamp(20px, 5vh, 56px) 6px 24px;
   cursor: pointer;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .gm-prologue-stage-inner.is-align-upper {
   justify-content: flex-start;
@@ -46327,6 +46341,9 @@ body:not(.main-menu-active) .tab-view {
   color: #f8fafc;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.85);
   letter-spacing: 0.025em;
+}
+.gm-prologue-stream-text .gm-stream-ch {
+  pointer-events: none;
 }
 .gm-stream-ch {
   opacity: 0;

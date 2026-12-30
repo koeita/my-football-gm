@@ -482,7 +482,10 @@
     if (!bodyEl) return;
 
     const phaseAttr = step.type === 'press3d' ? 'press' : 'prologue';
-    if (modalEl) modalEl.setAttribute('data-onb-phase', phaseAttr);
+    if (modalEl) {
+      modalEl.setAttribute('data-onb-phase', phaseAttr);
+      modalEl.setAttribute('data-narrative-tap', step.type === 'narrative' ? '1' : '0');
+    }
 
     // 1. 背景＋非スライド文字ストリーミングページ（タップ送り）
     if (step.type === 'narrative') {
@@ -803,13 +806,48 @@
     }
 
     if (modal) {
-      modal.addEventListener('click', (e) => {
-        if (!_state || _state.isAnimating) return;
+      const activePointers = new Map();
+      let suppressClickUntil = 0;
+
+      const canTapAdvance = (target) => {
+        if (!_state || _state.isAnimating) return false;
         const step = _state.steps[_state.index];
-        if (step && step.type === 'narrative') {
-          if (e.target && e.target.closest('button')) return;
-          advanceStep();
+        if (!step || step.type !== 'narrative') return false;
+        if (target && target.closest && target.closest('button')) return false;
+        return true;
+      };
+
+      modal.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (!canTapAdvance(e.target)) {
+          activePointers.delete(e.pointerId);
+          return;
         }
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      });
+
+      modal.addEventListener('pointerup', (e) => {
+        const start = activePointers.get(e.pointerId);
+        activePointers.delete(e.pointerId);
+        if (!start) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (!canTapAdvance(e.target)) return;
+        if (Math.abs(e.clientX - start.x) >= 24 || Math.abs(e.clientY - start.y) >= 24) return;
+        suppressClickUntil = Date.now() + 450;
+        if (e.cancelable) e.preventDefault();
+        advanceStep();
+      });
+
+      const cancelPointer = (e) => {
+        activePointers.delete(e.pointerId);
+      };
+      modal.addEventListener('pointercancel', cancelPointer);
+      modal.addEventListener('pointerleave', cancelPointer);
+
+      modal.addEventListener('click', (e) => {
+        if (Date.now() < suppressClickUntil) return;
+        if (!canTapAdvance(e.target)) return;
+        advanceStep();
       });
     }
   }
