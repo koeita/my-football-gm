@@ -3010,10 +3010,24 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
 
-  // カレンダーから国内カップ・欧州大会の開催日インデックスを索引化
+  // カレンダーから国内カップ・欧州大会の開催日インデックスを大会別に索引化
   const cupDayMap = new Map();
   const euroMdDayMap = new Map();
+  const euroMdDayMapByComp = new Map();
   const euroPoDayMap = new Map();
+  const euroPoDayMapByComp = new Map();
+  const resolveEuroKeysFromSlot = (slot) => {
+    if (!slot) return [];
+    if (Array.isArray(slot.euroCompKeys) && slot.euroCompKeys.length > 0) return slot.euroCompKeys;
+    const code = String(slot.cupCode || '').toUpperCase();
+    if (code === 'ECT') return ['championsCup'];
+    if (code === 'EPC') return ['europaCup'];
+    if (code === 'ECS') return ['conferenceCup'];
+    if (slot.cupCompType === 'championsCup' || slot.cupCompType === 'europaCup' || slot.cupCompType === 'conferenceCup') {
+      return [slot.cupCompType];
+    }
+    return [];
+  };
   for (let i = 0; i < cal.length; i++) {
     const d = cal[i];
     if (!d) continue;
@@ -3021,9 +3035,17 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
     if (d.isCupMatchDay && d.cupCompType) {
       if (d.cupCompType === 'euroLeaguePhase' && d.euroMd) {
         if (!euroMdDayMap.has(d.euroMd)) euroMdDayMap.set(d.euroMd, dIdx);
+        for (const ek of resolveEuroKeysFromSlot(d)) {
+          const mk = `${ek}:${d.euroMd}`;
+          if (!euroMdDayMapByComp.has(mk)) euroMdDayMapByComp.set(mk, dIdx);
+        }
       } else if (d.cupCompType === 'euroPlayoff') {
         const lk = d.cupLeg || 1;
         if (!euroPoDayMap.has(lk)) euroPoDayMap.set(lk, dIdx);
+        for (const ek of resolveEuroKeysFromSlot(d)) {
+          const pk = `${ek}:${lk}`;
+          if (!euroPoDayMapByComp.has(pk)) euroPoDayMapByComp.set(pk, dIdx);
+        }
       } else if (d.cupRoundKey) {
         const k = `${d.cupCompType}:${d.cupRoundKey}:${d.cupLeg || 0}`;
         if (!cupDayMap.has(k)) cupDayMap.set(k, dIdx);
@@ -3042,9 +3064,17 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
         if (!es) continue;
         if (es.cupCompType === 'euroLeaguePhase' && es.euroMd) {
           if (!euroMdDayMap.has(es.euroMd)) euroMdDayMap.set(es.euroMd, dIdx);
+          for (const ek of resolveEuroKeysFromSlot(es)) {
+            const mk = `${ek}:${es.euroMd}`;
+            if (!euroMdDayMapByComp.has(mk)) euroMdDayMapByComp.set(mk, dIdx);
+          }
         } else if (es.cupCompType === 'euroPlayoff') {
           const lk = es.cupLeg || 1;
           if (!euroPoDayMap.has(lk)) euroPoDayMap.set(lk, dIdx);
+          for (const ek of resolveEuroKeysFromSlot(es)) {
+            const pk = `${ek}:${lk}`;
+            if (!euroPoDayMapByComp.has(pk)) euroPoDayMapByComp.set(pk, dIdx);
+          }
         } else if (es.cupCompType && es.cupRoundKey) {
           const k = `${es.cupCompType}:${es.cupRoundKey}:${es.cupLeg || 0}`;
           if (!cupDayMap.has(k)) cupDayMap.set(k, dIdx);
@@ -3101,9 +3131,15 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
         const oppId = isHome ? m.awayId : m.homeId;
         const oppClub = isHome ? m.awayClub : m.homeClub;
         const weekNum = (typeof m.week === 'number' && m.week > 0) ? m.week : (w + 1);
-        const dayIdx = (Array.isArray(offsets) && typeof offsets[w] === 'number')
-          ? offsets[w]
-          : (45 + Math.round((w * 270) / Math.max(1, totalR - 1)));
+        const dayIdx = (typeof m.playedDayIndex === 'number')
+          ? m.playedDayIndex
+          : ((typeof m.dayIndex === 'number')
+            ? m.dayIndex
+            : ((Array.isArray(offsets) && typeof offsets[weekNum - 1] === 'number')
+              ? offsets[weekNum - 1]
+              : ((Array.isArray(offsets) && typeof offsets[w] === 'number')
+                ? offsets[w]
+                : (45 + Math.round((w * 270) / Math.max(1, totalR - 1))))));
         pushEntry({
           dayIndex: dayIdx,
           compLabel: labelPrefix ? `${labelPrefix} 第${weekNum}節` : `第${weekNum}節`,
@@ -3140,9 +3176,12 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
   for (const spec of domDivSpecs) {
     if (!Array.isArray(spec.sched) || spec.sched.length === 0 || seenScheds.has(spec.sched)) continue;
     seenScheds.add(spec.sched);
-    const offs = Array.isArray(divOffsetsMap[spec.dk]) && divOffsetsMap[spec.dk].length > 0
-      ? divOffsetsMap[spec.dk]
-      : (spec.dk === playerDiv ? playerCalOffsets : null);
+    // プレイヤーのディビジョンは欧州木曜試合等による日曜振替を反映したカレンダー実日付を最優先
+    const offs = (spec.dk === playerDiv && playerCalOffsets.length > 0)
+      ? playerCalOffsets
+      : (Array.isArray(divOffsetsMap[spec.dk]) && divOffsetsMap[spec.dk].length > 0
+        ? divOffsetsMap[spec.dk]
+        : null);
     scanLeagueSchedule(spec.sched, offs, `${activeCC}-${spec.dk.toUpperCase()}`);
   }
 
@@ -3278,7 +3317,14 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
           const isHome = hId === cid;
           const mdNum = mdIdx + 1;
           const fallbackArr = ek === 'conferenceCup' ? ecsMdFallbackOffsets : euroMdFallbackOffsets;
-          const dIdx = (ek === 'conferenceCup' ? fallbackArr[mdIdx] : euroMdDayMap.get(mdNum)) ?? (fallbackArr[mdIdx] || (80 + mdIdx * 18));
+          const dIdx = (typeof m.playedDayIndex === 'number')
+            ? m.playedDayIndex
+            : ((typeof m.dayIndex === 'number')
+              ? m.dayIndex
+              : (euroMdDayMapByComp.get(`${ek}:${mdNum}`)
+                ?? (ek !== 'conferenceCup' ? euroMdDayMap.get(mdNum) : undefined)
+                ?? fallbackArr[mdIdx]
+                ?? (80 + mdIdx * 18)));
           pushEntry({
             dayIndex: dIdx,
             compLabel: `${euroCode} MD${mdNum}`,
@@ -3324,9 +3370,13 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
             const l1H = m.leg1.homeId || hId;
             const l1A = m.leg1.awayId || aId;
             const isHome = l1H === cid;
-            const dIdx = isPo
-              ? (euroPoDayMap.get(1) ?? 234)
-              : (cupDayMap.get(`${ek}:${rk}:1`) ?? cupDayMap.get(`${ek}:${rk}:0`) ?? (euroKoFallbackOffsets[rk] || 260));
+            const dIdx = (typeof m.leg1.playedDayIndex === 'number')
+              ? m.leg1.playedDayIndex
+              : ((typeof m.leg1.dayIndex === 'number')
+                ? m.leg1.dayIndex
+                : (isPo
+                  ? (euroPoDayMapByComp.get(`${ek}:1`) ?? euroPoDayMap.get(1) ?? 234)
+                  : (cupDayMap.get(`${ek}:${rk}:1`) ?? cupDayMap.get(`${ek}:${rk}:0`) ?? (euroKoFallbackOffsets[rk] || 260))));
             pushEntry({
               dayIndex: dIdx,
               compLabel: `${baseLabel} 1st`,
@@ -3341,9 +3391,13 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
             const l2H = m.leg2.homeId || aId;
             const l2A = m.leg2.awayId || hId;
             const isHome = l2H === cid;
-            const dIdx = isPo
-              ? (euroPoDayMap.get(2) ?? 241)
-              : (cupDayMap.get(`${ek}:${rk}:2`) ?? ((euroKoFallbackOffsets[rk] || 260) + 7));
+            const dIdx = (typeof m.leg2.playedDayIndex === 'number')
+              ? m.leg2.playedDayIndex
+              : ((typeof m.leg2.dayIndex === 'number')
+                ? m.leg2.dayIndex
+                : (isPo
+                  ? (euroPoDayMapByComp.get(`${ek}:2`) ?? euroPoDayMap.get(2) ?? 241)
+                  : (cupDayMap.get(`${ek}:${rk}:2`) ?? ((euroKoFallbackOffsets[rk] || 260) + 7))));
             pushEntry({
               dayIndex: dIdx,
               compLabel: `${baseLabel} 2nd`,
@@ -3358,9 +3412,13 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
           }
         } else if (m.played && typeof m.homeScore === 'number' && typeof m.awayScore === 'number') {
           const isHome = hId === cid;
-          const dIdx = isPo
-            ? (euroPoDayMap.get(1) ?? 234)
-            : (cupDayMap.get(`${ek}:${rk}:0`) ?? cupDayMap.get(`${ek}:${rk}:1`) ?? (euroKoFallbackOffsets[rk] || 280));
+          const dIdx = (typeof m.playedDayIndex === 'number')
+            ? m.playedDayIndex
+            : ((typeof m.dayIndex === 'number')
+              ? m.dayIndex
+              : (isPo
+                ? (euroPoDayMapByComp.get(`${ek}:1`) ?? euroPoDayMap.get(1) ?? 234)
+                : (cupDayMap.get(`${ek}:${rk}:0`) ?? cupDayMap.get(`${ek}:${rk}:1`) ?? (euroKoFallbackOffsets[rk] || 280))));
           pushEntry({
             dayIndex: dIdx,
             compLabel: baseLabel,
@@ -14306,6 +14364,16 @@ function updateIncomingOffersExpiry(opts = {}) {
         } else {
           stampOfferClosed(offer, 'personal_rejected');
           offer.personalRejectReason = ptRes.rejectReason || '個人条件が合意せず破談';
+          const curSeasonNum = gameState.season || 1;
+          const curDayIdxNum = gameState.currentDayIndex || 0;
+          if (offer.isLoanOffer) {
+            target._loanRefusedSeason = curSeasonNum;
+            target._loanRefusedDayIndex = curDayIdxNum;
+            target._loanRefusedReason = offer.personalRejectReason;
+          } else if (String(offer.personalRejectReason).includes('継続を希望') || String(offer.personalRejectReason).includes('残留')) {
+            target._transferRefusedSeason = curSeasonNum;
+            target._transferRefusedDayIndex = curDayIdxNum;
+          }
           if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
             gameState.pendingMegaOffer = null;
           }
@@ -14625,6 +14693,7 @@ function evaluateIncomingPersonalTermsAgreement(playerClub, target, offer) {
   let prob = 0.82;
 
   if (target.transferListed || target.retirementStatus === 'transfer_pushed') prob += 0.14;
+  if (offer.isLoanOffer && target.isLoanListed) prob += 0.14;
   if (offer.isMegaClub || offer.isMegaOfferEvent) prob += 0.15;
   if (buyer && (buyer.reputation || buyer.power || 0) > (playerClub.reputation || playerClub.power || 0)) prob += 0.08;
   if ((target.contractYears || 2) <= 1 || !target.isStarter) prob += 0.06;
@@ -14647,7 +14716,7 @@ function evaluateIncomingPersonalTermsAgreement(playerClub, target, offer) {
   let rejectReason = '相手クラブとの年俸・待遇条件が折り合わず破談';
   if (isStepDownMove && ovr >= stepDownOvrThreshold) {
     rejectReason = '下位ディビジョンへの移籍に選手が難色を示し破談';
-  } else if (target.isStarter && !target.transferListed) {
+  } else if (target.isStarter && !target.transferListed && !(offer.isLoanOffer && target.isLoanListed)) {
     rejectReason = '選手本人が現クラブでのプレー継続を希望し破談';
   }
   return { agreed, prob, rejectReason };
@@ -17650,7 +17719,9 @@ function switchTab(tabName) {
     switchFacilitiesSubtab(gameState.facilitiesSubtab || 'finance', dirtyViews.facilities);
     dirtyViews.facilities = false;
   } else if (tabName === 'team') {
-    switchTeamSubtab(gameState.teamSubtab || 'standings', dirtyViews.team);
+    const curTeamSub = gameState.teamSubtab || 'standings';
+    const forceScheduleSync = curTeamSub === 'schedule';
+    switchTeamSubtab(curTeamSub, dirtyViews.team || forceScheduleSync);
     dirtyViews.team = false;
   } else {
     renderActiveTabView(false);
@@ -39416,8 +39487,14 @@ function renderSeasonSchedule() {
     return;
   }
 
-  // カレンダーの日程マッピング（第1節〜最終節）
+  // カレンダーの日程マッピング（第1節〜最終節：matchWeek優先で順延・振替ズレを防止）
   const matchDays = (gameState.calendar || []).filter(d => d.isMatchDay);
+  const matchDayByWeek = new Map();
+  matchDays.forEach(d => {
+    if (d && typeof d.matchWeek === 'number' && d.matchWeek >= 1 && !matchDayByWeek.has(d.matchWeek)) {
+      matchDayByWeek.set(d.matchWeek, d);
+    }
+  });
   const totalWeeks = gameState.totalWeeks || gameState.schedule.length || (typeof isPlayerInLowerDivision === 'function' && isPlayerInLowerDivision() ? 46 : 38);
 
   let playedCount = 0;
@@ -39438,8 +39515,8 @@ function renderSeasonSchedule() {
     const oppId = isHome ? match.awayId : match.homeId;
     const oppClub = getClubById(oppId) || { name: oppId, shortName: oppId };
 
-    // 対応するカレンダー日付情報
-    const dayInfo = matchDays[weekIdx] || null;
+    // 対応するカレンダー日付情報（matchWeek 優先）
+    const dayInfo = matchDayByWeek.get(weekNum) || matchDays[weekIdx] || null;
     let dateStr = `${weekNum}節`;
     let monthNum = null;
     if (dayInfo) {
@@ -40175,7 +40252,7 @@ function changeCalendarMonth(delta) {
   if (gridEl && gridEl.querySelector(`.cal-day-cell[data-cal-month-start="${y}-${m}"]`)) {
     scrollCalendarToMonth(y, m, 'smooth');
   } else {
-    renderMonthCalendar({ scrollToTarget: true });
+    renderMonthCalendar({ scrollToTarget: true, preserveView: true });
   }
 }
 
@@ -40200,7 +40277,7 @@ function resetCalendarToCurrentMonth() {
   if (gridEl && gridEl.querySelector(`.cal-day-cell[data-cal-month-start="${y}-${m}"]`)) {
     scrollCalendarToMonth(y, m, 'smooth');
   } else {
-    renderMonthCalendar({ scrollToTarget: true });
+    renderMonthCalendar({ scrollToTarget: true, preserveView: true });
   }
 }
 
@@ -40516,6 +40593,8 @@ function bindCalendarScrollSync(gridEl) {
   bindScheduleWindowScrollSync();
 }
 
+let _lastCalendarAutoSyncMonthKey = null;
+
 /**
  * 縦スクロール式シーズンカレンダー（連続7列グリッド）の描画
  */
@@ -40531,9 +40610,19 @@ function renderMonthCalendar(options = {}) {
   }
 
   const curDay = getCurrentCalendarDay();
+  const curMonthKey = curDay ? `${curDay.year}-${curDay.month}` : null;
+  let autoSyncedMonth = false;
   if (!gameState.calendarViewYear) {
     gameState.calendarViewYear = curDay ? curDay.year : (2025 + gameState.season);
     gameState.calendarViewMonth = curDay ? curDay.month : 8;
+    _lastCalendarAutoSyncMonthKey = curMonthKey;
+    autoSyncedMonth = true;
+  } else if (!options.preserveView && curDay && curMonthKey !== _lastCalendarAutoSyncMonthKey) {
+    // 日程進行でゲーム内現在日の月が進んだ場合はカレンダー表示月も自動同期
+    gameState.calendarViewYear = curDay.year;
+    gameState.calendarViewMonth = curDay.month;
+    _lastCalendarAutoSyncMonthKey = curMonthKey;
+    autoSyncedMonth = true;
   }
 
   const targetYear = gameState.calendarViewYear;
@@ -40550,7 +40639,7 @@ function renderMonthCalendar(options = {}) {
 
   bindCalendarScrollSync(gridEl);
 
-  if (options.scrollToTarget || wasEmpty) {
+  if (options.scrollToTarget || wasEmpty || autoSyncedMonth) {
     scrollCalendarToMonth(targetYear, targetMonth, 'auto');
   } else {
     gridEl.scrollTop = prevScrollTop;
@@ -40574,7 +40663,7 @@ function openPendingMatchPreview(weekNum) {
   if (!oppClub) return;
 
   const matchDays = (gameState.calendar || []).filter(d => d.isMatchDay);
-  const dayInfo = matchDays[weekNum - 1];
+  const dayInfo = matchDays.find(d => d && d.matchWeek === weekNum) || matchDays[weekNum - 1];
   const dateStr = dayInfo ? `${dayInfo.month}月${dayInfo.day}日 (${dayInfo.dayOfWeekName})` : `第${weekNum}節`;
 
   const leagueDivCode = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
@@ -44632,7 +44721,7 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
   };
 
   let loanCandidates = filterFresh(
-    active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && (p.age || 25) <= 24)
+    active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && p._loanRefusedSeason !== sNum && (p.age || 25) <= 24)
   ).sort((a, b) => {
     const scoreA = ((a.age || 25) <= 22 ? 12 : 0) - (a.appearances || 0) * 3 - (a.slotIndex == null || a.slotIndex < 0 ? -4 : 0) - (a.morale ?? 75) * 0.1;
     const scoreB = ((b.age || 25) <= 22 ? 12 : 0) - (b.appearances || 0) * 3 - (b.slotIndex == null || b.slotIndex < 0 ? -4 : 0) - (b.morale ?? 75) * 0.1;
@@ -44641,7 +44730,7 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
 
   let transferCandidates = filterFresh(
     active.filter(p => {
-      if (p.transferListed) return false;
+      if (p.transferListed || p._transferRefusedSeason === sNum) return false;
       if (p.isStarter && p.unhappyReason !== 'playing_time') return false;
       const apps = p.appearances || 0;
       const morale = p.morale ?? 75;
@@ -44662,10 +44751,10 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
   });
 
   if (forceType === 'loan' && loanCandidates.length === 0) {
-    loanCandidates = active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && (p.age || 25) <= 24).sort((a, b) => (a.age || 25) - (b.age || 25));
+    loanCandidates = active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && p._loanRefusedSeason !== sNum && (p.age || 25) <= 24).sort((a, b) => (a.age || 25) - (b.age || 25));
   }
   if (forceType === 'transfer' && transferCandidates.length === 0) {
-    transferCandidates = active.filter(p => !p.transferListed).sort((a, b) => (a.isStarter ? 1 : 0) - (b.isStarter ? 1 : 0) || (a.morale ?? 75) - (b.morale ?? 75));
+    transferCandidates = active.filter(p => !p.transferListed && p._transferRefusedSeason !== sNum).sort((a, b) => (a.isStarter ? 1 : 0) - (b.isStarter ? 1 : 0) || (a.morale ?? 75) - (b.morale ?? 75));
   }
 
   let reqType = forceType;
@@ -50703,7 +50792,8 @@ function initPlayerClubHofBaseline(p, isNewArrival = true) {
 }
 
 function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {}) {
-  if (!playerClub || !Array.isArray(playerClub.players)) return;
+  const deltasByPlayerId = {};
+  if (!playerClub || !Array.isArray(playerClub.players)) return deltasByPlayerId;
   const hof = ensureClubHallOfFame();
   const seasonNum = gameState.season || 1;
   const seasonYearStr = getCurrentSeasonYearStr(seasonNum);
@@ -50713,9 +50803,6 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
   for (const p of playerClub.players) {
     if (!p || !p.id || (p.loanStatus && p.loanStatus.isLoanOut)) continue;
     activeIds.add(p.id);
-    if (!p._hofSynced || typeof p._hofSynced !== 'object') {
-      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
-    }
     const apps = p.appearances || 0;
     const ratedApps = getPlayerRatedAppearances(p);
     const goals = p.goals || 0;
@@ -50723,6 +50810,34 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
     const cs = p.cleanSheets || 0;
     const mom = p.momCount || 0;
     const totRat = p.totalRating || 0;
+
+    if (!p._hofSynced || typeof p._hofSynced !== 'object') {
+      const existingEntry = hof.players[p.id];
+      if (p._clubSeasonStats && typeof p._clubSeasonStats === 'object' && p._clubSeasonStats.season === seasonNum) {
+        p._hofSynced = {
+          apps: Math.min(apps, p._clubSeasonStats.apps || 0),
+          ratedApps: Math.min(ratedApps, typeof p._clubSeasonStats.ratedApps === 'number' ? p._clubSeasonStats.ratedApps : (p._clubSeasonStats.apps || 0)),
+          goals: Math.min(goals, p._clubSeasonStats.goals || 0),
+          assists: Math.min(assists, p._clubSeasonStats.assists || 0),
+          cleanSheets: Math.min(cs, p._clubSeasonStats.cleanSheets || 0),
+          momCount: Math.min(mom, p._clubSeasonStats.momCount || 0),
+          totalRating: Math.min(totRat, p._clubSeasonStats.totalRating || 0)
+        };
+      } else if (existingEntry && existingEntry.lastSeason === seasonNum) {
+        // 旧セーブ圧縮等で _hofSynced が欠落していた場合は今季分が既に反映済みとみなして二重加算を防止
+        p._hofSynced = {
+          apps: Math.min(apps, existingEntry.apps || 0),
+          ratedApps,
+          goals: Math.min(goals, existingEntry.goals || 0),
+          assists: Math.min(assists, existingEntry.assists || 0),
+          cleanSheets: Math.min(cs, existingEntry.cleanSheets || 0),
+          momCount: Math.min(mom, existingEntry.momCount || 0),
+          totalRating: totRat
+        };
+      } else {
+        p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      }
+    }
 
     const prevHofRated = typeof p._hofSynced.ratedApps === 'number' ? p._hofSynced.ratedApps : (p._hofSynced.apps || 0);
     const dApps = Math.max(0, apps - (p._hofSynced.apps || 0));
@@ -50798,11 +50913,37 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
         ovr: r.ovr
       }));
     }
-    entry.apps = (entry.apps || 0) + dApps;
-    entry.goals = (entry.goals || 0) + dGoals;
-    entry.assists = (entry.assists || 0) + dAssists;
+    const prevEntryApps = entry.apps || 0;
+    const prevEntryGoals = entry.goals || 0;
+    const prevEntryAssists = entry.assists || 0;
+    entry.apps = prevEntryApps + dApps;
+    entry.goals = prevEntryGoals + dGoals;
+    entry.assists = prevEntryAssists + dAssists;
     entry.cleanSheets = (entry.cleanSheets || 0) + dCs;
     entry.momCount = (entry.momCount || 0) + dMom;
+
+    // クラブ通算出場・得点・アシストがキャリア通算を上回る不整合（旧セーブ二重加算等）を自動補正
+    if (p.careerStats && typeof p.careerStats === 'object') {
+      const maxCareerApps = Math.max(apps, p.careerStats.appearances || 0);
+      const maxCareerGoals = Math.max(goals, p.careerStats.goals || 0);
+      const maxCareerAssists = Math.max(assists, p.careerStats.assists || 0);
+      if (entry.apps > maxCareerApps) entry.apps = maxCareerApps;
+      if (entry.goals > maxCareerGoals) entry.goals = maxCareerGoals;
+      if (entry.assists > maxCareerAssists) entry.assists = maxCareerAssists;
+    }
+
+    deltasByPlayerId[p.id] = {
+      dApps,
+      dGoals,
+      dAssists,
+      prevApps: Math.min(prevEntryApps, entry.apps),
+      curApps: entry.apps,
+      prevGoals: Math.min(prevEntryGoals, entry.goals),
+      curGoals: entry.goals,
+      prevAssists: Math.min(prevEntryAssists, entry.assists),
+      curAssists: entry.assists
+    };
+
     entry.lastSeason = seasonNum;
     entry.departed = false;
     if (p.isRetired || retiredSet.has(p.id)) entry.isRetired = true;
@@ -50857,6 +50998,7 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
       entry.departed = true;
     }
   });
+  return deltasByPlayerId;
 }
 
 function recordPlayerMilestoneEvent(player, playerClub, key, { badge = 'RECORD', title, headline, desc, cinematicTag = null, isMajor = false }) {
@@ -50931,7 +51073,7 @@ function markPassedMilestonesSilently(playerClub) {
 
 function checkPlayerMatchMilestonesAndStreaks(playerClub, matchData) {
   if (!playerClub || !matchData || matchData.isPreseason) return;
-  syncPlayerClubStatsToHallOfFame(playerClub);
+  const hofDeltas = syncPlayerClubStatsToHallOfFame(playerClub) || {};
   const hof = ensureClubHallOfFame();
   const seasonNum = gameState.season || 1;
   const scorers = matchData.isPlayerHome ? (matchData.homeScorers || []) : (matchData.awayScorers || []);
@@ -50945,9 +51087,18 @@ function checkPlayerMatchMilestonesAndStreaks(playerClub, matchData) {
   }
 
   const playedIds = new Set();
-  (playerClub.players || []).forEach(p => {
-    if (p && p.isStarter && !p.isRetired) playedIds.add(p.id);
-  });
+  const matchStarters = matchData.isPlayerHome
+    ? (Array.isArray(matchData.homeStarters) ? matchData.homeStarters : (Array.isArray(matchData.homeLineup) ? matchData.homeLineup : null))
+    : (Array.isArray(matchData.awayStarters) ? matchData.awayStarters : (Array.isArray(matchData.awayLineup) ? matchData.awayLineup : null));
+  if (Array.isArray(matchStarters) && matchStarters.length > 0) {
+    matchStarters.forEach(p => {
+      if (p && p.id != null) playedIds.add(p.id);
+    });
+  } else {
+    (playerClub.players || []).forEach(p => {
+      if (p && p.isStarter && !p.isRetired) playedIds.add(p.id);
+    });
+  }
   const subEvents = matchData.isPlayerHome ? (matchData.homeSubEvents || []) : (matchData.awaySubEvents || []);
   subEvents.forEach(ev => {
     if (ev && ev.inPlayer && ev.inPlayer.id) playedIds.add(ev.inPlayer.id);
@@ -50997,8 +51148,9 @@ function checkPlayerMatchMilestonesAndStreaks(playerClub, matchData) {
       });
     }
 
+    const delta = hofDeltas[p.id] || null;
     const curApps = entry.apps || 0;
-    const prevApps = Math.max(0, curApps - 1);
+    const prevApps = (delta && delta.dApps > 0) ? delta.prevApps : Math.max(0, curApps - 1);
     for (const mApps of MILESTONE_THRESHOLDS.apps) {
       const appKey = `apps_${p.id}_${mApps}`;
       if (prevApps < mApps && curApps >= mApps) {
@@ -51016,7 +51168,7 @@ function checkPlayerMatchMilestonesAndStreaks(playerClub, matchData) {
     }
 
     const curGoals = entry.goals || 0;
-    const prevGoals = Math.max(0, curGoals - matchG);
+    const prevGoals = (delta && delta.dGoals > 0) ? delta.prevGoals : Math.max(0, curGoals - matchG);
     for (const mGoals of MILESTONE_THRESHOLDS.goals) {
       const goalKey = `goals_${p.id}_${mGoals}`;
       if (matchG > 0 && prevGoals < mGoals && curGoals >= mGoals) {
@@ -51034,7 +51186,7 @@ function checkPlayerMatchMilestonesAndStreaks(playerClub, matchData) {
     }
 
     const curAst = entry.assists || 0;
-    const prevAst = Math.max(0, curAst - matchA);
+    const prevAst = (delta && delta.dAssists > 0) ? delta.prevAssists : Math.max(0, curAst - matchA);
     for (const mAst of MILESTONE_THRESHOLDS.assists) {
       const astKey = `assists_${p.id}_${mAst}`;
       if (matchA > 0 && prevAst < mAst && curAst >= mAst) {
@@ -54616,6 +54768,48 @@ function buildSnsVarsFromContext(ctx, extras = {}) {
   const posRaw = extras.pos || (focusPlayer && focusPlayer.pos) || 'MF';
   const posTerms = getSnsPositionTerms(posRaw);
 
+  // 契約時に合意した起用役割（squadStatus / squadPromise）をSNS評価トーンへ反映
+  const rawRoleKey = extras.squadStatus
+    || (focusPlayer && (focusPlayer.squadStatus || (focusPlayer.squadPromise && focusPlayer.squadPromise.role)))
+    || null;
+  const normRoleKey = ['key', 'first_team', 'rotation', 'backup'].includes(rawRoleKey) ? rawRoleKey : null;
+  const roleLabelMap = {
+    key: '絶対的主力',
+    first_team: 'レギュラー候補',
+    rotation: 'ローテーション要員',
+    backup: 'バックアップ要員'
+  };
+  const roleLabel = normRoleKey ? roleLabelMap[normRoleKey] : posTerms.posTitle;
+  const roleExpectationMap = {
+    key: 'チームの軸となる主力としての活躍が期待されます。',
+    first_team: '先発レギュラー候補の即戦力として大きな期待がかかります。',
+    rotation: '過密日程を支えるローテーション要員としてチームに厚みをもたらします。',
+    backup: '選手層を支えるバックアップ要員として堅実な貢献が期待されます。'
+  };
+  const signingRoleExpectation = normRoleKey
+    ? roleExpectationMap[normRoleKey]
+    : '戦術へのフィットとチームへの貢献が期待されます。';
+  const pickRolePhrase = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  let roleAwareSigningPhrase = posTerms.signingPhrase;
+  if (normRoleKey === 'backup') {
+    roleAwareSigningPhrase = pickRolePhrase([
+      'ベンチの厚みを増す堅実なバックアップ補強だ',
+      '控え層の底上げとして計算できる戦力が加わった',
+      '緊急時やカップ戦の備えとして心強いバックアッパーの確保だ'
+    ]);
+  } else if (normRoleKey === 'rotation') {
+    roleAwareSigningPhrase = pickRolePhrase([
+      '過密日程を乗り切るための頼もしいローテーション戦力だ',
+      'スタメン争いに刺激を与える絶妙なローテ枠の補強だ',
+      '複数大会を戦う上で大きな武器になる選手層の厚み増しだ'
+    ]);
+  } else if (normRoleKey === 'first_team') {
+    roleAwareSigningPhrase = pickRolePhrase([
+      posTerms.signingPhrase,
+      '先発の一角を担う即戦力として大きな期待がかかる'
+    ]);
+  }
+
   return {
     club: ctx.playerClub.name,
     opp: extras.opp || m.oppName || '相手クラブ',
@@ -54642,7 +54836,9 @@ function buildSnsVarsFromContext(ctx, extras = {}) {
     posGroup: posTerms.posGroup,
     posTitle: posTerms.posTitle,
     praisePhrase: posTerms.praisePhrase,
-    signingPhrase: posTerms.signingPhrase,
+    signingPhrase: roleAwareSigningPhrase,
+    roleLabel,
+    signingRoleExpectation,
     posTag: posTerms.posTag,
     age: (focusPlayer && focusPlayer.age) || 24,
     squadNo: (focusPlayer && focusPlayer.squadNumber) || '-',
@@ -54818,20 +55014,27 @@ function generateSnsPosts(state = gameState, opts = {}) {
   };
 
   // --- 帯C (20%): 2〜3行の公式アナウンス・移籍リーク・地元紙分析 ---
+  const signedRoleKey = (trigger === 'player_signing' && opts.player)
+    ? (opts.player.squadStatus || (opts.player.squadPromise && opts.player.squadPromise.role) || null)
+    : null;
+  const isDepthSigning = signedRoleKey === 'backup' || signedRoleKey === 'rotation';
+
   if (trigger === 'player_signing' && opts.player) {
     const p = opts.player;
     const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 75;
+    const isMarqueeByRole = signedRoleKey === 'key' || (!isDepthSigning && ovr >= 82);
+    const buzzScale = isMarqueeByRole ? 1.0 : (signedRoleKey === 'backup' ? 0.55 : (signedRoleKey === 'rotation' ? 0.72 : 0.88));
     topAnchorSpec = {
       authorType: 'official',
       account: officialAccount,
       scenarioKey: 'signing',
       vars: focusVars,
       baseTags: [ctx.clubTag, focusVars.posTag],
-      likes: (ovr >= 82 ? 1250 : 620) * ctx.fanPopScale,
-      reposts: (ovr >= 82 ? 380 : 165) * ctx.fanPopScale,
-      replies: 72 * ctx.fanPopScale,
+      likes: Math.round((isMarqueeByRole ? 1250 : 620) * buzzScale) * ctx.fanPopScale,
+      reposts: Math.round((isMarqueeByRole ? 380 : 165) * buzzScale) * ctx.fanPopScale,
+      replies: Math.round(72 * buzzScale) * ctx.fanPopScale,
       playerId: p.id,
-      highlight: ovr >= 82,
+      highlight: isMarqueeByRole,
       verified: true
     };
     mixedQueue.push({
@@ -54840,9 +55043,9 @@ function generateSnsPosts(state = gameState, opts = {}) {
       scenarioKey: 'signing_done',
       vars: focusVars,
       baseTags: [ctx.clubTag, `#${p.name.replace(/\s+/g, '')}`],
-      likes: 420 * ctx.fanPopScale,
-      reposts: 110 * ctx.fanPopScale,
-      replies: 31,
+      likes: Math.round(420 * buzzScale) * ctx.fanPopScale,
+      reposts: Math.round(110 * buzzScale) * ctx.fanPopScale,
+      replies: Math.round(31 * buzzScale),
       playerId: p.id,
       verified: true
     });
@@ -54852,9 +55055,9 @@ function generateSnsPosts(state = gameState, opts = {}) {
       scenarioKey: 'signing_eval',
       vars: focusVars,
       baseTags: [ctx.clubTag, focusVars.posTag],
-      likes: 330 * ctx.fanPopScale,
-      reposts: 70 * ctx.fanPopScale,
-      replies: 19,
+      likes: Math.round(330 * buzzScale) * ctx.fanPopScale,
+      reposts: Math.round(70 * buzzScale) * ctx.fanPopScale,
+      replies: Math.round(19 * buzzScale),
       playerId: p.id,
       verified: true
     });
@@ -55100,10 +55303,10 @@ function generateSnsPosts(state = gameState, opts = {}) {
   if (trigger === 'player_signing' && opts.player) {
     const otherOrPre = ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'preseason_hype';
     bandBScenarios.push(
-      { sc: 'transfer_hype', player: focusPlayer },
-      { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
-      { sc: 'player_praise', player: focusPlayer },
-      { sc: 'transfer_hype', player: focusPlayer },
+      { sc: 'signing_react', player: focusPlayer },
+      isDepthSigning ? { sc: 'signing_react', player: focusPlayer } : { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+      isDepthSigning ? { sc: otherOrPre, player: focusPlayer } : { sc: 'player_praise', player: focusPlayer },
+      { sc: 'signing_react', player: focusPlayer },
       { sc: otherOrPre, player: focusPlayer },
       { sc: ctx.managerTrust <= 45 ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
       { sc: ctx.expiringKeyPlayer ? 'contract_worry' : otherOrPre, player: ctx.expiringKeyPlayer || focusPlayer },
@@ -55251,7 +55454,8 @@ function generateSnsPosts(state = gameState, opts = {}) {
   const quickPool = [];
   if (trigger === 'player_signing') {
     const qAlt = ctx.isPreseasonPhase ? 'quick_preseason' : (outcome === 'win' ? 'quick_win' : 'quick_chatter');
-    quickPool.push('quick_signing', 'quick_signing', 'quick_signing', 'quick_signing', 'quick_chatter', 'quick_chatter', 'quick_chatter', qAlt);
+    const qSign = isDepthSigning ? 'quick_signing_depth' : 'quick_signing';
+    quickPool.push(qSign, qSign, qSign, qSign, 'quick_chatter', 'quick_chatter', 'quick_chatter', qAlt);
   } else if (activeKind === 'preseason') {
     quickPool.push('quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_chatter', 'quick_chatter', 'quick_chatter');
   } else if (activeKind === 'cup') {
@@ -56366,15 +56570,27 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       newYears,
       offeredYears
     };
+    const renewalRoleKey = p.squadStatus || (p.squadPromise && p.squadPromise.role) || null;
+    const isDepthRenewal = renewalRoleKey === 'backup' || renewalRoleKey === 'rotation';
     const fanBody1 = composeDynamicVariantParts(
-      [
-        '{player} 契約延長きたあああ！',
-        '{player} の契約更新発表まじで安心した！'
-      ],
-      [
-        '残契約 {newYears} 年になったのはクラブにとってデカすぎる。\nこれからも {club} で頼むぞ！',
-        'うちの {posTitle} {player} をしっかり繋ぎ止めたフロント有能すぎる！'
-      ],
+      isDepthRenewal
+        ? [
+            '{player} の契約延長決定、{roleLabel}として残ってくれるの助かる！',
+            '{player} が契約更新してくれたの堅実でいい動きだな！'
+          ]
+        : [
+            '{player} 契約延長きたあああ！',
+            '{player} の契約更新発表まじで安心した！'
+          ],
+      isDepthRenewal
+        ? [
+            '残契約 {newYears} 年で選手層の厚みをキープできたのは大きい。\nこれからも {club} を支えてくれ！',
+            '{roleLabel}として計算できる {player} を残せたフロント、いい仕事したな！'
+          ]
+        : [
+            '残契約 {newYears} 年になったのはクラブにとってデカすぎる。\nこれからも {club} で頼むぞ！',
+            'うちの {roleLabel} {player} をしっかり繋ぎ止めたフロント有能すぎる！'
+          ],
       [],
       vars,
       gameState,
@@ -57765,6 +57981,7 @@ function recordOfficialPlayerMatchHistory(matchData, playerClub, outcomeInfo = n
   } else {
     gameState.matchHistory.push(entry);
   }
+  gameState.matchHistory.sort((a, b) => ((a && typeof a.dayIndex === 'number' ? a.dayIndex : 0) - (b && typeof b.dayIndex === 'number' ? b.dayIndex : 0)));
   return entry;
 }
 

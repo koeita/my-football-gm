@@ -1920,7 +1920,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const redCardEvents = [];
   const hasForcedHomeRedProp = Object.prototype.hasOwnProperty.call(options || {}, 'homeRedCard');
   const hasForcedAwayRedProp = Object.prototype.hasOwnProperty.call(options || {}, 'awayRedCard');
-  const buildQuickCardPoolAtMinute = (starters, subEvents, minute = null) => {
+  const buildQuickCardPoolAtMinute = (starters, subEvents, minute = null, forRedCard = false) => {
     const events = Array.isArray(subEvents) ? subEvents : [];
     const outMinById = new Map();
     const inEntries = [];
@@ -1932,7 +1932,20 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     });
     const merged = [];
     const pushUnique = (p) => { if (p && p.id && !merged.some(x => x && x.id === p.id)) merged.push(p); };
-    if (minute === null) {
+    if (forRedCard) {
+      // 退場対象は「この試合で交代OUTされないスタメン」または「退場時刻より前に途中出場済みの選手」に限定
+      // （退場した選手がそれより後に交代OUTされる矛盾を根本防止）
+      (starters || []).forEach(p => {
+        if (!p || !p.id) return;
+        if (outMinById.has(p.id)) return;
+        pushUnique(p);
+      });
+      if (minute !== null) {
+        inEntries.forEach(e => {
+          if (e.inMin < minute) pushUnique(e.player);
+        });
+      }
+    } else if (minute === null) {
       (starters || []).forEach(pushUnique);
       inEntries.forEach(e => pushUnique(e.player));
     } else {
@@ -1952,10 +1965,16 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const simQuickCards = (starters, subEvents, club, hasForcedProp = false, forcedRed = false, forcedRedMinute = null) => {
     const cardWeights = [48, 36, 13, 3];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
-    const pool = buildQuickCardPoolAtMinute(starters, subEvents, null);
+    const outIdSet = new Set((subEvents || []).map(ev => ev && ev.outPlayer && ev.outPlayer.id).filter(Boolean));
+    const inMinById = new Map();
+    (subEvents || []).forEach(ev => {
+      if (ev && ev.inPlayer && ev.inPlayer.id) inMinById.set(ev.inPlayer.id, typeof ev.minute === 'number' ? ev.minute : 68);
+    });
+    const pool = buildQuickCardPoolAtMinute(starters, subEvents, null, false);
+    const redEligibleBase = buildQuickCardPoolAtMinute(starters, subEvents, forcedRedMinute, true);
     const forcedMinutePool = (forcedRed && forcedRedMinute != null)
-      ? buildQuickCardPoolAtMinute(starters, subEvents, forcedRedMinute)
-      : pool;
+      ? (redEligibleBase.length > 0 ? redEligibleBase : buildQuickCardPoolAtMinute(starters, subEvents, forcedRedMinute, false))
+      : (redEligibleBase.length > 0 ? redEligibleBase : pool);
     const sentOffIds = new Set();
     let hasRed = false;
     for (let c = 0; c < numYellow; c++) {
@@ -1966,9 +1985,15 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].yellow += 1;
-        if (cardsMap[target.id].yellow >= 2 && forcedRed && !hasRed && !forcedMinutePool.some(x => x && x.id === target.id)) {
-          cardsMap[target.id].yellow -= 1;
-          continue;
+        // 2枚目イエロー退場時：交代OUT予定の選手・退場時刻未出場の途中IN選手は退場させない
+        if (cardsMap[target.id].yellow >= 2) {
+          const isOutSubbed = outIdSet.has(target.id);
+          const inMin = inMinById.get(target.id);
+          const violatesForcedMin = Boolean(forcedRed && !hasRed && forcedRedMinute != null && inMin !== undefined && inMin >= forcedRedMinute);
+          if (isOutSubbed || violatesForcedMin || (forcedRed && !hasRed && !forcedMinutePool.some(x => x && x.id === target.id))) {
+            cardsMap[target.id].yellow -= 1;
+            continue;
+          }
         }
         yellowCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target });
         if (recordOfficial) {
@@ -1981,8 +2006,12 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
           sentOffIds.add(target.id);
           hasRed = true;
           cardsMap[target.id].red += 1;
+          const inMin = inMinById.get(target.id);
+          const resolvedRedMin = (forcedRed && forcedRedMinute != null)
+            ? forcedRedMinute
+            : (inMin !== undefined ? clamp(inMin + randInt(3, 18), Math.min(89, inMin + 1), 89) : null);
           redCardEvents.push({
-            minute: (forcedRed && forcedRedMinute != null) ? forcedRedMinute : null,
+            minute: resolvedRedMin,
             clubId: club ? club.id : null,
             player: target,
             isSecondYellow: true
@@ -1998,10 +2027,13 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     const shouldDirectRed = hasForcedProp ? (forcedRed && !hasRed) : (!hasRed && Math.random() < 0.02);
     if (shouldDirectRed) {
       const redMin = forcedRedMinute != null ? forcedRedMinute : null;
-      const avail = buildQuickCardPoolAtMinute(starters, subEvents, redMin).filter(p => p && p.id && !sentOffIds.has(p.id));
-      const fallbackAvail = avail.length > 0 ? avail : pool.filter(p => p && p.id && !sentOffIds.has(p.id));
-      if (fallbackAvail.length > 0) {
-        const target = fallbackAvail[randInt(0, fallbackAvail.length - 1)];
+      const avail = buildQuickCardPoolAtMinute(starters, subEvents, redMin, true).filter(p => p && p.id && !sentOffIds.has(p.id));
+      const fallbackAvail = avail.length > 0
+        ? avail
+        : buildQuickCardPoolAtMinute(starters, subEvents, redMin, false).filter(p => p && p.id && !sentOffIds.has(p.id) && !outIdSet.has(p.id));
+      const finalAvail = fallbackAvail.length > 0 ? fallbackAvail : pool.filter(p => p && p.id && !sentOffIds.has(p.id));
+      if (finalAvail.length > 0) {
+        const target = finalAvail[randInt(0, finalAvail.length - 1)];
         if (target && target.id) {
           sentOffIds.add(target.id);
           if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
@@ -4813,6 +4845,60 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
   const usedBenchIds = new Set();
   let cbSubbedOutCount = 0;
 
+  const isPlayerNaturalOrSubForPos = (player, targetPos) => {
+    if (!player || !targetPos) return { type: 'none', factor: 0.6 };
+    if (typeof getPositionFitInfo === 'function') {
+      return getPositionFitInfo(player, targetPos);
+    }
+    const pPos = player.primaryPosition || player.pos || 'CM';
+    if (pPos === targetPos) return { type: 'main', factor: 1.0 };
+    const subs = Array.isArray(player.subPositions) ? player.subPositions : (Array.isArray(player.secondaryPositions) ? player.secondaryPositions : []);
+    if (subs.includes(targetPos)) return { type: 'sub', factor: 0.92 };
+    if ((POS_ROLE_GROUP[pPos] || 'MF') === (POS_ROLE_GROUP[targetPos] || 'MF')) return { type: 'semi', factor: 0.80 };
+    return { type: 'none', factor: 0.60 };
+  };
+
+  const scoreBenchCandidateForOutPos = (b, outPos, outRole, tacticalSwapMode = null) => {
+    const bPos = b.primaryPosition || b.pos || 'CM';
+    const bRole = POS_ROLE_GROUP[bPos] || 'MF';
+    const ovr = typeof getEffectivePlayerRatingForSlot === 'function'
+      ? getEffectivePlayerRatingForSlot(b, outPos)
+      : getPlayerOverallRating(b);
+    const rawOvr = getPlayerOverallRating(b);
+
+    // 戦術的な守備固め・攻撃投入の1人目（例：リード時にFW/AM→DF/DM、ビハインド時にSB/DM→FW/AM）
+    if (tacticalSwapMode === 'defensive_lead') {
+      const isDefReinforce = bRole === 'DF' || bPos === 'DM';
+      if (!isDefReinforce) return -Infinity;
+      return (bPos === 'DM' || bPos === 'CB' ? 80 : 65) + rawOvr;
+    }
+    if (tacticalSwapMode === 'attack_chase') {
+      const isAtkReinforce = bRole === 'FW' || bPos === 'AM';
+      if (!isAtkReinforce) return -Infinity;
+      return (bPos === 'CF' || bPos === 'ST' || bPos === 'LW' || bPos === 'RW' ? 80 : 68) + rawOvr;
+    }
+
+    const fit = isPlayerNaturalOrSubForPos(b, outPos);
+    if (fit.type === 'main') {
+      return 200 + ovr;
+    }
+    if (fit.type === 'sub') {
+      return 145 + ovr;
+    }
+    // CB枠にSB/DM、SB枠に反対SB/CB等、明確な同系列近接のみ限定的に許容（完全不適性や別ライン選手は投入しない）
+    if (fit.type === 'semi' || fit.type === 'adjacent') {
+      const isCbSlot = outPos === 'CB';
+      if (isCbSlot && bRole !== 'DF' && bPos !== 'DM') return -Infinity;
+      if (!isCbSlot && bPos === 'CB' && outRole !== 'DF') return -Infinity;
+      return 70 + ovr;
+    }
+    // 同一ロール内でも適性が無い場合（例：CFにCBなど）は拒否。MF内/FW内の最低限の互換のみ低スコアで許容
+    if (bRole === outRole && outRole !== 'DF') {
+      return 25 + ovr;
+    }
+    return -Infinity;
+  };
+
   for (const cand of outScored) {
     if (subsIn.length >= desiredCount) break;
     const outP = cand.p;
@@ -4824,32 +4910,42 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
     const pool = availBench.filter(b => !usedBenchIds.has(b.id));
     if (pool.length === 0) break;
 
-    let targetRole = outRole;
-    if (policy === 'defensive_lead' && scoreDiff > 0 && subIdx === 0) targetRole = 'DF';
-    if (policy === 'attack_chase' && scoreDiff <= 0 && subIdx === 0) targetRole = 'FW';
+    // 戦術的ロール変更は明確な状況かつ該当ポジションのOUT時のみ適用
+    let tacticalSwapMode = null;
+    if (policy === 'defensive_lead' && scoreDiff > 0 && subIdx === 0 && (outRole === 'FW' || outPos === 'AM')) {
+      tacticalSwapMode = 'defensive_lead';
+    } else if (policy === 'attack_chase' && scoreDiff <= 0 && subIdx === 0 && (outPos === 'DM' || outPos === 'LB' || outPos === 'RB' || outPos === 'LWB' || outPos === 'RWB' || outPos === 'CM')) {
+      tacticalSwapMode = 'attack_chase';
+    }
 
-    // CB交代は1試合最大1名まで、かつ攻撃投入時以外はベンチにDF控えがいる場合のみ実施
+    // CB交代は1試合最大1名まで、かつ本適性/サブ適性のCB（またはDF）がベンチにいる場合のみ実施
     if (outPos === 'CB') {
       if (cbSubbedOutCount >= 1) continue;
-      const isAttackSwap = policy === 'attack_chase' && scoreDiff <= 0 && subIdx === 0;
-      const hasBenchDf = pool.some(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
-      if (!isAttackSwap && !hasBenchDf) continue;
+      const hasBenchCb = pool.some(b => {
+        const f = isPlayerNaturalOrSubForPos(b, 'CB');
+        return f.type === 'main' || f.type === 'sub' || (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF';
+      });
+      if (!hasBenchCb) continue;
     }
 
-    let pickPool = [];
-    if (targetRole === 'DF' && outPos === 'CB') {
-      const exactCb = pool.filter(b => (b.primaryPosition || b.pos) === 'CB');
-      pickPool = exactCb.length > 0 ? exactCb : pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
-    } else if (targetRole === 'DF' && outPos !== 'CB') {
-      const exactSb = pool.filter(b => ['LB', 'RB', 'LWB', 'RWB', 'SB'].includes(b.primaryPosition || b.pos));
-      pickPool = exactSb.length > 0 ? exactSb : pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
-    } else {
-      pickPool = pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === targetRole);
+    let scoredPool = pool
+      .map(b => ({ b, score: scoreBenchCandidateForOutPos(b, outPos, outRole, tacticalSwapMode) }))
+      .filter(x => Number.isFinite(x.score));
+
+    // 戦術的ロール変更候補がベンチにいなければ、通常の同ポジション適性交代へフォールバック
+    if (scoredPool.length === 0 && tacticalSwapMode !== null) {
+      tacticalSwapMode = null;
+      scoredPool = pool
+        .map(b => ({ b, score: scoreBenchCandidateForOutPos(b, outPos, outRole, null) }))
+        .filter(x => Number.isFinite(x.score));
     }
-    if (pickPool.length === 0) pickPool = pool;
-    pickPool.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
-    const inP = pickPool[0];
-    if (!inP) break;
+
+    // ポジションの合う控えがベンチに1人もいない場合は、無理やり別ポジション選手を投入せず次のOUT候補へ回す
+    if (scoredPool.length === 0) continue;
+
+    scoredPool.sort((a, b) => b.score - a.score);
+    const inP = scoredPool[0].b;
+    if (!inP) continue;
 
     if (outPos === 'CB') cbSubbedOutCount++;
     usedBenchIds.add(inP.id);
@@ -4861,8 +4957,9 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
       ? clamp(sampleMinuteFrom5MinBins(subBins, Math.max(52, (matchMinute || 58) - 4 + subIdx * 3), 89), 52, 89)
       : clamp((matchMinute || 65) + subIdx * 5 + randInt(0, 4), 55, 89);
     inP.lastMatchSubMinute = min;
+    const assignedInPos = tacticalSwapMode ? (inP.primaryPosition || inP.pos || outPos) : outPos;
     subsIn.push(inP);
-    subEvents.push({ minute: min, clubId: club.id, outPlayer: outP, inPlayer: inP });
+    subEvents.push({ minute: min, clubId: club.id, outPlayer: outP, inPlayer: inP, outPos, inPos: assignedInPos });
   }
   return { subsIn, subEvents };
 }
@@ -4940,8 +5037,14 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const isBenchPlayerInjured = (p) => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
   const homeStarterIds = new Set(homeStarters.filter(Boolean).map(p => p.id));
   const awayStarterIds = new Set(awayStarters.filter(Boolean).map(p => p.id));
-  const homeBench = homeClub.players.filter(p => p && !p.isStarter && !homeStarterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
-  const awayBench = awayClub.players.filter(p => p && !p.isStarter && !awayStarterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
+  const buildMatchBench = (clubObj, starterIdSet, limit) => {
+    const elig = (clubObj.players || []).filter(p => p && !p.isStarter && !starterIdSet.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat)));
+    const registeredBench = elig.filter(p => p.isBench !== false);
+    const reserves = elig.filter(p => p.isBench === false);
+    return registeredBench.concat(reserves).slice(0, limit);
+  };
+  const homeBench = buildMatchBench(homeClub, homeStarterIds, homeBenchLimit);
+  const awayBench = buildMatchBench(awayClub, awayStarterIds, awayBenchLimit);
 
   const homeSubRes = executeAutoSubstitutions(homeClub, homeStarters, homeBench, 62, homeScore - awayScore, homeClub.subPolicy, 0);
   const awaySubRes = executeAutoSubstitutions(awayClub, awayStarters, awayBench, 62, awayScore - homeScore, awayClub.subPolicy, 0);
@@ -5097,7 +5200,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const cardsMap = {};
   const yellowCardEvents = [];
   const redCardEvents = [];
-  const buildCardPoolAtMinute = (starters, subEvents, minute = null) => {
+  const buildCardPoolAtMinute = (starters, subEvents, minute = null, forRedCard = false) => {
     const events = Array.isArray(subEvents) ? subEvents : [];
     const outMinById = new Map();
     const inEntries = [];
@@ -5109,7 +5212,20 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     });
     const merged = [];
     const pushUnique = (p) => { if (p && p.id && !merged.some(x => x && x.id === p.id)) merged.push(p); };
-    if (minute === null) {
+    if (forRedCard) {
+      // レッドカード対象は交代OUTされないフル出場スタメン、または退場時刻より前に途中出場済みの選手に限定
+      // （退場後に交代OUTされるタイムライン矛盾を根本防止）
+      (starters || []).forEach(p => {
+        if (!p || !p.id) return;
+        if (outMinById.has(p.id)) return;
+        pushUnique(p);
+      });
+      if (minute !== null) {
+        inEntries.forEach(e => {
+          if (e.inMin < minute) pushUnique(e.player);
+        });
+      }
+    } else if (minute === null) {
       // 時刻指定なし：全スタメン（途中OUT前含む）＋途中IN
       (starters || []).forEach(pushUnique);
       inEntries.forEach(e => pushUnique(e.player));
@@ -5139,12 +5255,18 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     const cardBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.cardMinuteBins5)
       ? MATCH_PATTERN_MODEL.cardMinuteBins5
       : null;
+    const outIdSet = new Set((subEvents || []).map(ev => ev && ev.outPlayer && ev.outPlayer.id).filter(Boolean));
+    const inMinById = new Map();
+    (subEvents || []).forEach(ev => {
+      if (ev && ev.inPlayer && ev.inPlayer.id) inMinById.set(ev.inPlayer.id, typeof ev.minute === 'number' ? ev.minute : 68);
+    });
     const sentOffIds = new Set();
     let hasRedEvent = false;
-    const basePool = buildCardPoolAtMinute(starters, subEvents, null);
+    const basePool = buildCardPoolAtMinute(starters, subEvents, null, false);
+    const redBasePool = buildCardPoolAtMinute(starters, subEvents, forcedRedMinute, true);
     const forcedMinutePool = forcedRed && forcedRedMinute != null
-      ? buildCardPoolAtMinute(starters, subEvents, forcedRedMinute)
-      : basePool;
+      ? (redBasePool.length > 0 ? redBasePool : buildCardPoolAtMinute(starters, subEvents, forcedRedMinute, false))
+      : (redBasePool.length > 0 ? redBasePool : basePool);
     const recordRedForPlayer = (target, redMin, isSecondYellow = false) => {
       if (!target || !target.id || sentOffIds.has(target.id)) return false;
       sentOffIds.add(target.id);
@@ -5154,8 +5276,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       target.redCards = (target.redCards || 0) + 1;
       if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
       target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+      const inMin = inMinById.get(target.id);
+      const rawMin = redMin != null ? redMin : sampleMinuteFrom5MinBins(cardBins, 22, 85);
+      const safeMin = (inMin !== undefined) ? clamp(rawMin, Math.min(89, inMin + 2), 89) : rawMin;
       redCardEvents.push({
-        minute: redMin != null ? redMin : sampleMinuteFrom5MinBins(cardBins, 22, 85),
+        minute: safeMin,
         clubId: club ? club.id : null,
         player: target,
         isSecondYellow: Boolean(isSecondYellow)
@@ -5164,7 +5289,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     };
 
     for (let c = 0; c < numYellow; c++) {
-      // forcedRed がある場合は退場時刻時点でピッチ上の選手を優先対象にし、2枚目退場と時刻整合を取る
+      // forcedRed がある場合は退場時刻時点でピッチ上かつ交代OUT予定外の選手を優先対象にする
       const rawCandidates = (forcedRed && !hasRedEvent && c === numYellow - 1) ? forcedMinutePool : basePool;
       const avail = rawCandidates.filter(p => p && p.id && !sentOffIds.has(p.id));
       if (avail.length === 0) break;
@@ -5172,10 +5297,15 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].yellow += 1;
-        // forcedRed 時に退場時刻時点でピッチ上にいない選手には2枚目を出さない（時刻矛盾防止）
-        if (cardsMap[target.id].yellow >= 2 && forcedRed && !hasRedEvent && !forcedMinutePool.some(x => x && x.id === target.id)) {
-          cardsMap[target.id].yellow -= 1;
-          continue;
+        // 2枚目イエロー時：交代OUT予定選手または退場時刻未出場の途中IN選手には2枚目を出さない（時刻・交代矛盾防止）
+        if (cardsMap[target.id].yellow >= 2) {
+          const isOutSubbed = outIdSet.has(target.id);
+          const inMin = inMinById.get(target.id);
+          const violatesForcedMin = Boolean(forcedRed && !hasRedEvent && forcedRedMinute != null && inMin !== undefined && inMin >= forcedRedMinute);
+          if (isOutSubbed || violatesForcedMin || (forcedRed && !hasRedEvent && !forcedMinutePool.some(x => x && x.id === target.id))) {
+            cardsMap[target.id].yellow -= 1;
+            continue;
+          }
         }
         yellowCardEvents.push({
           minute: null,
@@ -5187,9 +5317,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         target.careerStats.yellowCards = (target.careerStats.yellowCards || 0) + 1;
         // 同一選手が2枚目のイエローを受けた場合は退場（レッドカードへ昇格）
         if (cardsMap[target.id].yellow >= 2 && !sentOffIds.has(target.id)) {
+          const inMin = inMinById.get(target.id);
+          const minFloor = inMin !== undefined ? Math.min(88, inMin + 2) : 35;
           const redMin = (forcedRed && !hasRedEvent && forcedRedMinute != null)
             ? forcedRedMinute
-            : sampleMinuteFrom5MinBins(cardBins, 35, 88);
+            : sampleMinuteFrom5MinBins(cardBins, minFloor, 89);
           recordRedForPlayer(target, redMin, true);
         }
       }
@@ -5198,8 +5330,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     const redProb = (divProf && typeof divProf.avgRedsPerMatch === 'number') ? clamp(divProf.avgRedsPerMatch / 2, 0.015, 0.07) : 0.025;
     if ((forcedRed && !hasRedEvent) || (!match && !hasRedEvent && Math.random() < redProb)) {
       const redMin = forcedRedMinute != null ? forcedRedMinute : sampleMinuteFrom5MinBins(cardBins, 22, 85);
-      const redPool = buildCardPoolAtMinute(starters, subEvents, redMin).filter(p => p && p.id && !sentOffIds.has(p.id));
-      const target = pickWeightedCardPlayer(redPool.length > 0 ? redPool : basePool.filter(p => p && p.id && !sentOffIds.has(p.id)));
+      const redPool = buildCardPoolAtMinute(starters, subEvents, redMin, true).filter(p => p && p.id && !sentOffIds.has(p.id));
+      const fallbackPool = redPool.length > 0
+        ? redPool
+        : buildCardPoolAtMinute(starters, subEvents, redMin, false).filter(p => p && p.id && !sentOffIds.has(p.id) && !outIdSet.has(p.id));
+      const target = pickWeightedCardPlayer(fallbackPool.length > 0 ? fallbackPool : basePool.filter(p => p && p.id && !sentOffIds.has(p.id)));
       if (target) {
         recordRedForPlayer(target, redMin, false);
       }
