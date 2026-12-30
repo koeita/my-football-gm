@@ -20810,15 +20810,15 @@ function _syncSquadSortHeaderLabels(tableEl, sortState, attrName) {
   tableEl.querySelectorAll(`thead th[${attrName}]`).forEach(th => {
     const col = th.getAttribute(attrName);
     if (!th.dataset.baseLabel) {
-      th.dataset.baseLabel = th.textContent.replace(/[▲▼\s]+$/g, '');
+      th.dataset.baseLabel = th.textContent.replace(/[▲▼▽△▾▴\s]+$/g, '');
     }
-    const baseLabel = th.dataset.baseLabel;
+    th.textContent = th.dataset.baseLabel;
     if (sortState.col === col) {
       th.classList.add('is-sorted');
-      th.textContent = `${baseLabel} ${sortState.dir === 'asc' ? '▲' : '▼'}`;
+      th.dataset.sortDir = sortState.dir === 'asc' ? 'asc' : 'desc';
     } else {
       th.classList.remove('is-sorted');
-      th.textContent = baseLabel;
+      delete th.dataset.sortDir;
     }
   });
 }
@@ -22024,22 +22024,23 @@ function getMarketSortableAttrValue(player, attrKey, isMyClub) {
 function updateMarketSortHeaderIndicators(sortKey) {
   const headerLabels = { age: '年齢', ovr: 'OVR', fee: '市場価値', wage: '週給', contract: '契約残' };
   const keyMap = {
-    'age-asc': ['age', '▲'], 'age-desc': ['age', '▼'],
-    'ovr-desc': ['ovr', '▼'], 'ovr-asc': ['ovr', '▲'],
-    'fee-desc': ['fee', '▼'], 'fee-asc': ['fee', '▲'],
-    'wage-desc': ['wage', '▼'], 'wage-asc': ['wage', '▲'],
-    'contract-asc': ['contract', '▲'], 'contract-desc': ['contract', '▼']
+    'age-asc': ['age', 'asc'], 'age-desc': ['age', 'desc'],
+    'ovr-desc': ['ovr', 'desc'], 'ovr-asc': ['ovr', 'asc'],
+    'fee-desc': ['fee', 'desc'], 'fee-asc': ['fee', 'asc'],
+    'wage-desc': ['wage', 'desc'], 'wage-asc': ['wage', 'asc'],
+    'contract-asc': ['contract', 'asc'], 'contract-desc': ['contract', 'desc']
   };
   const active = keyMap[sortKey] || null;
   document.querySelectorAll('.market-table thead th[data-sort-col]').forEach(th => {
     const col = th.dataset.sortCol;
-    const baseLabel = headerLabels[col] || th.textContent.replace(/[▲▼\s]+$/g, '');
+    const baseLabel = headerLabels[col] || th.textContent.replace(/[▲▼▽△▾▴\s]+$/g, '');
+    th.textContent = baseLabel;
     if (active && active[0] === col) {
       th.classList.add('is-sorted');
-      th.textContent = `${baseLabel} ${active[1]}`;
+      th.dataset.sortDir = active[1];
     } else {
       th.classList.remove('is-sorted');
-      th.textContent = baseLabel;
+      delete th.dataset.sortDir;
     }
   });
 }
@@ -28194,7 +28195,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       const prog = Math.min(100, Math.round(p.positionTraining.progress || 0));
       trainingSectionHtml = `
         <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">適性特訓</div>
+          <div class="ui-kv-label">適性特訓</div>
           <div class="ui-kv-content">
             <div class="profile-training-box" style="margin-top: 0;">
               <div class="training-info-row">
@@ -28215,7 +28216,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     } else if (limitReached) {
       trainingSectionHtml = `
         <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">適性特訓</div>
+          <div class="ui-kv-label">適性特訓</div>
           <div class="ui-kv-content">
             <div class="text-muted mono" style="font-size: 11px; line-height: 1.4;">
               生涯習得上限に到達済み（完了 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER}）
@@ -28239,7 +28240,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
 
       trainingSectionHtml = `
         <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">適性特訓</div>
+          <div class="ui-kv-label">適性特訓</div>
           <div class="ui-kv-content">
             <div class="profile-training-box" style="margin-top: 0;">
               <div class="training-select-row">
@@ -28587,14 +28588,14 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
           <div class="profile-ability-board-grid">
             <div class="profile-ability-col-chart">
               <div class="profile-col-heading">
-                <span class="profile-col-title is-accent">能力</span>
+                <span class="profile-col-title">能力</span>
                 <span class="profile-col-sub mono">OVR <strong class="${scoutView.isScouted ? getOvrTierClass(baseOvr) : ''}">${ovrDisplayHtml}</strong></span>
               </div>
               ${hexagonChartHtml}
             </div>
             <div class="profile-ability-col-pitch">
               <div class="profile-col-heading">
-                <span class="profile-col-title">適性配置</span>
+                <span class="profile-col-title">適性</span>
               </div>
               ${buildPlayerPitchProficiencyHtml(p)}
             </div>
@@ -28703,7 +28704,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
             </div>
           </div>
           <div class="ui-kv-row">
-            <div class="ui-kv-label accent-cyan-bar">キャリア</div>
+            <div class="ui-kv-label">キャリア</div>
             <div class="ui-kv-content">
               <div class="profile-career-timeline">${timelineHtml}</div>
             </div>

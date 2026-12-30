@@ -3775,7 +3775,7 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
     }
   });
   if (backBtn) backBtn.classList.toggle('hidden', !isSub);
-  if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '環境設定';
+  if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '設定';
   const footerEl = document.getElementById('settings-modal-footer');
   const titleBtn = document.getElementById('btn-settings-return-title');
   const footerBackBtn = document.getElementById('btn-settings-footer-back');
