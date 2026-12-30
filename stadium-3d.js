@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const GLB_ASSET_VERSION = '20261213-slimpylon';
+  const GLB_ASSET_VERSION = '20261231-seated-sectors-v2';
 
   const SUPPORTED_STADIUM_IDS = [
     'community_park',
@@ -62,34 +62,23 @@ const Stadium3DViewer = (() => {
     if (typeof document === 'undefined') return null;
     const qProfile = getQualityProfile();
     const texScale = qProfile.crowdTexScale;
-    const baseW = 512;
-    const baseH = 512;
-    const W = baseW;
-    const H = baseH;
+    const draw2dCrowd = !qProfile.render3dSeats;
+    // GLB UV(1物理段=V 0..1, 1タイル=横8席)に完全一致させる (flipY=false)
+    // y=0..riserY0 (uv.y 0.00..0.66): 踏み面（上=奥/背もたれ側, 下=前/段鼻）
+    // y=riserY0..H (uv.y 0.66..1.00): 蹴上げコンクリート
+    const W = 512;
+    const H = 256;
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(baseW * texScale);
-    canvas.height = Math.round(baseH * texScale);
+    canvas.width = Math.round(W * texScale);
+    canvas.height = Math.round(H * texScale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     if (texScale !== 1) ctx.scale(texScale, texScale);
 
-    // 明るいコンクリート＋座席の階段ベース
-    ctx.fillStyle = '#252f3a';
-    ctx.fillRect(0, 0, W, H);
-
-    const fillRate = Math.max(0.24, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
+    const riserY0 = Math.round(H * 0.66); // 169
     const homeBase = homeHex || '#2ecc71';
     const awayBase = awayHex || '#e74c3c';
-    const seatPalette = [homeBase, '#2a3744', '#334155'];
-    const clothPalette = [
-      homeBase, homeBase, homeBase, homeBase,
-      '#eef2f6', '#d8dee6', '#cbd5e1',
-      '#263140', '#1e293b', '#3d4a5c', '#5a6573',
-      '#c8b39a', '#8f7e6c',
-      awayBase
-    ];
-    const hairPalette = ['#1f1a17', '#2f241d', '#4a3728', '#6b4f35', '#b5935f', '#787e85', '#151517'];
-    const skinPalette = ['#f0cfb3', '#e4bc9a', '#d3a27d', '#ba8662', '#8f6041'];
+    const fillRate = Math.max(0.24, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
 
     let seed = 1337;
     const rnd = () => {
@@ -97,103 +86,88 @@ const Stadium3DViewer = (() => {
       return (seed - 1) / 2147483646;
     };
 
-    const rows = 32;
-    const rowH = H / rows; // 16px per terrace step
-    const cols = 48;
-    const cellW = W / cols; // ~10.67px
-    const isAisleCol = (col) => (col === 0 || col === 1 || col === 16 || col === 17 || col === 32 || col === 33);
+    // 1. 蹴上げ (y=riserY0..H): コンクリート段差 + 段鼻直下の落ち影
+    ctx.fillStyle = '#2b3440';
+    ctx.fillRect(0, riserY0, W, H - riserY0);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(0, riserY0, W, 12);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(0, H - 10, W, 10);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    for (let gx = 0; gx < W; gx += 128) {
+      ctx.fillRect(gx, riserY0, 2, H - riserY0);
+    }
 
-    for (let row = 0; row < rows; row++) {
-      const y = row * rowH;
+    // 2. 踏み面 (y=0..riserY0): コンクリート床 + 段鼻ハイライト + 奥影
+    ctx.fillStyle = '#333d4a';
+    ctx.fillRect(0, 0, W, riserY0);
+    // 奥の落ち影
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+    ctx.fillRect(0, 0, W, 20);
+    // 踏み面前端の段鼻エッジ
+    ctx.fillStyle = '#5f6b7a';
+    ctx.fillRect(0, riserY0 - 11, W, 11);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+    ctx.fillRect(0, riserY0 - 15, W, 4);
 
-      // 段ごとのコンクリートステップ明暗（上のエッジが光り、足元に強い落ち影）
-      ctx.fillStyle = '#3f4a57';
-      ctx.fillRect(0, y, W, 2);
-      ctx.fillStyle = '#2a3440';
-      ctx.fillRect(0, y + 2, W, rowH - 5);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
-      ctx.fillRect(0, y + rowH - 3, W, 3);
+    // 3. 8席分の座席ベース（standard/highは3Dシート下地の自然な影・色味、lowは精密2D座席+観客）
+    const seatN = 8;
+    const seatW = W / seatN;
+    const clothPalette = [
+      homeBase, homeBase, homeBase, homeBase,
+      '#e2e8f0', '#cbd5e1', '#334155', '#1e293b', '#475569', awayBase
+    ];
+    const hairPalette = ['#1f1a17', '#2f241d', '#4a3728', '#6b4f35', '#b5935f', '#787e85', '#151517'];
+    const skinPalette = ['#f0cfb3', '#e4bc9a', '#d3a27d', '#ba8662', '#8f6041'];
 
-      // 奇数段に微妙な明度差を付けて遠くからも横の段差をくっきり見せる
-      if (row % 2 === 1) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
-        ctx.fillRect(0, y, W, rowH - 3);
-      }
-
-      // 縦の階段通路（コンクリート＋安全ライン）
-      for (const aisleX of [0, 16 * cellW, 32 * cellW]) {
-        ctx.fillStyle = '#606b78';
-        ctx.fillRect(aisleX, y, cellW * 2, rowH);
-        ctx.fillStyle = '#7b8794';
-        ctx.fillRect(aisleX + 1, y + 1, cellW * 2 - 2, 2);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-        ctx.fillRect(aisleX, y + rowH - 3, cellW * 2, 3);
-        ctx.fillStyle = 'rgba(245, 196, 66, 0.65)';
-        ctx.fillRect(aisleX + 1, y + rowH - 5, cellW * 2 - 2, 1.5);
-      }
-
-      // 各座席と観客（肩のある上半身＋首＋頭＋髪）
-      for (let col = 0; col < cols; col++) {
-        if (isAisleCol(col)) continue;
-        const jitterX = (rnd() - 0.5) * 1.4;
-        const cx = col * cellW + cellW * 0.5 + jitterX;
-        const seatX = col * cellW + 1;
-
-        // プラスチック座席の背もたれ（空席でも座席列として綺麗に読める）
-        ctx.fillStyle = seatPalette[row % 5 === 0 ? 0 : (col % 7 === 0 ? 2 : 0)];
-        ctx.fillRect(seatX, y + 4, cellW - 2, 7);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        ctx.fillRect(seatX, y + 4, cellW - 2, 1.5);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-        ctx.fillRect(seatX, y + 10, cellW - 2, 2);
-
-        if (rnd() > fillRate) continue;
-
-        const isStanding = rnd() < 0.12;
-        const dy = isStanding ? -1.5 : 0;
-        const cloth = clothPalette[Math.floor(rnd() * clothPalette.length)];
-        const skin = skinPalette[Math.floor(rnd() * skinPalette.length)];
-        const hair = hairPalette[Math.floor(rnd() * hairPalette.length)];
-
-        // 肩の落ち影
+    for (let si = 0; si < seatN; si++) {
+      const sx = si * seatW;
+      if (draw2dCrowd) {
+        // low画質モード: 1段8席のくっきりしたプラスチック座席＋2D着座観客
+        ctx.fillStyle = homeBase;
+        ctx.fillRect(sx + 6, 20, seatW - 12, 46);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(sx + 6, 20, seatW - 12, 9);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
-        ctx.fillRect(cx - 4.2, y + 10.5 + dy, 8.4, 2.5);
+        ctx.fillRect(sx + 8, 66, seatW - 16, 46);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(sx, 16, 5, 102);
+        ctx.fillRect(sx + seatW - 5, 16, 5, 102);
 
-        // 胴体・肩（丸みを帯びた台形風）
-        ctx.fillStyle = cloth;
-        ctx.beginPath();
-        ctx.roundRect
-          ? ctx.roundRect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2, 2.0)
-          : ctx.rect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2);
-        ctx.fill();
-        // 肩の上面ハイライト
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.fillRect(cx - 3.2, y + 6.4 + dy, 6.4, 1.3);
-
-        // 頭部（顔）
-        ctx.fillStyle = skin;
-        ctx.beginPath();
-        ctx.arc(cx, y + 4.3 + dy, 2.35, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 髪（上半分キャップ）
-        ctx.fillStyle = hair;
-        ctx.beginPath();
-        ctx.arc(cx, y + 3.9 + dy, 2.45, Math.PI * 1.05, Math.PI * -0.05, false);
-        ctx.fill();
-
-        // たまに掲げるマフラー／ミニフラッグ
-        if (rnd() < 0.04) {
-          ctx.fillStyle = rnd() < 0.7 ? homeBase : '#eef2f6';
-          ctx.fillRect(cx - 4.2, y + 1.5 + dy, 8.4, 1.7);
+        if (rnd() <= fillRate) {
+          const cx = sx + seatW * 0.5 + (rnd() - 0.5) * 4;
+          const cloth = clothPalette[Math.floor(rnd() * clothPalette.length)];
+          const skin = skinPalette[Math.floor(rnd() * skinPalette.length)];
+          const hair = hairPalette[Math.floor(rnd() * hairPalette.length)];
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+          ctx.fillRect(cx - 21, 98, 42, 16);
+          ctx.fillStyle = cloth;
+          ctx.fillRect(cx - 19, 54, 38, 48);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.fillRect(cx - 16, 56, 32, 9);
+          ctx.fillStyle = skin;
+          ctx.beginPath();
+          ctx.arc(cx, 44, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = hair;
+          ctx.beginPath();
+          ctx.arc(cx, 40, 13.5, Math.PI * 1.05, Math.PI * -0.05, false);
+          ctx.fill();
         }
+      } else {
+        // standard/highモード: 立体3D個別シートが載るため、下地は落ち着いた足元影＋座席間隔ベース
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        ctx.fillRect(sx + 6, 22, seatW - 12, 94);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(sx + 8, 122, seatW - 16, 24);
       }
     }
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.flipY = false;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(4, 4);
+    tex.repeat.set(1, 1);
     if (typeof tex.anisotropy === 'number') {
       tex.anisotropy = getSafeMaxAnisotropy();
     }
@@ -226,6 +200,8 @@ const Stadium3DViewer = (() => {
   let activeLedRibbonCount = 0;
   let activeMatchCrowdGroup = null;
   let activeMatchCrowdMeta = null;
+  let activeSeatSlotCount = 0;
+  let activeInstancedSeatCount = 0;
   let contactShadowTexture = null;
   let cachedPitchTexture = null;
   let cachedGoalNetTexture = null;
@@ -758,6 +734,9 @@ const Stadium3DViewer = (() => {
         crowdStep: 0.64,
         crowdRings: 4,
         crowdLowGeo: true,
+        render3dSeats: false,
+        seatPitch: 0.36,
+        seatDetailGeo: false,
         beamSegs: 8,
         skipBeamsInMatch: true,
         alphaTest: 0,
@@ -785,6 +764,9 @@ const Stadium3DViewer = (() => {
         crowdStep: compact ? 0.50 : 0.44,
         crowdRings: 7,
         crowdLowGeo: false,
+        render3dSeats: true,
+        seatPitch: compact ? 0.29 : 0.25,
+        seatDetailGeo: true,
         beamSegs: 14,
         skipBeamsInMatch: false,
         alphaTest: compact ? 0 : 0.08,
@@ -812,6 +794,9 @@ const Stadium3DViewer = (() => {
       crowdStep: compact ? 0.58 : 0.48,
       crowdRings: compact ? 5 : 7,
       crowdLowGeo: compact,
+      render3dSeats: true,
+      seatPitch: compact ? 0.33 : 0.28,
+      seatDetailGeo: !compact,
       beamSegs: compact ? 10 : 12,
       skipBeamsInMatch: compact,
       alphaTest: compact ? 0 : 0.08,
@@ -1691,7 +1676,8 @@ const Stadium3DViewer = (() => {
     const count = ordered.length;
     const isVip = zoneId === 'vip';
     const isMatchCrowd = zoneId.startsWith('match_');
-    const scale = isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0);
+    const isSeated = Boolean(ordered[0] && ordered[0].isSeatedSlot);
+    const scale = isSeated ? (isMatchCrowd ? 0.64 : (isVip ? 0.78 : 0.72)) : (isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0));
     const lowGeo = getQualityProfile().crowdLowGeo;
     // 観客：肩付き上半身（横長テーパード胴体）＋簡易顔テクスチャ付き頭部＋髪キャップ
     const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, lowGeo ? 6 : 8);
@@ -1768,13 +1754,13 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    const posJitterRange = isMatchCrowd ? 0.19 : 0.11;
-    const hMin = isMatchCrowd ? 0.80 : 0.86;
-    const hSpan = isMatchCrowd ? 0.42 : 0.28;
-    const wMin = isMatchCrowd ? 0.84 : 0.90;
-    const wSpan = isMatchCrowd ? 0.36 : 0.20;
-    const yawSpan = isMatchCrowd ? 0.56 : 0.28;
-    const leanSpan = isMatchCrowd ? 0.16 : 0.08;
+    const posJitterRange = isSeated ? 0.032 : (isMatchCrowd ? 0.19 : 0.11);
+    const hMin = isMatchCrowd ? 0.84 : 0.88;
+    const hSpan = isMatchCrowd ? 0.30 : 0.22;
+    const wMin = isMatchCrowd ? 0.86 : 0.90;
+    const wSpan = isMatchCrowd ? 0.26 : 0.18;
+    const yawSpan = isSeated ? 0.22 : (isMatchCrowd ? 0.56 : 0.28);
+    const leanSpan = isSeated ? 0.09 : (isMatchCrowd ? 0.16 : 0.08);
     const flagSlotMap = new Map();
     flagSlots.forEach((f, idx) => flagSlotMap.set(f.slotIndex, { ...f, flagIdx: idx }));
 
@@ -1786,7 +1772,8 @@ const Stadium3DViewer = (() => {
       const wScale = wMin + rng() * wSpan;
       const yawJitter = (rng() - 0.5) * yawSpan;
       const leanJitter = (rng() - 0.5) * leanSpan;
-      dummy.position.set(slot.x + jitterX, slot.y, slot.z + jitterZ);
+      const crowdBaseY = typeof slot.crowdY === 'number' ? slot.crowdY : slot.y;
+      dummy.position.set(slot.x + jitterX, crowdBaseY, slot.z + jitterZ);
       dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.08 : 0.02));
       dummy.scale.set(wScale, hScale, wScale);
       dummy.updateMatrix();
@@ -1796,7 +1783,7 @@ const Stadium3DViewer = (() => {
 
       if (flagMesh && flagSlotMap.has(i)) {
         const fInfo = flagSlotMap.get(i);
-        const fY = slot.y + (fInfo.isScarf ? 0.50 : 0.58) * scale * hScale;
+        const fY = crowdBaseY + (fInfo.isScarf ? 0.50 : 0.58) * scale * hScale;
         const sideOff = fInfo.isScarf ? 0 : (0.14 * scale);
         const yaw = (slot.rotY || 0) + yawJitter;
         dummy.position.set(
@@ -1875,7 +1862,7 @@ const Stadium3DViewer = (() => {
     seatZoneRegistry[zoneId].visibleSlots = count;
   }
 
-  function buildSeatZoneOverlays(THREE, root, model, opts) {
+  function buildSeatZoneOverlays(THREE, root, model, opts, seatLayout) {
     seatZoneRegistry = {};
     seatZoneFocus = {};
     seatZoneHitMeshes = [];
@@ -1885,6 +1872,14 @@ const Stadium3DViewer = (() => {
     const stadiumId = (opts && opts.stadiumId) || 'heritage_ground';
     const primaryColor = new THREE.Color(parseSafeColor(opts && opts.primaryColor, '#2ecc71'));
     const secondaryColor = new THREE.Color(parseSafeColor(opts && opts.secondaryColor, '#f39c12'));
+    const seatedByZone = { main: [], back: [], goal: [], vip: [] };
+    if (seatLayout && Array.isArray(seatLayout.slots)) {
+      for (let i = 0; i < seatLayout.slots.length; i++) {
+        const sl = seatLayout.slots[i];
+        const zk = sl.seatmapZone || 'main';
+        if (seatedByZone[zk]) seatedByZone[zk].push(sl);
+      }
+    }
 
     // ピッチ・スタンド・クラブハウスの実座標を計測
     const pitchBox = new THREE.Box3();
@@ -1943,20 +1938,22 @@ const Stadium3DViewer = (() => {
       );
       registerSeatZoneMesh(THREE, overlayGroup, 'main', geo, 2);
 
-      // メインスタンドの観客コマスロット（VIPが占有する最上段中央は避ける）
-      const mainSlots = [];
-      const rows = stadiumId === 'community_park' ? 4 : 6;
-      const cols = 22;
-      for (let r = 0; r < rows; r++) {
-        const tf = (r + 0.45) / rows;
-        const z = pMaxZ + nearGap + 0.15 + (zSpanMain - 0.45) * tf;
-        const y = yLow + (yHigh - yLow) * tf + 0.12;
-        for (let c = 0; c < cols; c++) {
-          const cf = (c + 0.5) / cols;
-          const x = (pMinX + 0.25) + (pw - 0.50) * cf;
-          if (hasInlineVip && tf >= 0.74 && Math.abs(x) <= vipHalfW + 0.25) continue;
-          const centerBias = Math.abs(cf - 0.5) * 1.4;
-          mainSlots.push({ x, y, z, rotY: Math.PI, priority: centerBias * 0.6 + tf * 0.4 });
+      // メインスタンドの観客コマスロット（実座席スロット優先、未取得時フォールバック）
+      let mainSlots = seatedByZone.main.length > 0 ? seatedByZone.main : [];
+      if (mainSlots.length === 0) {
+        const rows = stadiumId === 'community_park' ? 4 : 6;
+        const cols = 22;
+        for (let r = 0; r < rows; r++) {
+          const tf = (r + 0.45) / rows;
+          const z = pMaxZ + nearGap + 0.15 + (zSpanMain - 0.45) * tf;
+          const y = yLow + (yHigh - yLow) * tf + 0.12;
+          for (let c = 0; c < cols; c++) {
+            const cf = (c + 0.5) / cols;
+            const x = (pMinX + 0.25) + (pw - 0.50) * cf;
+            if (hasInlineVip && tf >= 0.74 && Math.abs(x) <= vipHalfW + 0.25) continue;
+            const centerBias = Math.abs(cf - 0.5) * 1.4;
+            mainSlots.push({ x, y, z, rotY: Math.PI, priority: centerBias * 0.6 + tf * 0.4 });
+          }
         }
       }
       addCrowdMeeplesForZone(THREE, overlayGroup, 'main', mainSlots, primaryColor, secondaryColor);
@@ -1981,18 +1978,20 @@ const Stadium3DViewer = (() => {
       );
       registerSeatZoneMesh(THREE, overlayGroup, 'back', geo, 2);
 
-      const backSlots = [];
-      const rows = 6;
-      const cols = 22;
-      for (let r = 0; r < rows; r++) {
-        const tf = (r + 0.45) / rows;
-        const z = (pMinZ - nearGap - 0.15) - (zSpanBack - 0.45) * tf;
-        const y = yLow + (yHigh - yLow) * tf + 0.12;
-        for (let c = 0; c < cols; c++) {
-          const cf = (c + 0.5) / cols;
-          const x = (pMinX + 0.25) + (pw - 0.50) * cf;
-          const centerBias = Math.abs(cf - 0.5) * 1.4;
-          backSlots.push({ x, y, z, rotY: 0, priority: centerBias * 0.6 + tf * 0.4 });
+      let backSlots = seatedByZone.back.length > 0 ? seatedByZone.back : [];
+      if (backSlots.length === 0) {
+        const rows = 6;
+        const cols = 22;
+        for (let r = 0; r < rows; r++) {
+          const tf = (r + 0.45) / rows;
+          const z = (pMinZ - nearGap - 0.15) - (zSpanBack - 0.45) * tf;
+          const y = yLow + (yHigh - yLow) * tf + 0.12;
+          for (let c = 0; c < cols; c++) {
+            const cf = (c + 0.5) / cols;
+            const x = (pMinX + 0.25) + (pw - 0.50) * cf;
+            const centerBias = Math.abs(cf - 0.5) * 1.4;
+            backSlots.push({ x, y, z, rotY: 0, priority: centerBias * 0.6 + tf * 0.4 });
+          }
         }
       }
       addCrowdMeeplesForZone(THREE, overlayGroup, 'back', backSlots, primaryColor, secondaryColor);
@@ -2025,23 +2024,25 @@ const Stadium3DViewer = (() => {
       registerSeatZoneMesh(THREE, overlayGroup, 'goal', geoWest, 2);
       registerSeatZoneMesh(THREE, overlayGroup, 'goal', geoEast, 2);
 
-      const goalSlots = [];
-      const rows = 5;
-      const cols = 15;
-      const pd = Math.max(3, pMaxZ - pMinZ);
-      for (let side = -1; side <= 1; side += 2) {
-        const span = side < 0 ? xSpanW : xSpanE;
-        for (let r = 0; r < rows; r++) {
-          const tf = (r + 0.45) / rows;
-          const x = side < 0
-            ? (pMinX - nearGap - 0.15) - (span - 0.45) * tf
-            : (pMaxX + nearGap + 0.15) + (span - 0.45) * tf;
-          const y = yLow + (yHigh * 0.96 - yLow) * tf + 0.12;
-          for (let c = 0; c < cols; c++) {
-            const cf = (c + 0.5) / cols;
-            const z = (pMinZ + 0.25) + (pd - 0.50) * cf;
-            const centerBias = Math.abs(cf - 0.5) * 1.4;
-            goalSlots.push({ x, y, z, rotY: side < 0 ? Math.PI / 2 : -Math.PI / 2, priority: centerBias * 0.55 + tf * 0.45 });
+      let goalSlots = seatedByZone.goal.length > 0 ? seatedByZone.goal : [];
+      if (goalSlots.length === 0) {
+        const rows = 5;
+        const cols = 15;
+        const pd = Math.max(3, pMaxZ - pMinZ);
+        for (let side = -1; side <= 1; side += 2) {
+          const span = side < 0 ? xSpanW : xSpanE;
+          for (let r = 0; r < rows; r++) {
+            const tf = (r + 0.45) / rows;
+            const x = side < 0
+              ? (pMinX - nearGap - 0.15) - (span - 0.45) * tf
+              : (pMaxX + nearGap + 0.15) + (span - 0.45) * tf;
+            const y = yLow + (yHigh * 0.96 - yLow) * tf + 0.12;
+            for (let c = 0; c < cols; c++) {
+              const cf = (c + 0.5) / cols;
+              const z = (pMinZ + 0.25) + (pd - 0.50) * cf;
+              const centerBias = Math.abs(cf - 0.5) * 1.4;
+              goalSlots.push({ x, y, z, rotY: side < 0 ? Math.PI / 2 : -Math.PI / 2, priority: centerBias * 0.55 + tf * 0.45 });
+            }
           }
         }
       }
@@ -2097,14 +2098,16 @@ const Stadium3DViewer = (() => {
         );
         registerSeatZoneMesh(THREE, overlayGroup, 'vip', vipGeo, 4);
 
-        const vipSlots = [];
-        const vipCols = 14;
+        let vipSlots = seatedByZone.vip.length > 0 ? seatedByZone.vip : [];
         const vipRowZ = (vipZNear + vipZFar) * 0.5;
         const vipRowY = (vipYNear + vipYFar) * 0.5 + 0.16;
-        for (let c = 0; c < vipCols; c++) {
-          const cf = (c + 0.5) / vipCols;
-          const x = -vipHalfW + 0.22 + (vipHalfW * 2 - 0.44) * cf;
-          vipSlots.push({ x, y: vipRowY, z: vipRowZ, rotY: Math.PI, priority: Math.abs(cf - 0.5) * 1.5 });
+        if (vipSlots.length === 0) {
+          const vipCols = 14;
+          for (let c = 0; c < vipCols; c++) {
+            const cf = (c + 0.5) / vipCols;
+            const x = -vipHalfW + 0.22 + (vipHalfW * 2 - 0.44) * cf;
+            vipSlots.push({ x, y: vipRowY, z: vipRowZ, rotY: Math.PI, priority: Math.abs(cf - 0.5) * 1.5 });
+          }
         }
         addCrowdMeeplesForZone(THREE, overlayGroup, 'vip', vipSlots, primaryColor, secondaryColor);
         seatZoneFocus.vip = {
@@ -2253,8 +2256,8 @@ const Stadium3DViewer = (() => {
       }
 
       if (obj.isMesh) {
-        // 平面・床・ネット・看板・遠景小物などは影を落とさず受けるのみにしてシャドウパスを大幅高速化
-        const skipCast = /^(?:Pitch_Turf|Pitch_Apron|Plaza_Surface|Plinth|LED_|Goal_Net_|Dugout_|Flag|Tree_)/i.test(n);
+        // 平面・床・ネット・看板・遠景小物・階段通路等は影を落とさず受けるのみにしてシャドウパスを大幅高速化
+        const skipCast = /^(?:Pitch_Turf|Pitch_Apron|Plaza_Surface|Plinth|LED_|Goal_Net_|Dugout_|Flag|Tree_|Bowl_Aisles|Bowl_FrontParapet|Bowl_AisleRail|Bowl_Vomitory|Stand_.*_(?:Aisles|AislePosts|AisleRail|Vomitory|FrontParapet|FrontRail))/i.test(n);
         obj.castShadow = !skipCast;
         obj.receiveShadow = true;
         if (obj.material && !Array.isArray(obj.material)) {
@@ -2304,15 +2307,29 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
+            const use3dSeats = getQualityProfile().render3dSeats;
             if ((isMatchMode || isTrophyLift) && matchCrowdTex) {
               clonedMat.map = matchCrowdTex;
               clonedMat.color.setHex(0xffffff);
-              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.82;
-              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.42;
+              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.86;
+              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.35;
               clonedMat.needsUpdate = true;
+            } else if (use3dSeats) {
+              // 立体3Dシートの下地は落ち着いたコンクリート調に保ち、椅子と階段通路のコントラストを引き立てる
+              clonedMat.color.setHex(0x98a4b3);
+              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
+              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.32;
             } else {
               clonedMat.color.copy(seatTintColor);
             }
+            obj.material = clonedMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          } else if (mn === 'Mat_Aisle') {
+            const clonedMat = obj.material.clone();
+            clonedMat.color.setHex(0xffffff);
+            if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.86;
+            if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.36;
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -2362,6 +2379,15 @@ const Stadium3DViewer = (() => {
     buildNightAtmosphereEffects(THREE, root, model, opts, isSeatMap);
     buildScrollingLedRibbons(THREE, root, model, opts);
 
+    // GLBの座席専用メッシュから区画・段に沿った正確な座席スロットを抽出し、立体個別シートを配置
+    const seatLayout = extractStadiumSeatSlots(THREE, model, opts);
+    activeSeatSlotCount = (seatLayout && Array.isArray(seatLayout.slots)) ? seatLayout.slots.length : 0;
+    activeInstancedSeatCount = 0;
+    if (getQualityProfile().render3dSeats && seatLayout && seatLayout.slots.length > 0) {
+      const seatIm = buildInstancedStadiumSeats(THREE, root, seatLayout, opts);
+      if (seatIm) activeInstancedSeatCount = seatIm.count || seatLayout.slots.length;
+    }
+
     activeMatchCrowdGroup = null;
     trophyLiftRig = null;
     activeMatchCrowdMeta = null;
@@ -2369,20 +2395,20 @@ const Stadium3DViewer = (() => {
     if (isSeatMap) {
       match3d = null;
       trophyLiftRig = null;
-      buildSeatZoneOverlays(THREE, root, model, opts);
+      buildSeatZoneOverlays(THREE, root, model, opts, seatLayout);
       targetRadius = Math.max(26, Math.min(36, Math.max(scaledSize.x, scaledSize.z) * 0.88));
     } else if (isMatchMode) {
       trophyLiftRig = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
-      buildMatchCrowdMeeples(THREE, root, model, opts);
+      buildMatchCrowdMeeples(THREE, root, model, opts, seatLayout);
       buildMatch3dLayer(THREE, root, model, opts);
       targetRadius = Math.max(15.5, Math.min(22.5, Math.max(scaledSize.x, scaledSize.z) * 0.54));
     } else if (isTrophyLift) {
       match3d = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
-      buildMatchCrowdMeeples(THREE, root, model, opts);
+      buildMatchCrowdMeeples(THREE, root, model, opts, seatLayout);
       trophyLiftRig = buildTrophyLiftRig(THREE, root, model, opts);
       targetRadius = 9.0;
     } else {
@@ -2398,9 +2424,9 @@ const Stadium3DViewer = (() => {
   }
 
   // --------------------------------------------------------------------------
-  // 3Dライブ試合用：動員率に連動したスタンド全周（角・コーナー含む）の3D観客コマ
+  // GLB座席メッシュ（通路・ヴォミトリー除外済み）の踏み面から正確な座席スロットを抽出
   // --------------------------------------------------------------------------
-  function buildMatchCrowdMeeples(THREE, root, model, opts) {
+  function extractStadiumSeatSlots(THREE, model, opts) {
     model.updateMatrixWorld(true);
     const pitchBox = new THREE.Box3();
     const standBox = new THREE.Box3();
@@ -2419,6 +2445,492 @@ const Stadium3DViewer = (() => {
         hasStand = true;
       }
     });
+
+    const pMinX = hasPitch ? pitchBox.min.x : -6.2;
+    const pMaxX = hasPitch ? pitchBox.max.x : 6.2;
+    const pMinZ = hasPitch ? pitchBox.min.z : -4.3;
+    const pMaxZ = hasPitch ? pitchBox.max.z : 4.3;
+    const pitchY = hasPitch ? pitchBox.max.y : 0.9;
+    const pitchW = Math.max(4.0, pMaxX - pMinX);
+    const pitchD = Math.max(3.0, pMaxZ - pMinZ);
+    const sMinY = hasStand ? Math.max(pitchY + 0.05, standBox.min.y) : (pitchY + 0.25);
+    const sMaxY = hasStand ? Math.max(sMinY + 0.8, standBox.max.y) : (pitchY + 3.4);
+    const stadiumId = (opts && opts.stadiumId) || 'heritage_ground';
+
+    const qProfile = getQualityProfile();
+    const seatPitch = qProfile.seatPitch || 0.28;
+    const slots = [];
+    let treadDepthSum = 0;
+    let treadDepthCount = 0;
+
+    const vA = new THREE.Vector3();
+    const vB = new THREE.Vector3();
+    const vC = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const norm = new THREE.Vector3();
+
+    const quantPtKey = (p) => `${Math.round(p.x * 200)}_${Math.round(p.z * 200)}`;
+    const distXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+    seatingMeshes.forEach((mesh, meshIdx) => {
+      const geo = mesh.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return;
+      const posAttr = geo.attributes.position;
+      const uvAttr = geo.attributes.uv;
+      const idxAttr = geo.index;
+      const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+      if (triCount <= 0) return;
+
+      // 段高さ yKey ごとに水平踏み面三角形を収集
+      const trisByY = new Map();
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+        vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mesh.matrixWorld);
+        vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mesh.matrixWorld);
+        vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mesh.matrixWorld);
+
+        e1.subVectors(vB, vA);
+        e2.subVectors(vC, vA);
+        norm.crossVectors(e1, e2);
+        const area2 = norm.length();
+        if (area2 < 0.002) continue;
+        if (Math.abs(norm.y / area2) < 0.84) continue;
+
+        const avgY = (vA.y + vB.y + vC.y) / 3;
+        if (avgY < pitchY + 0.06) continue;
+        const yKey = Math.round(avgY * 80);
+        const triVerts = [
+          { x: vA.x, y: vA.y, z: vA.z, u: uvAttr ? uvAttr.getX(i0) : 0, v: uvAttr ? uvAttr.getY(i0) : 0 },
+          { x: vB.x, y: vB.y, z: vB.z, u: uvAttr ? uvAttr.getX(i1) : 0, v: uvAttr ? uvAttr.getY(i1) : 0 },
+          { x: vC.x, y: vC.y, z: vC.z, u: uvAttr ? uvAttr.getX(i2) : 0, v: uvAttr ? uvAttr.getY(i2) : 0 }
+        ];
+        triVerts.forEach((tv) => { tv.k = quantPtKey(tv); });
+        if (!trisByY.has(yKey)) trisByY.set(yKey, []);
+        trisByY.get(yKey).push({ verts: triVerts, used: false, avgY });
+      }
+
+      // 段高さ昇順に走査
+      const sortedYKeys = Array.from(trisByY.keys()).sort((a, b) => a - b);
+      sortedYKeys.forEach((yKey, rowOrderIdx) => {
+        const tris = trisByY.get(yKey);
+        const segments = [];
+
+        // 共有辺（2頂点一致）を持つ三角形ペアを踏み面Quadへ復元
+        for (let i = 0; i < tris.length; i++) {
+          if (tris[i].used) continue;
+          const ti = tris[i];
+          let pairIdx = -1;
+          for (let j = i + 1; j < tris.length; j++) {
+            if (tris[j].used) continue;
+            const tj = tris[j];
+            let shared = 0;
+            for (let a = 0; a < 3; a++) {
+              for (let b = 0; b < 3; b++) {
+                if (ti.verts[a].k === tj.verts[b].k) shared++;
+              }
+            }
+            if (shared === 2) {
+              pairIdx = j;
+              break;
+            }
+          }
+          if (pairIdx === -1) continue;
+          ti.used = true;
+          tris[pairIdx].used = true;
+
+          // 4頂点を重複排除して抽出
+          const uniqMap = new Map();
+          ti.verts.forEach((v) => { if (!uniqMap.has(v.k)) uniqMap.set(v.k, v); });
+          tris[pairIdx].verts.forEach((v) => { if (!uniqMap.has(v.k)) uniqMap.set(v.k, v); });
+          const qVerts = Array.from(uniqMap.values());
+          if (qVerts.length !== 4) continue;
+
+          // GLB踏み面UV: v=0.0付近が後縁(壁側)、v=0.65付近が前縁(ピッチ側)
+          qVerts.sort((a, b) => a.v - b.v);
+          let backPts = [qVerts[0], qVerts[1]];
+          let frontPts = [qVerts[2], qVerts[3]];
+          backPts.sort((a, b) => a.u - b.u);
+          frontPts.sort((a, b) => a.u - b.u);
+
+          // 念のためピッチ中心距離で前後方向を安全確認
+          const fMidX = (frontPts[0].x + frontPts[1].x) * 0.5;
+          const fMidZ = (frontPts[0].z + frontPts[1].z) * 0.5;
+          const bMidX = (backPts[0].x + backPts[1].x) * 0.5;
+          const bMidZ = (backPts[0].z + backPts[1].z) * 0.5;
+          const fDist2 = fMidX * fMidX + fMidZ * fMidZ;
+          const bDist2 = bMidX * bMidX + bMidZ * bMidZ;
+          if (fDist2 > bDist2 + 0.08) {
+            const tmp = frontPts;
+            frontPts = backPts;
+            backPts = tmp;
+          }
+
+          // 同じ端同士を確実にペアリング（交差防止）
+          if (distXZ(frontPts[0], backPts[0]) + distXZ(frontPts[1], backPts[1]) >
+              distXZ(frontPts[0], backPts[1]) + distXZ(frontPts[1], backPts[0])) {
+            const tSwap = backPts[0];
+            backPts[0] = backPts[1];
+            backPts[1] = tSwap;
+          }
+
+          const fmx = (frontPts[0].x + frontPts[1].x) * 0.5;
+          const fmz = (frontPts[0].z + frontPts[1].z) * 0.5;
+          const bmx = (backPts[0].x + backPts[1].x) * 0.5;
+          const bmz = (backPts[0].z + backPts[1].z) * 0.5;
+          const treadD = Math.hypot(fmx - bmx, fmz - bmz);
+          if (treadD < 0.06 || treadD > 1.2) continue;
+
+          const inXRaw = fmx - bmx;
+          const inZRaw = fmz - bmz;
+          const inLen = Math.hypot(inXRaw, inZRaw) || 1;
+          const inX = inXRaw / inLen;
+          const inZ = inZRaw / inLen;
+
+          // 座席中心ライン（やや後ろ寄り58%に配置して前側に足元空間を確保）
+          const backBias = 0.58;
+          const c0 = {
+            x: frontPts[0].x + (backPts[0].x - frontPts[0].x) * backBias,
+            y: (frontPts[0].y + backPts[0].y) * 0.5,
+            z: frontPts[0].z + (backPts[0].z - frontPts[0].z) * backBias
+          };
+          const c1 = {
+            x: frontPts[1].x + (backPts[1].x - frontPts[1].x) * backBias,
+            y: (frontPts[1].y + backPts[1].y) * 0.5,
+            z: frontPts[1].z + (backPts[1].z - frontPts[1].z) * backBias
+          };
+          const segLen = distXZ(c0, c1);
+          if (segLen < 0.08) continue;
+
+          segments.push({ c0, c1, segLen, treadD, inX, inZ, used: false });
+          treadDepthSum += treadD;
+          treadDepthCount++;
+        }
+
+        // 同じ段で連続するセグメント（ボウル型の1ブロック=7セグメント等）をポリラインへ連結
+        const linkTol = 0.12;
+        let blockSeq = 0;
+        for (let si = 0; si < segments.length; si++) {
+          if (segments[si].used) continue;
+          segments[si].used = true;
+          const chain = [segments[si]];
+
+          // 末尾方向へ連結
+          let extended = true;
+          while (extended) {
+            extended = false;
+            const tail = chain[chain.length - 1];
+            for (let sj = 0; sj < segments.length; sj++) {
+              if (segments[sj].used) continue;
+              const cand = segments[sj];
+              if (distXZ(tail.c1, cand.c0) < linkTol) {
+                cand.used = true;
+                chain.push(cand);
+                extended = true;
+                break;
+              } else if (distXZ(tail.c1, cand.c1) < linkTol) {
+                cand.used = true;
+                const tmp = cand.c0;
+                cand.c0 = cand.c1;
+                cand.c1 = tmp;
+                chain.push(cand);
+                extended = true;
+                break;
+              }
+            }
+          }
+          // 先頭方向へ連結
+          extended = true;
+          while (extended) {
+            extended = false;
+            const head = chain[0];
+            for (let sj = 0; sj < segments.length; sj++) {
+              if (segments[sj].used) continue;
+              const cand = segments[sj];
+              if (distXZ(cand.c1, head.c0) < linkTol) {
+                cand.used = true;
+                chain.unshift(cand);
+                extended = true;
+                break;
+              } else if (distXZ(cand.c0, head.c0) < linkTol) {
+                cand.used = true;
+                const tmp = cand.c0;
+                cand.c0 = cand.c1;
+                cand.c1 = tmp;
+                chain.unshift(cand);
+                extended = true;
+                break;
+              }
+            }
+          }
+
+          // ポリライン全長を算出し、両端マージンを取って等間隔に座席をサンプリング
+          let totalLen = 0;
+          for (let ci = 0; ci < chain.length; ci++) totalLen += chain[ci].segLen;
+          if (totalLen < seatPitch * 0.65) continue;
+
+          const endPad = Math.min(seatPitch * 0.56, totalLen * 0.24);
+          const usableLen = Math.max(0, totalLen - endPad * 2);
+          const seatCount = Math.max(1, Math.floor(usableLen / seatPitch) + 1);
+          const stepGap = seatCount > 1 ? usableLen / (seatCount - 1) : 0;
+
+          const blockId = `${meshIdx}_${rowOrderIdx}_${blockSeq++}`;
+          for (let k = 0; k < seatCount; k++) {
+            const targetDist = seatCount === 1 ? (totalLen * 0.5) : (endPad + k * stepGap);
+            let acc = 0;
+            let chosen = chain[chain.length - 1];
+            let localT = 0.5;
+            for (let ci = 0; ci < chain.length; ci++) {
+              const seg = chain[ci];
+              if (targetDist <= acc + seg.segLen + 1e-4 || ci === chain.length - 1) {
+                chosen = seg;
+                localT = seg.segLen > 1e-4 ? Math.max(0, Math.min(1, (targetDist - acc) / seg.segLen)) : 0.5;
+                break;
+              }
+              acc += seg.segLen;
+            }
+
+            const sx = chosen.c0.x + (chosen.c1.x - chosen.c0.x) * localT;
+            const sy = chosen.c0.y + (chosen.c1.y - chosen.c0.y) * localT;
+            const sz = chosen.c0.z + (chosen.c1.z - chosen.c0.z) * localT;
+            const rotY = Math.atan2(chosen.inX, chosen.inZ);
+            const tierFrac = Math.max(0, Math.min(1, (sy - sMinY) / Math.max(0.5, sMaxY - sMinY)));
+
+            // ゾーン分類（VIP / アウェイ / 一般ホーム & 座席マップ4ゾーン）
+            const isMainSide = sz > pMaxZ * 0.55 && Math.abs(sx) <= pMaxX + 1.1;
+            const isBackSide = sz < pMinZ * 0.55 && Math.abs(sx) <= pMaxX + 1.1;
+            const isAwayZone = sx > pMaxX + 0.15 && Math.abs(sz) < pitchD * 0.44;
+            const isVipZone = stadiumId !== 'community_park'
+              && isMainSide
+              && Math.abs(sx) < pitchW * 0.21
+              && tierFrac >= 0.56;
+
+            let zoneType = 'home';
+            if (isVipZone) zoneType = 'vip';
+            else if (isAwayZone) zoneType = 'away';
+
+            let seatmapZone = 'goal';
+            if (isVipZone) seatmapZone = 'vip';
+            else if (isMainSide) seatmapZone = 'main';
+            else if (isBackSide) seatmapZone = 'back';
+
+            // 動員率に応じた埋まり優先度（中央・下段・ゴール裏コアほど先に埋まる）
+            const centerXBias = Math.min(1.0, Math.abs(sx) / Math.max(1.0, pMaxX));
+            const centerZBias = Math.min(1.0, Math.abs(sz) / Math.max(1.0, pMaxZ));
+            const priority = (isMainSide || isBackSide)
+              ? (centerXBias * 0.48 + tierFrac * 0.52)
+              : (centerZBias * 0.45 + tierFrac * 0.55);
+
+            // 着座する観客のX/Zは背もたれより少し前側、Yは座面高さに合わせる
+            const seatForward = Math.min(0.05, chosen.treadD * 0.14);
+            slots.push({
+              x: sx + chosen.inX * seatForward,
+              y: sy,
+              crowdY: sy + 0.052,
+              seatX: sx,
+              seatZ: sz,
+              z: sz + chosen.inZ * seatForward,
+              rotY,
+              treadDepth: chosen.treadD,
+              tierFrac,
+              rowIdx: rowOrderIdx,
+              seatIdx: k,
+              blockId,
+              zoneType,
+              seatmapZone,
+              priority,
+              isSeatedSlot: true
+            });
+          }
+        }
+      });
+    });
+
+    const avgTreadDepth = treadDepthCount > 0 ? (treadDepthSum / treadDepthCount) : 0.24;
+    return {
+      slots,
+      seatPitch,
+      avgTreadDepth,
+      pitchBox,
+      standBox,
+      hasPitch,
+      hasStand
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 成形プラスチック座席の軽量結合ジオメトリ（座面＋後傾背もたれ＋台座）
+  // --------------------------------------------------------------------------
+  function createStadiumSeatGeometry(THREE, seatW, seatD, seatH, detail) {
+    const positions = [];
+    const normals = [];
+
+    const pushBox = (cx, cy, cz, sx, sy, sz, tiltX = 0) => {
+      const hx = sx * 0.5;
+      const hy = sy * 0.5;
+      const hz = sz * 0.5;
+      const ct = Math.cos(tiltX);
+      const st = Math.sin(tiltX);
+      const xformP = (x, y, z) => {
+        const ry = y * ct - z * st;
+        const rz = y * st + z * ct;
+        return [x + cx, ry + cy, rz + cz];
+      };
+      const xformN = (nx, ny, nz) => {
+        return [nx, ny * ct - nz * st, ny * st + nz * ct];
+      };
+      const faces = [
+        { n: [0, 1, 0], v: [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]] },   // top
+        { n: [0, -1, 0], v: [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]] }, // bottom
+        { n: [0, 0, 1], v: [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]] },    // front (+Z)
+        { n: [0, 0, -1], v: [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]] }, // back (-Z)
+        { n: [1, 0, 0], v: [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]] },    // right
+        { n: [-1, 0, 0], v: [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]] } // left
+      ];
+      for (let fi = 0; fi < faces.length; fi++) {
+        const f = faces[fi];
+        const fn = xformN(f.n[0], f.n[1], f.n[2]);
+        const p0 = xformP(f.v[0][0], f.v[0][1], f.v[0][2]);
+        const p1 = xformP(f.v[1][0], f.v[1][1], f.v[1][2]);
+        const p2 = xformP(f.v[2][0], f.v[2][1], f.v[2][2]);
+        const p3 = xformP(f.v[3][0], f.v[3][1], f.v[3][2]);
+        const triPts = [p0, p1, p2, p0, p2, p3];
+        for (let k = 0; k < triPts.length; k++) {
+          positions.push(triPts[k][0], triPts[k][1], triPts[k][2]);
+          normals.push(fn[0], fn[1], fn[2]);
+        }
+      }
+    };
+
+    const panY = seatH * 0.34;
+    const panThick = Math.max(0.024, seatH * 0.14);
+    const panDepth = seatD * 0.64;
+    // 1. 座面（前傾/水平プラスチック座面）
+    pushBox(0, panY, seatD * 0.08, seatW * 0.86, panThick, panDepth, 0.04);
+
+    // 2. 背もたれ（やや後傾した成形背板：空席でも座席列として際立つ高さ）
+    const backH = seatH * 0.92;
+    const backThick = Math.max(0.026, seatD * 0.16);
+    pushBox(0, panY + backH * 0.45, -seatD * 0.24, seatW * 0.88, backH, backThick, -0.14);
+
+    // 3. 詳細モードでは脚支柱（台座）を追加して段差からの浮き感を演出
+    if (detail) {
+      pushBox(0, panY * 0.48, -seatD * 0.02, seatW * 0.34, panY * 0.96, seatD * 0.30, 0);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    return geo;
+  }
+
+  // --------------------------------------------------------------------------
+  // 全座席を単一InstancedMeshで一括描画（クラブカラー＋VIPダーク/ゴールド＋アウェイ区画）
+  // --------------------------------------------------------------------------
+  function buildInstancedStadiumSeats(THREE, root, seatLayout, opts) {
+    if (!seatLayout || !Array.isArray(seatLayout.slots) || seatLayout.slots.length === 0) return null;
+    if (typeof THREE.InstancedMesh !== 'function') return null;
+
+    const slots = seatLayout.slots;
+    const qProfile = getQualityProfile();
+    const seatPitch = seatLayout.seatPitch || 0.28;
+    const avgDepth = seatLayout.avgTreadDepth || 0.24;
+    const seatW = seatPitch * 0.80;
+    const seatD = Math.max(0.14, Math.min(0.22, avgDepth * 0.78));
+    const seatH = Math.max(0.17, Math.min(0.22, seatPitch * 0.76));
+
+    const seatGeo = createStadiumSeatGeometry(THREE, seatW, seatD, seatH, Boolean(qProfile.seatDetailGeo));
+    const seatMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.54,
+      metalness: 0.08,
+      envMapIntensity: 0.48
+    });
+
+    const seatMesh = new THREE.InstancedMesh(seatGeo, seatMat, slots.length);
+    seatMesh.name = 'Stadium_InstancedSeats';
+    seatMesh.castShadow = false;
+    seatMesh.receiveShadow = true;
+
+    const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
+    const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
+    const homeBaseCol = new THREE.Color(primaryHex);
+    const homeDeepCol = homeBaseCol.clone().multiplyScalar(0.76);
+    const homeAccentCol = new THREE.Color(secondaryHex).lerp(homeBaseCol, 0.35);
+    const vipDarkCol = new THREE.Color(0x1f2733);
+    const vipGoldCol = new THREE.Color(0xc99a3a);
+    const awaySlateCol = new THREE.Color(0x3a4758);
+    const awaySlateAlt = new THREE.Color(0x47566a);
+
+    const dummy = new THREE.Object3D();
+    const tmpCol = new THREE.Color();
+    const rng = createSeededRng(slots.length * 73 + 19);
+
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      dummy.position.set(s.seatX, s.y, s.seatZ);
+      dummy.rotation.set(0, s.rotY, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      seatMesh.setMatrixAt(i, dummy.matrix);
+
+      if (typeof seatMesh.setColorAt === 'function') {
+        const microVar = (rng() - 0.5) * 0.05;
+        if (s.zoneType === 'vip') {
+          // VIP区画: ダークチャコール基調＋最前列／アクセント列にウォームゴールド
+          const isVipTrimRow = (s.rowIdx % 3 === 0);
+          tmpCol.copy(isVipTrimRow ? vipGoldCol : vipDarkCol);
+          tmpCol.offsetHSL(0, 0, microVar * 0.5);
+        } else if (s.zoneType === 'away') {
+          // アウェイ区画: ホーム側と明確に区別できるダークスレート基調
+          tmpCol.copy((s.rowIdx % 2 === 0) ? awaySlateCol : awaySlateAlt);
+          tmpCol.offsetHSL(0, 0, microVar * 0.6);
+        } else {
+          // ホーム一般席: クラブプライマリーカラー基調＋層・列ごとの陰影＆控えめなセカンダリーアクセント帯
+          const isAccentBand = (s.rowIdx > 0 && s.rowIdx % 7 === 0);
+          if (isAccentBand) {
+            tmpCol.copy(homeAccentCol);
+          } else {
+            const tierShade = s.tierFrac < 0.45 ? 0.88 : (s.tierFrac < 0.78 ? 0.96 : 1.02);
+            tmpCol.copy((s.rowIdx % 2 === 0) ? homeBaseCol : homeDeepCol);
+            tmpCol.multiplyScalar(tierShade);
+          }
+          tmpCol.offsetHSL(0, 0, microVar);
+        }
+        seatMesh.setColorAt(i, tmpCol);
+      }
+    }
+
+    seatMesh.instanceMatrix.needsUpdate = true;
+    if (seatMesh.instanceColor) seatMesh.instanceColor.needsUpdate = true;
+    root.add(seatMesh);
+    return seatMesh;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3Dライブ試合用：動員率に連動したスタンド全周（座席スロット準拠）の3D観客コマ
+  // --------------------------------------------------------------------------
+  function buildMatchCrowdMeeples(THREE, root, model, opts, seatLayout) {
+    model.updateMatrixWorld(true);
+    const pitchBox = (seatLayout && seatLayout.pitchBox) || new THREE.Box3();
+    const standBox = (seatLayout && seatLayout.standBox) || new THREE.Box3();
+    let hasPitch = Boolean(seatLayout && seatLayout.hasPitch);
+    let hasStand = Boolean(seatLayout && seatLayout.hasStand);
+    if (!hasPitch || !hasStand) {
+      model.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible) return;
+        const n = obj.name || '';
+        if (/^Pitch_Turf$/i.test(n)) {
+          pitchBox.expandByObject(obj);
+          hasPitch = true;
+        } else if (/^(?:Bowl_Seating|Stand_(?:Main|Back|West|East)_Step_)/i.test(n)) {
+          standBox.expandByObject(obj);
+          hasStand = true;
+        }
+      });
+    }
 
     const pMinX = hasPitch ? pitchBox.min.x : -6.2;
     const pMaxX = hasPitch ? pitchBox.max.x : 6.2;
@@ -2446,45 +2958,19 @@ const Stadium3DViewer = (() => {
     const awaySlots = [];
 
     const qProfile = getQualityProfile();
-    if (seatingMeshes.length > 0 && typeof THREE.Raycaster === 'function') {
-      const rc = new THREE.Raycaster();
-      const downDir = new THREE.Vector3(0, -1, 0);
-      const originVec = new THREE.Vector3();
-      // 背景の密集観客テクスチャ＋立体コマで満員感と軽量さを両立
-      const step = qProfile.crowdStep;
-      const castTopY = sTopY + 3.0;
-      const exclMinX = pMinX - 0.30;
-      const exclMaxX = pMaxX + 0.30;
-      const exclMinZ = pMinZ - 0.30;
-      const exclMaxZ = pMaxZ + 0.30;
-
-      for (let x = sMinX + 0.15; x <= sMaxX - 0.15; x += step) {
-        for (let z = sMinZ + 0.15; z <= sMaxZ - 0.15; z += step) {
-          // ピッチ本体上はスキップ
-          if (x > exclMinX && x < exclMaxX && z > exclMinZ && z < exclMaxZ) continue;
-          originVec.set(x, castTopY, z);
-          rc.set(originVec, downDir);
-          const hits = rc.intersectObjects(seatingMeshes, false);
-          if (!hits || hits.length === 0) continue;
-          const hit = hits[0];
-          const hy = hit.point.y;
-          if (hy < pitchY + 0.10 || hy > sTopY + 0.25) continue;
-
-          const rotY = Math.atan2(-x, -z);
-          const distNorm = Math.hypot(x / Math.max(1, sMaxX), z / Math.max(1, sMaxZ));
-          const slot = { x, y: hy + 0.04, z, rotY, priority: distNorm };
-
-          // アウェイゴール裏（+X側中央ブロック）のみアウェイサポーター席に割り当て
-          if (x > pMaxX + 0.20 && Math.abs(z) < pMaxZ * 0.82) {
-            awaySlots.push(slot);
-          } else {
-            homeSlots.push(slot);
-          }
+    if (seatLayout && Array.isArray(seatLayout.slots) && seatLayout.slots.length > 0) {
+      // 抽出した正確な座席スロットに観客を1対1で着座割り当て（通路・ヴォミトリーには一切配置されない）
+      for (let i = 0; i < seatLayout.slots.length; i++) {
+        const sl = seatLayout.slots[i];
+        if (sl.zoneType === 'away') {
+          awaySlots.push(sl);
+        } else {
+          homeSlots.push(sl);
         }
       }
     }
 
-    // 万一レイキャストで取得できなかった場合の全周楕円フォールバック
+    // 万一座席スロットが取得できなかった場合の全周楕円フォールバック
     if (homeSlots.length === 0) {
       const yLow = pitchY + 0.30;
       const yHigh = Math.max(yLow + 0.85, sTopY - 0.12);
@@ -7157,6 +7643,8 @@ const Stadium3DViewer = (() => {
       camLookAt: [camLookAtX, camLookAtY, camLookAtZ],
       activeSeatZoneId,
       seatZoneCount: Object.keys(seatZoneRegistry).length,
+      seatSlotCount: activeSeatSlotCount,
+      instancedSeatCount: activeInstancedSeatCount,
       totalCrowdSlots,
       visibleCrowdSlots,
       activeZoneCrowdVisible: activeEntry ? activeEntry.visibleSlots : 0,

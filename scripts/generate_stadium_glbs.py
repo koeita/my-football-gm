@@ -277,58 +277,102 @@ def gen_roof_metal_image():
 
 
 def gen_seats_neutral_image():
-    """High-res architectural seating rows with individual seat backs, yellow-edged staircases, handrails & vomitories."""
-    w, h = 1024, 1024
+    """1物理段=V(0..1)完結の座席ベーステクスチャ。
+    v=0.00..0.34: コンクリート蹴上げ(riser)
+    v=0.34..1.00: 踏み面コンクリート + 8席分の背もたれ・座面ディテール
+    """
+    w, h = 512, 256
     arr = np.zeros((h, w, 4), dtype=np.float32)
     arr[..., 3] = 1.0
-    arr[..., :3] = [0.10, 0.12, 0.15]
 
+    # --- 下部 v=0..0.34 (配列 y=0..87、flipud されるので y=0 が v=1.0、y=h-1 が v=0.0 に注意!) ---
+    # make_image_from_rgba は np.flipud(rgba) を行うため:
+    #   arr の先頭行 y=0   -> UV v=1.0 (踏み面の奥側・背もたれ側)
+    #   arr の末尾行 y=h-1 -> UV v=0.0 (蹴上げの下端)
+    # 蹴上げ (v=0.00..0.34 -> y=169..256)
+    riser_y0 = int(h * 0.66)
+    arr[riser_y0:, :, :3] = [0.22, 0.26, 0.31]
     rng = np.random.default_rng(101)
-    # 32列の精密な個別座席（背もたれ上端ハイライト＋座面＋通路段差シャドウ）
-    row_h = 32
-    seat_w = 16
-    for y in range(0, h, row_h):
-        # コンクリート段差ベース
-        arr[y:y + 5, :, :3] = [0.07, 0.09, 0.11]
-        arr[y + 25:y + row_h, :, :3] = [0.16, 0.18, 0.21]
-        for x in range(2, w - 2, seat_w):
-            r = rng.random()
-            if r < 0.18:
-                col_back = [0.76, 0.78, 0.82]
-                col_seat = [0.60, 0.63, 0.67]
-            elif r < 0.36:
-                col_back = [0.34, 0.37, 0.42]
-                col_seat = [0.24, 0.27, 0.31]
-            else:
-                col_back = [0.54, 0.57, 0.62]
-                col_seat = [0.40, 0.43, 0.48]
-            # 背もたれ上端のリムライト
-            arr[y + 5:y + 8, x + 2:x + seat_w - 2, :3] = [min(1.0, c * 1.18) for c in col_back]
-            # 背もたれ本体
-            arr[y + 8:y + 18, x + 2:x + seat_w - 2, :3] = col_back
-            # 座面
-            arr[y + 18:y + 24, x + 3:x + seat_w - 3, :3] = col_seat
+    arr[riser_y0:, :, :3] += rng.uniform(-0.012, 0.012, size=(h - riser_y0, w, 1)).astype(np.float32)
+    # 蹴上げ上端（段鼻直下の深い影）と下端の接地影
+    arr[riser_y0:riser_y0 + 10, :, :3] *= 0.62
+    arr[h - 8:, :, :3] *= 0.72
+    # 蹴上げ面のコンクリート縦目地
+    for gx in range(0, w, 128):
+        arr[riser_y0:, max(0, gx - 1):min(w, gx + 1), :3] *= 0.76
 
-    # 4本のラジアル階段通路（コンクリートステップ＋黄色ノーズライン＋中央手すり）
-    for ax in (128, 384, 640, 896):
-        arr[:, ax - 16:ax + 16, :3] = [0.46, 0.49, 0.54]
-        for sy in range(0, h, 16):
-            arr[sy:sy + 3, ax - 16:ax + 16, :3] = [0.24, 0.27, 0.31]
-            # 視認性の高い安全イエローの階段エッジライン
-            arr[sy + 3:sy + 5, ax - 14:ax + 14, :3] = [0.88, 0.72, 0.22]
-        # 階段両脇の暗い段差溝と中央の金属手すり
-        arr[:, ax - 17:ax - 15, :3] = [0.12, 0.14, 0.17]
-        arr[:, ax + 15:ax + 17, :3] = [0.12, 0.14, 0.17]
-        arr[:, ax - 1:ax + 2, :3] = [0.76, 0.80, 0.86]
+    # 踏み面 (v=0.34..1.00 -> y=0..169)
+    arr[:riser_y0, :, :3] = [0.26, 0.30, 0.36]
+    arr[:riser_y0, :, :3] += rng.uniform(-0.010, 0.010, size=(riser_y0, w, 1)).astype(np.float32)
+    # 段鼻（踏み面最前端 y=riser_y0-10..riser_y0）を明るく際立たせる
+    arr[riser_y0 - 10:riser_y0, :, :3] = [0.44, 0.49, 0.56]
+    arr[riser_y0 - 14:riser_y0 - 10, :, :3] = [0.20, 0.24, 0.29]
+    # 踏み面奥の落ち影 (y=0..16)
+    arr[0:16, :, :3] = [0.13, 0.16, 0.20]
 
-        # 中段コンコース出入口（ヴォミトリー）
-        vy0, vy1 = 448, 560
-        arr[vy0:vy1, ax - 24:ax + 24, :3] = [0.05, 0.07, 0.09]
-        arr[vy0 - 6:vy0, ax - 26:ax + 26, :3] = [0.36, 0.40, 0.46]
-        arr[vy0:vy1, ax - 26:ax - 22, :3] = [0.32, 0.36, 0.42]
-        arr[vy0:vy1, ax + 22:ax + 26, :3] = [0.32, 0.36, 0.42]
+    # 踏み面上の8席分の成形プラスチック座席（遠景・low画質でも座席列として明瞭に読める）
+    seat_n = 8
+    seat_w = w // seat_n
+    for si in range(seat_n):
+        x0 = si * seat_w
+        x1 = x0 + seat_w
+        tone = 0.94 + 0.12 * rng.random()
+        col_back = np.array([0.74, 0.78, 0.83], dtype=np.float32) * tone
+        col_seat = np.array([0.56, 0.60, 0.66], dtype=np.float32) * tone
+        # 背もたれ (y=18..62)
+        arr[18:28, x0 + 6:x1 - 6, :3] = np.clip(col_back * 1.14, 0.0, 1.0)
+        arr[28:62, x0 + 6:x1 - 6, :3] = np.clip(col_back, 0.0, 1.0)
+        # 座面 (y=64..114)
+        arr[64:114, x0 + 8:x1 - 8, :3] = np.clip(col_seat, 0.0, 1.0)
+        # 座面前縁シャドウ
+        arr[114:124, x0 + 8:x1 - 8, :3] = [0.16, 0.19, 0.24]
+        # 座席間の暗いスリット（1席ずつの分離感を強調）
+        arr[16:124, x0:x0 + 5, :3] = [0.14, 0.17, 0.21]
+        arr[16:124, x1 - 5:x1, :3] = [0.14, 0.17, 0.21]
 
+    arr[..., :3] = np.clip(arr[..., :3], 0.0, 1.0)
     return make_image_from_rgba("tex_seats", arr)
+
+
+def gen_aisle_image():
+    """階段通路専用テクスチャ (1段=V 0..1)。
+    v=0.00..0.34: コンクリート蹴上げ
+    v=0.34..1.00: 明るめコンクリート踏み面 + 視認性の高い安全イエロー段鼻ライン + 左右境界溝
+    """
+    w, h = 256, 256
+    arr = np.zeros((h, w, 4), dtype=np.float32)
+    arr[..., 3] = 1.0
+    rng = np.random.default_rng(202)
+
+    riser_y0 = int(h * 0.66)
+    # 蹴上げ (y=riser_y0..h)
+    arr[riser_y0:, :, :3] = [0.34, 0.38, 0.44]
+    arr[riser_y0:, :, :3] += rng.uniform(-0.012, 0.012, size=(h - riser_y0, w, 1)).astype(np.float32)
+    arr[riser_y0:riser_y0 + 12, :, :3] *= 0.65
+
+    # 踏み面 (y=0..riser_y0): 明るめコンクリートで座席区画とのコントラストを出す
+    arr[:riser_y0, :, :3] = [0.54, 0.59, 0.65]
+    arr[:riser_y0, :, :3] += rng.uniform(-0.012, 0.012, size=(riser_y0, w, 1)).astype(np.float32)
+
+    # 踏み面奥の落ち影
+    arr[0:18, :, :3] *= 0.58
+    # 滑り止めの細い横溝
+    for gy in range(36, riser_y0 - 38, 22):
+        arr[gy:gy + 4, 24:w - 24, :3] *= 0.86
+
+    # 安全イエローの段鼻ライン（踏み面前端＋蹴上げ最上端にもわずかに回り込ませて正面・上空両方からくっきり視認）
+    arr[riser_y0 - 38:riser_y0 - 2, 14:w - 14, :3] = [0.96, 0.78, 0.16]
+    arr[riser_y0 - 42:riser_y0 - 38, 14:w - 14, :3] = [0.20, 0.24, 0.29]
+    arr[riser_y0 - 2:riser_y0 + 12, 14:w - 14, :3] = [0.84, 0.66, 0.14]
+
+    # 左右両端の暗いコンクリート縁・区画分離溝
+    arr[:, 0:18, :3] = [0.14, 0.17, 0.22]
+    arr[:, w - 18:w, :3] = [0.14, 0.17, 0.22]
+    arr[:, 18:24, :3] = [0.70, 0.75, 0.81]
+    arr[:, w - 24:w - 18, :3] = [0.70, 0.75, 0.81]
+
+    arr[..., :3] = np.clip(arr[..., :3], 0.0, 1.0)
+    return make_image_from_rgba("tex_aisle", arr)
 
 
 def gen_diorama_plaza_image(park_mode=False):
@@ -1040,14 +1084,161 @@ def build_rect_stand(name, length, depth, height, tiers, loc_xy, rot_z, mats, cf
         attach(add_box(f"{name}_Side_{sx}", 0.34, depth, height * 0.90, loc=(sx, 0, height * 0.45), mat=wmat))
 
     steps = max(9, tiers * 6)
-    step_d = (depth - 0.55) / steps
-    step_h = (height - 0.50) / steps
+    usable_len = length - 0.52
+    # スタンド幅と規模に応じて明確なブロック区画（3〜5区画）と階段通路へ分割
+    if cfg.get("park_base"):
+        block_count = 3
+    elif length >= 15.0:
+        block_count = 5
+    else:
+        block_count = 3
+    aisle_w = 0.54 if length >= 15.0 else 0.48
+    aisle_count = block_count - 1
+    block_w = (usable_len - aisle_count * aisle_w) / block_count
+
+    # ブロックX範囲と階段X中心を算出
+    block_ranges = []
+    aisle_centers = []
+    cur_x = -usable_len * 0.5
+    for bi in range(block_count):
+        block_ranges.append((cur_x, cur_x + block_w))
+        cur_x += block_w
+        if bi < aisle_count:
+            aisle_centers.append(cur_x + aisle_w * 0.5)
+            cur_x += aisle_w
+
+    step_d = (depth - 0.62) / steps
+    step_h = (height - 0.52) / steps
+    seat_tile_w = 1.60  # テクスチャ1リピート(8席分)の実幅
+
+    # 統合bmesh: 座席ブロック本体 (name_Step_Blocks -> 既存正規表現 Stand_*_Step_* に完全一致)
+    bm_seats = bmesh.new()
+    uv_seats = bm_seats.loops.layers.uv.new("UVMap")
+    bm_aisles = bmesh.new()
+    uv_aisles = bm_aisles.loops.layers.uv.new("UVMap")
+    bm_rails = bmesh.new()
+    bm_vom_frame = bmesh.new()
+    bm_vom_dark = bmesh.new()
+
+    def add_step_quad_prism(bm, uv_layer, x0, x1, y_front, y_back, z_bot, z_top, u0, u1, add_sides=True):
+        v_fl_b = bm.verts.new((x0, y_front, z_bot))
+        v_fr_b = bm.verts.new((x1, y_front, z_bot))
+        v_fr_t = bm.verts.new((x1, y_front, z_top))
+        v_fl_t = bm.verts.new((x0, y_front, z_top))
+        v_bl_t = bm.verts.new((x0, y_back, z_top))
+        v_br_t = bm.verts.new((x1, y_back, z_top))
+        v_bl_b = bm.verts.new((x0, y_back, z_bot))
+        v_br_b = bm.verts.new((x1, y_back, z_bot))
+
+        # 蹴上げ前面 (v: 0.00 -> 0.34)
+        f_riser = bm.faces.new((v_fl_b, v_fr_b, v_fr_t, v_fl_t))
+        for loop, uv in zip(f_riser.loops, [(u0, 0.0), (u1, 0.0), (u1, 0.34), (u0, 0.34)]):
+            loop[uv_layer].uv = uv
+        # 踏み面上面 (v: 0.35 -> 1.00)
+        f_tread = bm.faces.new((v_fl_t, v_fr_t, v_br_t, v_bl_t))
+        for loop, uv in zip(f_tread.loops, [(u0, 0.35), (u1, 0.35), (u1, 1.0), (u0, 1.0)]):
+            loop[uv_layer].uv = uv
+        if add_sides:
+            for quad in (
+                (v_bl_b, v_fl_b, v_fl_t, v_bl_t),
+                (v_fr_b, v_br_b, v_br_t, v_fr_t),
+            ):
+                fs = bm.faces.new(quad)
+                for loop, uv in zip(fs.loops, [(0.0, 0.0), (0.2, 0.0), (0.2, 0.34), (0.0, 0.34)]):
+                    loop[uv_layer].uv = uv
+
+    def add_local_bm_box(bm, cx, cy, cz, sx, sy, sz):
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        for v in ret["verts"]:
+            v.co.x = v.co.x * sx + cx
+            v.co.y = v.co.y * sy + cy
+            v.co.z = v.co.z * sz + cz
+
+    # ヴォミトリー配置段（2層以上の中段・上段コンコース入口）
+    vom_steps = set()
+    if tiers >= 2 and not cfg.get("park_base"):
+        vom_s0 = max(2, steps // 2 - 1)
+        vom_steps.update([vom_s0, vom_s0 + 1])
+
     for s in range(steps):
-        z = 0.36 + s * step_h
-        y = -depth / 2 + 0.36 + s * step_d
-        attach(add_box(f"{name}_Step_{s}", length - 0.48, step_d + 0.08, step_h + 0.12, loc=(0, y, z), mat=mats["seats"]))
-    # 最前列の安全手すりバー
-    attach(add_box(f"{name}_FrontRail", length - 0.48, 0.06, 0.22, loc=(0, -depth / 2 + 0.28, 0.46), mat=mats["steel"]))
+        z_top = 0.42 + (s + 1) * step_h
+        z_bot = 0.14 if s == 0 else max(0.16, 0.42 + s * step_h - 0.12)
+        y_front = -depth * 0.5 + 0.34 + s * step_d
+        y_back = y_front + step_d + 0.02
+
+        # 各座席ブロックのステップ（1ブロックごとに独立Quad）
+        for bx0, bx1 in block_ranges:
+            u_span = max(0.25, (bx1 - bx0) / seat_tile_w)
+            add_step_quad_prism(bm_seats, uv_seats, bx0, bx1, y_front, y_back, z_bot, z_top, 0.0, u_span, add_sides=True)
+
+        # 階段通路（各座席段ごとに2小段のステップでリアルな階段表現）
+        for ax in aisle_centers:
+            ax0 = ax - aisle_w * 0.5
+            ax1 = ax + aisle_w * 0.5
+            if s in vom_steps:
+                continue
+            for sub in range(2):
+                sub_y0 = y_front + sub * (step_d * 0.5)
+                sub_y1 = sub_y0 + step_d * 0.5 + 0.015
+                sub_z_top = (0.42 + s * step_h) + (sub + 1) * (step_h * 0.5) - 0.02
+                sub_z_bot = max(0.14, sub_z_top - step_h * 0.65)
+                add_step_quad_prism(bm_aisles, uv_aisles, ax0, ax1, sub_y0, sub_y1, sub_z_bot, sub_z_top, 0.0, 1.0, add_sides=False)
+
+    # 階段中央の手すりポール＆斜めハンドレール
+    for ax in aisle_centers:
+        for s in range(0, steps, 2):
+            if s in vom_steps:
+                continue
+            sy = -depth * 0.5 + 0.34 + (s + 0.5) * step_d
+            sz = 0.42 + (s + 0.5) * step_h
+            add_local_bm_box(bm_rails, ax, sy, sz + 0.16, 0.032, 0.032, 0.32)
+        # 連続手すりバー（ヴォミトリーがある場合は前後分割）
+        seg_ranges = [(0, min(vom_steps) - 1), (max(vom_steps) + 1, steps - 1)] if vom_steps else [(0, steps - 1)]
+        for s_a, s_b in seg_ranges:
+            if s_b <= s_a:
+                continue
+            p1 = (ax, -depth * 0.5 + 0.34 + s_a * step_d, 0.42 + s_a * step_h + 0.30)
+            p2 = (ax, -depth * 0.5 + 0.34 + (s_b + 1) * step_d, 0.42 + (s_b + 1) * step_h + 0.30)
+            attach(add_tube_between(f"{name}_AisleRail_{ax:.1f}_{s_a}", p1, p2, 0.020, 0.020, segs=5, mat=mats["steel"]))
+
+        # ヴォミトリー（コンコース出入口ゲート）の立体造形
+        if vom_steps:
+            vs0, vs1 = min(vom_steps), max(vom_steps)
+            vy0 = -depth * 0.5 + 0.34 + vs0 * step_d
+            vy1 = -depth * 0.5 + 0.34 + (vs1 + 1) * step_d
+            vz0 = 0.42 + vs0 * step_h
+            vz1 = 0.42 + (vs1 + 1) * step_h
+            vw = aisle_w + 0.24
+            vy_mid = (vy0 + vy1) * 0.5
+            # 暗い開口トンネル
+            add_local_bm_box(bm_vom_dark, ax, vy_mid + 0.04, vz0 + (vz1 - vz0) * 0.48, vw - 0.14, (vy1 - vy0) * 0.86, max(0.32, vz1 - vz0 + 0.12))
+            # 左右のコンクリート袖壁と上部庇・安全手すり
+            for side_s in (-1, 1):
+                add_local_bm_box(bm_vom_frame, ax + side_s * (vw * 0.5), vy_mid, vz0 + (vz1 - vz0) * 0.55, 0.10, (vy1 - vy0) + 0.08, max(0.42, vz1 - vz0 + 0.24))
+            add_local_bm_box(bm_vom_frame, ax, vy1 - 0.05, vz1 + 0.14, vw + 0.10, 0.14, 0.12)
+            add_local_bm_box(bm_rails, ax, vy1 - 0.02, vz1 + 0.30, vw + 0.08, 0.04, 0.04)
+
+    attach(create_obj_from_bmesh(f"{name}_Step_Blocks", bm_seats, mats["seats"], smooth=False))
+    if len(bm_aisles.verts) > 0:
+        attach(create_obj_from_bmesh(f"{name}_Aisles", bm_aisles, mats["aisle"], smooth=False))
+    else:
+        bm_aisles.free()
+    if len(bm_rails.verts) > 0:
+        attach(create_obj_from_bmesh(f"{name}_AislePosts", bm_rails, mats["steel"], smooth=False))
+    else:
+        bm_rails.free()
+    if len(bm_vom_frame.verts) > 0:
+        attach(create_obj_from_bmesh(f"{name}_VomitoryFrames", bm_vom_frame, mats["plinth"], smooth=False))
+    else:
+        bm_vom_frame.free()
+    if len(bm_vom_dark.verts) > 0:
+        attach(create_obj_from_bmesh(f"{name}_VomitoryOpenings", bm_vom_dark, mats["vomitory_dark"], smooth=False))
+    else:
+        bm_vom_dark.free()
+
+    # 最前列のコンクリートパラペット低壁＋安全手すりバー
+    attach(add_box(f"{name}_FrontParapet", usable_len, 0.14, 0.38, loc=(0, -depth / 2 + 0.24, 0.24), mat=mats["plinth"]))
+    attach(add_box(f"{name}_FrontRail", usable_len, 0.05, 0.06, loc=(0, -depth / 2 + 0.24, 0.52), mat=mats["steel"]))
 
     if tiers >= 2:
         for t in range(1, tiers):
@@ -1180,44 +1371,249 @@ def build_bowl_stadium(mats, cfg):
     def seat_power_at(t: float) -> float:
         return power + (seat_in_power - power) * ((1.0 - max(0.0, min(1.0, t))) ** 1.35)
 
-    # 1. Stepped seating bowl (rectangular near pitch so no gap shows at corners, blending to oval wall)
+    # 1. Stepped seating bowl divided into 20 arc-length-uniform sectors with clear concrete/yellow-edge aisles,
+    #    central steel handrails, front parapet, and flush vomitory portals.
+    sector_count = 20
+    seat_segs_per_sector = 7
+    aisle_segs_per_sector = 2
+    segs_per_sector = seat_segs_per_sector + aisle_segs_per_sector  # 9 -> 180 total segments
+    bowl_segs = sector_count * segs_per_sector
+
+    # 弧長等分テーブルを生成（長辺中央でもコーナーでも階段幅とブロック幅が均一になる）
+    mid_rx = (seat_in_rx + outer_rx) * 0.5
+    mid_ry = (seat_in_ry + outer_ry) * 0.5
+    mid_pw = seat_power_at(0.45)
+    sample_n = 720
+    cum_len = [0.0]
+    prev_pt = superellipse_pt(0.0, mid_rx, mid_ry, mid_pw)
+    for si in range(1, sample_n + 1):
+        a = (si / sample_n) * math.tau
+        cur_pt = superellipse_pt(a, mid_rx, mid_ry, mid_pw)
+        cum_len.append(cum_len[-1] + math.hypot(cur_pt[0] - prev_pt[0], cur_pt[1] - prev_pt[1]))
+        prev_pt = cur_pt
+    total_perim = cum_len[-1]
+
+    def angle_at_arc_frac(frac: float) -> float:
+        f = frac % 1.0
+        target = f * total_perim
+        lo, hi = 0, sample_n
+        while lo + 1 < hi:
+            mid = (lo + hi) // 2
+            if cum_len[mid] <= target:
+                lo = mid
+            else:
+                hi = mid
+        seg_l = max(1e-6, cum_len[hi] - cum_len[lo])
+        t_local = (target - cum_len[lo]) / seg_l
+        return ((lo + t_local) / sample_n) * math.tau
+
+    # セクター0の中心が 0 deg（東ゴール中央）、90/180/270 deg もセクター中心に揃うようオフセット
+    arc_offset = -(seat_segs_per_sector * 0.5) / bowl_segs
+    bowl_angles = [angle_at_arc_frac(arc_offset + i / bowl_segs) for i in range(bowl_segs)]
+
     steps_per_tier = 7
     total_steps = tiers * steps_per_tier
-    bm = bmesh.new()
-    uv_layer = bm.loops.layers.uv.new("UVMap")
+    seat_tile_w = 1.60  # 1 UV repeat = 8 seats width
+
+    bm_seats = bmesh.new()
+    uv_seats = bm_seats.loops.layers.uv.new("UVMap")
+    bm_aisles = bmesh.new()
+    uv_aisles = bm_aisles.loops.layers.uv.new("UVMap")
+    bm_rails = bmesh.new()
+    bm_vom_frame = bmesh.new()
+    bm_vom_dark = bmesh.new()
+
+    def bowl_angle(idx: int) -> float:
+        return bowl_angles[idx % bowl_segs]
+
+    def bowl_ring_params(t: float, tier_idx: int):
+        setback = tier_idx * 0.24
+        rx = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * t + setback * 0.24 * (1.0 - t)
+        ry = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * t + setback * 0.24 * (1.0 - t)
+        pw = seat_power_at(t)
+        z = 0.36 + (height - 0.54) * t
+        return rx, ry, pw, z
+
+    def add_prism_to_bm(bm, uv_layer, p_in0, p_in1, p_out0, p_out1, z_bot, z_top, u0, u1, cap_sides=False):
+        v0b = bm.verts.new((p_in0[0], p_in0[1], z_bot))
+        v1b = bm.verts.new((p_in1[0], p_in1[1], z_bot))
+        v1t = bm.verts.new((p_in1[0], p_in1[1], z_top))
+        v0t = bm.verts.new((p_in0[0], p_in0[1], z_top))
+        vo0 = bm.verts.new((p_out0[0], p_out0[1], z_top))
+        vo1 = bm.verts.new((p_out1[0], p_out1[1], z_top))
+        # 蹴上げ (v: 0.00 -> 0.34)
+        f_r = bm.faces.new((v0b, v1b, v1t, v0t))
+        for loop, uv in zip(f_r.loops, [(u0, 0.0), (u1, 0.0), (u1, 0.34), (u0, 0.34)]):
+            loop[uv_layer].uv = uv
+        # 踏み面 (v: 0.35 -> 1.00)
+        f_t = bm.faces.new((v0t, v1t, vo1, vo0))
+        for loop, uv in zip(f_t.loops, [(u0, 0.35), (u1, 0.35), (u1, 1.0), (u0, 1.0)]):
+            loop[uv_layer].uv = uv
+        if cap_sides:
+            vo0b = bm.verts.new((p_out0[0], p_out0[1], z_bot))
+            vo1b = bm.verts.new((p_out1[0], p_out1[1], z_bot))
+            for quad in ((vo0b, v0b, v0t, vo0), (v1b, vo1b, vo1, v1t)):
+                fs = bm.faces.new(quad)
+                for loop, uv in zip(fs.loops, [(0.0, 0.0), (0.2, 0.0), (0.2, 0.34), (0.0, 0.34)]):
+                    loop[uv_layer].uv = uv
+
+    def is_vomitory_step(tier_idx: int, step_in_tier: int) -> bool:
+        # 1〜2層目の上寄り2段にコンコース出入口（ヴォミトリー）を配置
+        return step_in_tier in (4, 5)
+
     for s in range(total_steps):
         tier_idx = s // steps_per_tier
+        step_in_tier = s % steps_per_tier
         t0 = s / total_steps
         t1 = (s + 1) / total_steps
-        setback = tier_idx * 0.22
-        r0x = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * t0 + setback * 0.25 * (1.0 - t0)
-        r0y = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * t0 + setback * 0.25 * (1.0 - t0)
-        r1x = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * t1 + setback * 0.25 * (1.0 - t1)
-        r1y = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * t1 + setback * 0.25 * (1.0 - t1)
-        p0 = seat_power_at(t0)
-        p1 = seat_power_at(t1)
-        z0 = 0.34 + (height - 0.52) * t0
-        z1 = 0.34 + (height - 0.52) * t1
+        r0x, r0y, p0, z0 = bowl_ring_params(t0, tier_idx)
+        r1x, r1y, p1, z1 = bowl_ring_params(t1, tier_idx)
+        bot_z = 0.08 if s == 0 else max(0.14, z0 - 0.22)
 
-        ring_in_bot, ring_in_top, ring_out_top = [], [], []
-        for i in range(segs):
-            ang = (i / segs) * math.tau
-            x0, y0 = superellipse_pt(ang, r0x, r0y, p0)
-            x1, y1 = superellipse_pt(ang, r1x, r1y, p1)
-            bot_z = 0.08 if s == 0 else max(0.14, z0 - 0.24)
-            ring_in_bot.append(bm.verts.new((x0, y0, bot_z)))
-            ring_in_top.append(bm.verts.new((x0, y0, z1)))
-            ring_out_top.append(bm.verts.new((x1, y1, z1)))
+        in_pts = [superellipse_pt(bowl_angle(i), r0x, r0y, p0) for i in range(bowl_segs)]
+        out_pts = [superellipse_pt(bowl_angle(i), r1x, r1y, p1) for i in range(bowl_segs)]
 
-        for i in range(segs):
-            j = (i + 1) % segs
-            u0, u1 = (i / segs) * 16.0, ((i + 1) / segs) * 16.0
-            f1 = bm.faces.new((ring_in_bot[i], ring_in_bot[j], ring_in_top[j], ring_in_top[i]))
-            f2 = bm.faces.new((ring_in_top[i], ring_in_top[j], ring_out_top[j], ring_out_top[i]))
-            for f in (f1, f2):
-                for loop, uv in zip(f.loops, [(u0, t0), (u1, t0), (u1, t1), (u0, t1)]):
-                    loop[uv_layer].uv = uv
-    create_obj_from_bmesh("Bowl_Seating", bm, mats["seats"], smooth=False)
+        for sec in range(sector_count):
+            base_i = sec * segs_per_sector
+            # 座席ブロック（7セグメント分を連続Uでマッピング）
+            u_acc = 0.0
+            for k in range(seat_segs_per_sector):
+                i = (base_i + k) % bowl_segs
+                j = (i + 1) % bowl_segs
+                seg_w = math.hypot(in_pts[j][0] - in_pts[i][0], in_pts[j][1] - in_pts[i][1])
+                u_next = u_acc + max(0.05, seg_w / seat_tile_w)
+                cap_edge = (k == 0 or k == seat_segs_per_sector - 1)
+                add_prism_to_bm(bm_seats, uv_seats, in_pts[i], in_pts[j], out_pts[i], out_pts[j], bot_z, z1, u_acc, u_next, cap_sides=cap_edge)
+                u_acc = u_next
+
+            # 階段通路（各セクター境界の2セグメントを1本の幅広階段として統合、安全イエロー段鼻を明確表示）
+            ai0 = (base_i + seat_segs_per_sector) % bowl_segs
+            aj1 = (ai0 + aisle_segs_per_sector) % bowl_segs
+            if not is_vomitory_step(tier_idx, step_in_tier):
+                # 1座席段につき2小段の階段ステップでディテール表現
+                for sub in range(2):
+                    sf0 = sub * 0.5
+                    sf1 = (sub + 1) * 0.5
+                    p_in_a = (in_pts[ai0][0] + (out_pts[ai0][0] - in_pts[ai0][0]) * sf0, in_pts[ai0][1] + (out_pts[ai0][1] - in_pts[ai0][1]) * sf0)
+                    p_in_b = (in_pts[aj1][0] + (out_pts[aj1][0] - in_pts[aj1][0]) * sf0, in_pts[aj1][1] + (out_pts[aj1][1] - in_pts[aj1][1]) * sf0)
+                    p_out_a = (in_pts[ai0][0] + (out_pts[ai0][0] - in_pts[ai0][0]) * sf1, in_pts[ai0][1] + (out_pts[ai0][1] - in_pts[ai0][1]) * sf1)
+                    p_out_b = (in_pts[aj1][0] + (out_pts[aj1][0] - in_pts[aj1][0]) * sf1, in_pts[aj1][1] + (out_pts[aj1][1] - in_pts[aj1][1]) * sf1)
+                    sz_top = z0 + (z1 - z0) * sf1 - 0.015
+                    sz_bot = max(0.08, sz_top - (z1 - z0) * 0.65)
+                    add_prism_to_bm(bm_aisles, uv_aisles, p_in_a, p_in_b, p_out_a, p_out_b, sz_bot, sz_top, 0.0, 1.0, cap_sides=False)
+
+    # 階段中央の手すり＆各ティアのヴォミトリー（段差内に端正に収まるコンコース出入口ゲート）を造形
+    def add_oriented_prism(bm, p_center, tangent, radial, width, depth_v, height_v):
+        hw, hd, hh = width * 0.5, depth_v * 0.5, height_v * 0.5
+        up = Vector((0.0, 0.0, 1.0))
+        pts = [
+            p_center - tangent * hw - radial * hd - up * hh,
+            p_center + tangent * hw - radial * hd - up * hh,
+            p_center + tangent * hw + radial * hd - up * hh,
+            p_center - tangent * hw + radial * hd - up * hh,
+            p_center - tangent * hw - radial * hd + up * hh,
+            p_center + tangent * hw - radial * hd + up * hh,
+            p_center + tangent * hw + radial * hd + up * hh,
+            p_center - tangent * hw + radial * hd + up * hh,
+        ]
+        vs = [bm.verts.new(p) for p in pts]
+        bm.faces.new((vs[3], vs[2], vs[1], vs[0]))
+        bm.faces.new((vs[4], vs[5], vs[6], vs[7]))
+        for k in range(4):
+            kn = (k + 1) % 4
+            bm.faces.new((vs[k], vs[kn], vs[kn + 4], vs[k + 4]))
+
+    for sec in range(sector_count):
+        ai0 = sec * segs_per_sector + seat_segs_per_sector
+        ang_l = bowl_angle(ai0)
+        ang_mid = bowl_angle(ai0 + 1)
+        ang_r = bowl_angle(ai0 + aisle_segs_per_sector)
+        for tier_idx in range(tiers):
+            # 手すり（各ティアの0..3段目＝ヴォミトリー手前まで）
+            t_start = (tier_idx * steps_per_tier) / total_steps
+            t_mid = (tier_idx * steps_per_tier + 4) / total_steps
+            rs_x, rs_y, ps, zs = bowl_ring_params(t_start, tier_idx)
+            rm_x, rm_y, pm, zm = bowl_ring_params(t_mid, tier_idx)
+            xs, ys = superellipse_pt(ang_mid, rs_x, rs_y, ps)
+            xm, ym = superellipse_pt(ang_mid, rm_x, rm_y, pm)
+            add_tube_between(
+                f"Bowl_AisleRail_{sec}_{tier_idx}",
+                (xs, ys, zs + 0.24),
+                (xm, ym, zm + 0.24),
+                0.018, 0.018, segs=5, mat=mats["steel"]
+            )
+            for f_post in (0.10, 0.52, 0.92):
+                px = xs + (xm - xs) * f_post
+                py = ys + (ym - ys) * f_post
+                pz = zs + (zm - zs) * f_post
+                rad_v = Vector((px, py, 0.0)).normalized()
+                tan_v = Vector((-rad_v.y, rad_v.x, 0.0))
+                add_oriented_prism(bm_rails, Vector((px, py, pz + 0.11)), tan_v, rad_v, 0.030, 0.030, 0.24)
+
+            # ヴォミトリー（各ティアの4..5段目：上端をzv1に揃えて段差から突き出ない端正な開口部にする）
+            tv0 = (tier_idx * steps_per_tier + 4) / total_steps
+            tv1 = (tier_idx * steps_per_tier + 6) / total_steps
+            rv0x, rv0y, pv0, zv0 = bowl_ring_params(tv0, tier_idx)
+            rv1x, rv1y, pv1, zv1 = bowl_ring_params(tv1, tier_idx)
+            p0l = Vector((*superellipse_pt(ang_l, rv0x, rv0y, pv0), zv0))
+            p0r = Vector((*superellipse_pt(ang_r, rv0x, rv0y, pv0), zv0))
+            p1l = Vector((*superellipse_pt(ang_l, rv1x, rv1y, pv1), zv1))
+            p1r = Vector((*superellipse_pt(ang_r, rv1x, rv1y, pv1), zv1))
+            p_in_c = (p0l + p0r) * 0.5
+            p_out_c = (p1l + p1r) * 0.5
+            p_c = Vector(((p_in_c.x + p_out_c.x) * 0.5, (p_in_c.y + p_out_c.y) * 0.5, (zv0 + zv1) * 0.5))
+            tan_vec = Vector((p0r.x - p0l.x, p0r.y - p0l.y, 0.0))
+            aisle_span = max(0.36, tan_vec.length)
+            tan_n = tan_vec.normalized()
+            rad_vec = Vector((p_out_c.x - p_in_c.x, p_out_c.y - p_in_c.y, 0.0))
+            vom_depth = max(0.32, rad_vec.length)
+            rad_n = rad_vec.normalized()
+            vom_h = max(0.28, zv1 - zv0)
+
+            # 暗い開口トンネル（段差zv0..zv1にきっちり収める）
+            add_oriented_prism(bm_vom_dark, p_c, tan_n, rad_n, aisle_span * 0.88, vom_depth * 0.88, vom_h * 0.92)
+            # 左右の低いコンクリート袖壁（上端=zv1+0.04 で飛び出しを防止）
+            for sgn in (-1.0, 1.0):
+                wall_c = Vector((p_c.x, p_c.y, zv0 + vom_h * 0.52)) + tan_n * (sgn * (aisle_span * 0.46))
+                add_oriented_prism(bm_vom_frame, wall_c, tan_n, rad_n, 0.07, vom_depth * 0.94, vom_h + 0.04)
+            # 上部（後端側）の控えめな庇と安全手すりバー
+            lintel_c = Vector((p_out_c.x, p_out_c.y, zv1 + 0.04)) - rad_n * 0.06
+            add_oriented_prism(bm_vom_frame, lintel_c, tan_n, rad_n, aisle_span * 1.02, 0.11, 0.08)
+            add_oriented_prism(bm_rails, Vector((lintel_c.x, lintel_c.y, zv1 + 0.14)), tan_n, rad_n, aisle_span * 1.02, 0.035, 0.035)
+
+    # 最前列のコンクリートパラペット低壁（ピッチとの明確な境界）
+    bm_para = bmesh.new()
+    para_pts = []
+    for i in range(bowl_segs):
+        ang = bowl_angle(i)
+        x_in, y_in = superellipse_pt(ang, seat_in_rx - 0.16, seat_in_ry - 0.16, seat_in_power)
+        x_out, y_out = superellipse_pt(ang, seat_in_rx + 0.02, seat_in_ry + 0.02, seat_in_power)
+        para_pts.append((
+            bm_para.verts.new((x_in, y_in, 0.08)),
+            bm_para.verts.new((x_in, y_in, 0.50)),
+            bm_para.verts.new((x_out, y_out, 0.50)),
+            bm_para.verts.new((x_out, y_out, 0.08)),
+        ))
+    for i in range(bowl_segs):
+        j = (i + 1) % bowl_segs
+        bm_para.faces.new((para_pts[i][0], para_pts[j][0], para_pts[j][1], para_pts[i][1]))
+        bm_para.faces.new((para_pts[i][1], para_pts[j][1], para_pts[j][2], para_pts[i][2]))
+
+    create_obj_from_bmesh("Bowl_Seating", bm_seats, mats["seats"], smooth=False)
+    create_obj_from_bmesh("Bowl_Aisles", bm_aisles, mats["aisle"], smooth=False)
+    create_obj_from_bmesh("Bowl_FrontParapet", bm_para, mats["plinth"], smooth=False)
+    if len(bm_rails.verts) > 0:
+        create_obj_from_bmesh("Bowl_AisleRails", bm_rails, mats["steel"], smooth=False)
+    else:
+        bm_rails.free()
+    if len(bm_vom_frame.verts) > 0:
+        create_obj_from_bmesh("Bowl_VomitoryFrames", bm_vom_frame, mats["plinth"], smooth=False)
+    else:
+        bm_vom_frame.free()
+    if len(bm_vom_dark.verts) > 0:
+        create_obj_from_bmesh("Bowl_VomitoryOpenings", bm_vom_dark, mats["vomitory_dark"], smooth=False)
+    else:
+        bm_vom_dark.free()
 
     for t in range(1, tiers):
         frac = t / tiers
@@ -1706,6 +2102,7 @@ def build_and_export(spec):
     img_facade_glass = gen_facade_glass_image()
     img_roof = gen_roof_metal_image()
     img_seats = gen_seats_neutral_image()
+    img_aisle = gen_aisle_image()
     img_plaza = gen_diorama_plaza_image(park_mode=bool(spec.get("park_base")))
     img_sb = gen_scoreboard_image()
 
@@ -1762,6 +2159,8 @@ def build_and_export(spec):
             coat=0.88,
         ),
         "seats": make_pbr_mat("Mat_Seats", (1.0, 1.0, 1.0, 1.0), metallic=0.05, roughness=0.82, image=img_seats),
+        "aisle": make_pbr_mat("Mat_Aisle", (1.0, 1.0, 1.0, 1.0), metallic=0.04, roughness=0.86, image=img_aisle),
+        "vomitory_dark": make_pbr_mat("Mat_VomitoryDark", (0.04, 0.05, 0.07, 1.0), metallic=0.02, roughness=0.95),
         "glass": make_pbr_mat("Mat_Glass", (0.32, 0.48, 0.64, 1.0), metallic=0.20, roughness=0.16, alpha=0.76, coat=0.80),
         "steel": make_pbr_mat("Mat_Steel", (0.56, 0.62, 0.69, 1.0), metallic=0.78, roughness=0.28),
         "dark_steel": make_pbr_mat("Mat_DarkSteel", (0.18, 0.22, 0.28, 1.0), metallic=0.68, roughness=0.42),

@@ -146,6 +146,33 @@ class TestStadium3DViewer(unittest.TestCase):
         ]:
             self.assertIn(css_sym, self.css, f'Missing CSS rule: {css_sym}')
 
+    def test_6_seated_sectors_and_instanced_seats(self):
+        """区画分け・階段通路・立体個別シート(InstancedMesh)・座席連動観客が実装されていること"""
+        gen_py = (ROOT_DIR / 'scripts' / 'generate_stadium_glbs.py').read_text(encoding='utf-8')
+        for sym in [
+            'def gen_aisle_image(',
+            'Mat_Aisle',
+            'Mat_VomitoryDark',
+            'Bowl_Aisles',
+            'Bowl_VomitoryOpenings',
+            'Bowl_FrontParapet',
+            '_Step_Blocks',
+        ]:
+            self.assertIn(sym, gen_py, f'Missing GLB sector symbol: {sym}')
+
+        for sym in [
+            'function extractStadiumSeatSlots(',
+            'function createStadiumSeatGeometry(',
+            'function buildInstancedStadiumSeats(',
+            'Stadium_InstancedSeats',
+            'Mat_Aisle',
+            'render3dSeats',
+            'seatSlotCount',
+            'instancedSeatCount',
+        ]:
+            self.assertIn(sym, self.stadium3d_js, f'Missing seated sector hook: {sym}')
+        self.assertNotIn('tex.repeat.set(4, 4)', self.stadium3d_js)
+
 
 if __name__ == '__main__':
     unittest.main()
