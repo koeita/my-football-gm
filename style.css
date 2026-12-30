@@ -53247,7 +53247,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 /* ==========================================================================
-   作戦最終確認・マッチサマリー：不要な薄い横区切り線をすべて撤去
+   作戦最終確認・マッチサマリー・カレンダー過去試合サマリー：
+   不要な薄い横区切り線および余計な枠線をすべて撤去
    ========================================================================== */
 #match-precheck-modal .precheck-modal-header,
 #match-precheck-modal .precheck-top-summary,
@@ -53258,29 +53259,47 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 #match-event-modal:has(#match-phase-summary:not(.hidden)) .match-modal-header,
-#match-phase-summary .summary-subnav-bar,
-#match-phase-summary .summary-hero-box.is-flat-summary,
-#match-phase-summary .summary-scorers-grid,
-#match-phase-summary .summary-section-card,
-#match-phase-summary .flat-section-label,
-#match-phase-summary .summary-detail-jump-btn,
-#match-phase-summary .ui-stat-plate,
-#match-phase-summary .summary-mom-box,
-#match-phase-summary .summary-mini-score-bar,
-#match-phase-summary .detail-stat-possession-row,
-#match-phase-summary .detail-stat-row,
-#match-phase-summary .summary-pk-breakdown,
-#match-phase-summary .summary-pk-breakdown-head,
-#match-phase-summary .summary-pk-kick-row,
-#match-phase-summary .match-summary-footer {
+#past-match-modal .info-popup-header,
+:is(#match-phase-summary, #past-match-modal) .summary-subnav-bar,
+:is(#match-phase-summary, #past-match-modal) .summary-hero-box.is-flat-summary,
+:is(#match-phase-summary, #past-match-modal) .summary-scorers-grid,
+:is(#match-phase-summary, #past-match-modal) .summary-section-card,
+:is(#match-phase-summary, #past-match-modal) .flat-section-label,
+:is(#match-phase-summary, #past-match-modal) .summary-detail-jump-btn,
+:is(#match-phase-summary, #past-match-modal) .ui-stat-plate,
+:is(#match-phase-summary, #past-match-modal) .summary-mom-box,
+:is(#match-phase-summary, #past-match-modal) .summary-mini-score-bar,
+:is(#match-phase-summary, #past-match-modal) .summary-detail-stats-panel,
+:is(#match-phase-summary, #past-match-modal) .detail-stat-possession-row,
+:is(#match-phase-summary, #past-match-modal) .detail-stat-row,
+:is(#match-phase-summary, #past-match-modal) .summary-board-team-strip,
+:is(#match-phase-summary, #past-match-modal) .summary-board-subs-title,
+:is(#match-phase-summary, #past-match-modal) .summary-board-subs-head,
+:is(#match-phase-summary, #past-match-modal) .summary-board-sub-row,
+:is(#match-phase-summary, #past-match-modal) .summary-ratings-group-label,
+:is(#match-phase-summary, #past-match-modal) .summary-rating-row,
+:is(#match-phase-summary, #past-match-modal) .summary-ratings-section-box,
+:is(#match-phase-summary, #past-match-modal) .spms-header,
+:is(#match-phase-summary, #past-match-modal) .summary-pk-breakdown,
+:is(#match-phase-summary, #past-match-modal) .summary-pk-breakdown-head,
+:is(#match-phase-summary, #past-match-modal) .summary-pk-kick-row,
+:is(#match-phase-summary, #past-match-modal) .match-summary-footer {
   border-top: none !important;
   border-bottom: none !important;
 }
 
-#match-phase-summary .summary-section-card,
-#match-phase-summary .summary-detail-jump-btn,
-#match-phase-summary .ui-stat-plate,
-#match-phase-summary .summary-mom-box,
-#match-phase-summary .summary-mini-score-bar {
+:is(#match-phase-summary, #past-match-modal) .summary-section-card,
+:is(#match-phase-summary, #past-match-modal) .summary-detail-jump-btn,
+:is(#match-phase-summary, #past-match-modal) .ui-stat-plate,
+:is(#match-phase-summary, #past-match-modal) .summary-mom-box,
+:is(#match-phase-summary, #past-match-modal) .summary-mini-score-bar,
+:is(#match-phase-summary, #past-match-modal) .summary-detail-stats-panel,
+:is(#match-phase-summary, #past-match-modal) .summary-ratings-section-box,
+:is(#match-phase-summary, #past-match-modal) .summary-rating-row {
   border: none !important;
+}
+
+:is(#match-phase-summary, #past-match-modal) .summary-detail-stats-panel,
+:is(#match-phase-summary, #past-match-modal) .detail-stat-possession-row {
+  background: transparent !important;
 }
