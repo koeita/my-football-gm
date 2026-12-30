@@ -2675,9 +2675,9 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
 
   const potentialRoll = Math.random();
   let potential = 'B';
-  if (potentialRoll < 0.08) potential = 'S';
-  else if (potentialRoll < 0.32) potential = 'A';
-  else if (potentialRoll < 0.76) potential = 'B';
+  if (potentialRoll < 0.03) potential = 'S';
+  else if (potentialRoll < 0.17) potential = 'A';
+  else if (potentialRoll < 0.70) potential = 'B';
   else potential = 'C';
 
   const profs = generatePlayerProficiencies(pos);
@@ -5789,11 +5789,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
   if (Array.isArray(club.youthSquad) && club.youthSquad.length > 0) {
     const trainingLv = isPlayerClub && gameState && gameState.facilities ? (gameState.facilities.training || 1) : 2;
     const trainEff = isPlayerClub && typeof getFacilityConditionEfficiency === 'function' ? getFacilityConditionEfficiency('training') : 1.0;
-    const facilityMult = 1.0 + (trainingLv - 1) * 0.055 * trainEff;
+    const facilityMult = Math.min(1.22, 1.0 + (trainingLv - 1) * 0.028 * trainEff);
     let coachMult = 1.0;
     if (isPlayerClub && typeof getClubCoachingEffects === 'function') {
       const ce = getClubCoachingEffects(club);
-      coachMult = 1.0 + Math.min(0.28, (ce.youthDevBonus || 0) * 0.65);
+      coachMult = 1.0 + Math.min(0.16, (ce.youthDevBonus || 0) * 0.40);
     }
     const topReadyThreshold = typeof getYouthTopTeamReadyThreshold === 'function'
       ? getYouthTopTeamReadyThreshold(club)
@@ -5804,11 +5804,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
       const cap = ensurePlayerPotential(yp);
       const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 50;
       const potRank = yp.potential || yp.potentialGrade || 'B';
-      const annualBaseByPot = { S: 4.0, A: 3.2, B: 2.4, C: 1.6, D: 1.0 };
-      const annualBase = annualBaseByPot[potRank] || 2.8;
+      const annualBaseByPot = { S: 2.8, A: 2.2, B: 1.6, C: 1.1, D: 0.7 };
+      const annualBase = annualBaseByPot[potRank] || 1.6;
 
-      // 14〜17歳は伸びが良く、トップ水準（または最大72）を超えるとアカデミーのままでは頭打ちになる
-      const ageMult = yp.age <= 16 ? 1.15 : (yp.age <= 18 ? 1.00 : 0.80);
+      // 14〜16歳はやや伸びが良く、トップ水準（または最大72）を超えるとアカデミーのままでは頭打ちになる
+      const ageMult = yp.age <= 16 ? 1.05 : (yp.age <= 18 ? 0.92 : 0.70);
       const academySoftCap = Math.min(72, Math.max(topReadyThreshold + 2, Math.round(cap * 0.80)));
       const academyCapMult = curOvr >= academySoftCap ? 0.25 : (curOvr >= academySoftCap - 3 ? 0.60 : 1.0);
       const potFactor = getPotentialHeadroomFactor(yp, curOvr);
@@ -8417,10 +8417,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     }
     prospect.attributes = pAttrs;
   }
-  const sBonusRoll = Math.random() - ((sLv - 1) * 0.008) - ((regionDef.potentialBonus || 0) * 0.012);
-  if (sBonusRoll < 0.06) prospect.potential = 'S';
-  else if (sBonusRoll < 0.28) prospect.potential = 'A';
-  else if (sBonusRoll < 0.72) prospect.potential = 'B';
+  const sBonusRoll = Math.random() - ((sLv - 1) * 0.004) - ((regionDef.potentialBonus || 0) * 0.006);
+  if (sBonusRoll < 0.025) prospect.potential = 'S';
+  else if (sBonusRoll < 0.155) prospect.potential = 'A';
+  else if (sBonusRoll < 0.70) prospect.potential = 'B';
   else prospect.potential = 'C';
   prospect.potentialGrade = prospect.potential;
   if (typeof syncPlayerPotentialCap === 'function') {

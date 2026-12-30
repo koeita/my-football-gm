@@ -4651,13 +4651,13 @@ function checkPostMatchEvents() {
     if (maybeTriggerRandomGmEvent()) return;
   }
 
-  // 全38/46節の長丁場に合わせ、試合後イベントではユース覚醒またはサポーター嘆願を発生（負傷判定は試合・週次練習側で実施）
+  // 全38/46節の長丁場に合わせ、試合後イベントではユース覚醒（低頻度・年1回上限）またはサポーター嘆願を発生
   const playerClub = getPlayerClub();
   const isGegenpress = playerClub && normalizeTacticKey(playerClub.tactic) === 'gegenpress';
-  const eventTriggerProb = isGegenpress ? 0.14 : 0.12;
+  const eventTriggerProb = isGegenpress ? 0.085 : 0.075;
   if (Math.random() < eventTriggerProb) {
     const roll = Math.random();
-    if (roll < 0.65) {
+    if (roll < 0.30) {
       if (!triggerYouthAwakeningEvent()) {
         if (!isFastForwardingSeason) triggerSupporterPetitionEvent();
       }
@@ -5495,13 +5495,19 @@ function triggerYouthAwakeningEvent() {
     : [];
   if (youthList.length === 0) return false;
 
+  const curSeason = (typeof gameState !== 'undefined' && gameState && gameState.season) ? gameState.season : 1;
+  // 1シーズン上限1回・同一選手の再覚醒なし
+  if (typeof gameState !== 'undefined' && gameState && gameState.youthAwakeningSeason === curSeason) {
+    return false;
+  }
   const unawakened = youthList.filter(y => !y.hasAwakened);
-  const pool = unawakened.length > 0 ? unawakened : youthList;
+  if (unawakened.length === 0) return false;
+  const pool = unawakened;
 
-  const potWeightMap = { S: 4, A: 3, B: 2, C: 1 };
+  const potWeightMap = { S: 2, A: 3, B: 3, C: 2 };
   const weights = pool.map(y => {
     const pw = potWeightMap[y.potential || y.potentialGrade] || 2;
-    const youthBias = (y.age || 18) <= 18 ? 1.25 : 1.0;
+    const youthBias = (y.age || 18) <= 18 ? 1.2 : 1.0;
     return pw * youthBias;
   });
   const totalW = weights.reduce((a, b) => a + b, 0);
@@ -5513,6 +5519,10 @@ function triggerYouthAwakeningEvent() {
       youth = pool[i];
       break;
     }
+  }
+
+  if (typeof gameState !== 'undefined' && gameState) {
+    gameState.youthAwakeningSeason = curSeason;
   }
 
   const beforeOvr = getPlayerOverallRating(youth);
@@ -5529,18 +5539,21 @@ function triggerYouthAwakeningEvent() {
   const applyYouthAwakening = (intensive) => {
     const yAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(youth) : (youth.attributes || { finishing: 55, dribbling: 55, passing: 55, pace: 55, defending: 55, stamina: 55 });
     const w = typeof getPositionOvrWeights === 'function' ? getPositionOvrWeights(youth.primaryPosition || youth.pos || 'CM') : { finishing: 0.16, dribbling: 0.16, passing: 0.16, pace: 0.16, defending: 0.16, stamina: 0.20 };
-    const potUps = intensive ? (nextPot !== beforePot) : (nextPot !== beforePot && Math.random() < 0.5);
+    const potUpProb = intensive
+      ? (beforePot === 'A' ? 0.15 : 0.40)
+      : (beforePot === 'A' ? 0.05 : 0.15);
+    const potUps = nextPot !== beforePot && Math.random() < potUpProb;
     const afterPot = potUps ? nextPot : beforePot;
-    const capBonus = beforePot === 'S' ? (intensive ? 2 : 1) : 0;
+    const capBonus = beforePot === 'S' ? (intensive ? 1 : 0) : 0;
 
     for (const k of ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']) {
       if (role === 'GK' && (k === 'finishing' || k === 'dribbling')) continue;
       const weight = w[k] || 0;
       let delta;
       if (intensive) {
-        delta = weight >= 0.22 ? randInt(6, 9) : (weight >= 0.10 ? randInt(4, 7) : randInt(2, 4));
+        delta = weight >= 0.22 ? randInt(4, 6) : (weight >= 0.10 ? randInt(2, 4) : randInt(1, 2));
       } else {
-        delta = weight >= 0.22 ? randInt(4, 6) : (weight >= 0.10 ? randInt(2, 5) : randInt(1, 3));
+        delta = weight >= 0.22 ? randInt(2, 4) : (weight >= 0.10 ? randInt(1, 3) : randInt(1, 2));
       }
       if (capBonus > 0 && weight >= 0.18) delta += capBonus;
       yAttrs[k] = clamp((yAttrs[k] || 50) + delta, 1, 99);
@@ -5674,8 +5687,8 @@ function triggerYouthAwakeningEvent() {
   };
 
   const potOutlook = nextPot !== beforePot
-    ? `能力大幅上昇　POT ${beforePot}→${nextPot}`
-    : '能力大幅上昇　POT S維持';
+    ? `能力上昇　POT ${beforePot}→${nextPot}昇格の可能性`
+    : '能力上昇　POT S維持';
   const traitRowHtml = candidateTrait
     ? `
       <div class="gm-modal-flat-row">
@@ -13464,8 +13477,17 @@ function completeOutgoingTransferSigning(offerId) {
     : (dealType === 'free_agent' ? `${getCurrencySymbol()}0 (無所属)` : formatMoney(offer.offeredFee || 0));
   const triggerMarqueePressAfterSign = () => {
     const runPressIfNeeded = () => {
-      if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
-        maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
+      if (isMarqueeSign && typeof publishPlayerAutoPressStatement === 'function') {
+        const dealDesc = dealType === 'loan' ? '期限付き加入' : (dealType === 'free_agent' ? 'フリー加入' : '完全移籍加入');
+        publishPlayerAutoPressStatement({
+          kind: 'signing',
+          category: '入団会見',
+          title: `${target.fullName || target.name} 入団会見`,
+          player: target,
+          club: playerClub,
+          headline: `${playerClub.name}新加入の${target.name}が入団会見で意気込み`,
+          summary: `${dealDesc}が決定した${target.fullName || target.name}（${target.pos || 'MF'}）が報道陣の取材に応じた。`
+        });
       }
     };
     if (isMarqueeSign && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSigningCinema === 'function') {
@@ -13511,7 +13533,7 @@ function completeOutgoingTransferSigning(offerId) {
         title: `${target.fullName || target.name} 加入コメント`,
         speech: signSpeech,
         actions: isMarqueeSign
-          ? [{ label: '確認（入団会見へ）', className: 'btn btn-primary', onClick: runPressIfNeeded }]
+          ? [{ label: '確認', className: 'btn btn-primary', onClick: runPressIfNeeded }]
           : null
       });
       return;
@@ -51383,19 +51405,19 @@ function evaluateMonthlyMvpAward(reportYear, reportMonth, dayObj) {
 
 function showMonthlyMvpAwardModal(monthlyMvp) {
   if (!monthlyMvp || typeof showGmModal !== 'function') return;
-  if (monthlyMvp.isPlayerClub && typeof enqueueAwardPressConference === 'function') {
+  if (monthlyMvp.isPlayerClub && typeof publishPlayerAutoPressStatement === 'function') {
     const clubObjCin = typeof getClubById === 'function' ? getClubById(monthlyMvp.clubId) : getPlayerClub();
     const playerCin = (typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(monthlyMvp.playerId)?.player)
       || { id: monthlyMvp.playerId, name: monthlyMvp.playerName, pos: monthlyMvp.pos, ...monthlyMvp.avatarSpec };
-    enqueueAwardPressConference({
+    publishPlayerAutoPressStatement({
+      kind: 'monthly_mvp',
       category: `${monthlyMvp.divisionLabel || 'ENG-D1'} ${monthlyMvp.month}月度MVP 会見`,
       title: `${monthlyMvp.playerName} 月間MVP受賞`,
       player: playerCin,
       club: clubObjCin,
-      question: `${monthlyMvp.month}月度MVPを受賞しました（${monthlyMvp.apps}試合 / ${monthlyMvp.goals}G ${monthlyMvp.assists}A / 評価${monthlyMvp.avgRating || '-'}）。今月の活躍についてコメントをお願いします。`,
-      headline: `${monthlyMvp.clubName || ''} ${monthlyMvp.playerName}、${monthlyMvp.month}月度MVPに輝く`
+      summary: `${monthlyMvp.month}月度MVP受賞（${monthlyMvp.apps}試合 / ${monthlyMvp.goals}G ${monthlyMvp.assists}A / 評価${monthlyMvp.avgRating || '-'}）を受けて取材に応じた。`,
+      headline: `${monthlyMvp.clubName || ''} ${monthlyMvp.playerName}、${monthlyMvp.month}月度MVP会見でコメント`
     });
-    return;
   }
   const clubObj = typeof getClubById === 'function' ? getClubById(monthlyMvp.clubId) : null;
   const avatarHtml = renderAwardPlayerAvatarHtml(
@@ -59226,6 +59248,19 @@ function flushQueuedPressConference() {
 }
 
 function maybeTriggerPressConference(triggerType, payload = {}, options = {}) {
+  if (triggerType === 'marquee_signing' && payload && payload.player) {
+    // 選手入団会見は3D会見モーダルを出さず、選手の自動発言としてニュース・日誌・受信箱へ記録
+    const pClub = (typeof getPlayerClub === 'function') ? getPlayerClub() : null;
+    return publishPlayerAutoPressStatement({
+      kind: 'signing',
+      category: '入団会見',
+      title: `${payload.player.fullName || payload.player.name} 入団会見`,
+      player: payload.player,
+      club: pClub,
+      headline: `${pClub ? pClub.name : ''}新加入の${payload.player.name}が入団会見で意気込み`,
+      summary: `${payload.player.fullName || payload.player.name}が移籍決定後の報道陣の取材に応じた。`
+    });
+  }
   if (typeof appSettings !== 'undefined' && appSettings.pressConferenceEnabled === false) return false;
   if (!options.forceOpen && typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
   if (gameState.isGameOver) return false;
@@ -59486,36 +59521,169 @@ function triggerPressConfFlash(modal) {
   flashEl.classList.add('is-flashing');
 }
 
-function enqueueAwardPressConference({ category = '受賞会見', title = '', player = null, club = null, question = '', headline = '' }) {
-  if (typeof openPressConferenceModal !== 'function') return false;
-  if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
-  if (typeof appSettings !== 'undefined' && appSettings && appSettings.pressConferenceEnabled === false) return false;
-  const plName = (player && player.name) || '受賞選手';
-  const scenario = {
-    category,
-    title: title || `${plName} 受賞会見`,
-    question: question || `${plName}選手の受賞についてコメントをお願いします。`,
-    dateLabel: (typeof gameState !== 'undefined' && gameState && gameState.currentDateStr) ? gameState.currentDateStr : '',
-    speaker: player ? { kind: 'player', person: player, name: plName, roleLabel: player.pos || 'PLAYER' } : null,
-    choices: [
-      {
-        stance: 'チームに感謝',
-        speech: '仲間とスタッフ、サポーター全員の支えがあってこその結果です。',
-        hint: '士気と一体感に好影響',
-        newsHeadline: headline || title,
-        effects: { chem: 1, fansPct: 0.4 }
-      },
-      {
-        stance: '次への決意',
-        speech: 'ここで満足せず、次の試合・次のタイトルに向けて結果を積み上げます。',
-        hint: '理事会とファンへ強い姿勢',
-        newsHeadline: headline || title,
-        effects: { board: 1, fansPct: 0.5 }
-      }
-    ]
+/**
+ * 選手自身の記者会見をモーダル操作なしで自動発言として処理し、ニュース・日誌・受信箱へ届ける
+ */
+function publishPlayerAutoPressStatement({ kind = 'award', category = '選手会見', title = '', player = null, club = null, summary = '', question = '', headline = '' } = {}) {
+  const targetClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const plName = (player && (player.fullName || player.name)) || '選手';
+  const shortName = (player && player.name) || plName;
+  const clubName = (targetClub && targetClub.name) || 'クラブ';
+  const tone = (player && typeof getPlayerDialogueTone === 'function') ? getPlayerDialogueTone(player) : 'standard';
+
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const catText = String(category || '');
+  const resolvedKind = kind !== 'award'
+    ? kind
+    : (catText.includes('入団') ? 'signing'
+      : (catText.includes('月間') ? 'monthly_mvp'
+        : (catText.includes('年間MVP') ? 'club_mvp'
+          : (catText.includes('記録') ? 'milestone' : 'award'))));
+
+  const quotePools = {
+    signing: {
+      humble: [
+        `素晴らしい歴史を持つ${clubName}に加われて光栄です。一日も早く戦術に馴染み、チームの勝利に貢献できるよう全力を尽くします。`,
+        `温かく迎えてくれたクラブとサポーターに感謝しています。ピッチ上で信頼に応えるプレーを見せたいです。`
+      ],
+      confident: [
+        `${clubName}でタイトルを争うためにここへ来ました。自分の持ち味を最大限に出して、すぐに結果で示してみせます。`,
+        `高い期待はむしろ歓迎です。ピッチに立てば自分の価値は必ず証明できると確信しています。`
+      ],
+      fiery: [
+        `スタジアムの熱気を背負って戦うのが待ちきれません！毎試合100%を出し切ってサポーターと喜びを分かち合いたいです。`,
+        `ここで新しい挑戦ができることに胸が高鳴っています。チームの目標達成へ全力で走り抜きます！`
+      ],
+      standard: [
+        `${clubName}の一員になれて嬉しく思います。監督の求める役割を理解し、チームに厚みをもたらせるよう準備します。`,
+        `フロントと監督の熱意が決め手でした。良いシーズンにできるよう日々の練習から集中して取り組みます。`
+      ]
+    },
+    monthly_mvp: {
+      humble: [
+        `この賞は自分一人の力ではなく、パスを出してくれた仲間や支えてくれたスタッフ全員のおかげです。`,
+        `評価していただけて光栄ですが、大事なのはチームが勝ち続けること。来月も変わらず貢献したいです。`
+      ],
+      confident: [
+        `ここ数試合は自分のリズムでプレーできています。この調子を維持してシーズン最後までチームを引っ張ります。`,
+        `結果がついてきたのは日々の準備の成果です。さらに高い基準を目指して次の試合も決めにいきます。`
+      ],
+      fiery: [
+        `サポーターの声援が背中を押してくれました！この勢いのまま次の試合も全員で勝ち点を取りにいきます。`,
+        `手応えのある1か月でしたが、まだ通過点です。チームの目標に向けてギアを上げていきます！`
+      ],
+      standard: [
+        `月間MVPに選んでいただき光栄です。チームの好調があってこその結果なので、次節に向けてまた切り替えます。`,
+        `良い形で結果を出せた1か月でした。慢心せず、次の試合でもチームのためにハードワークします。`
+      ]
+    },
+    milestone: {
+      humble: [
+        `ここまで試合に出続けられたのは監督、仲間、そしてサポーターの支えがあってこそです。心から感謝しています。`,
+        `節目の記録に到達できて誇りに思います。これからも1試合1試合を大切にプレーしていきたいです。`
+      ],
+      confident: [
+        `このクラブで節目を刻めたのは大きな誇りです。ただ記録は通過点に過ぎないので、さらに数字を積み上げます。`,
+        `積み上げてきたものが形になって嬉しいです。この先もクラブの歴史に残る仕事をし続けます。`
+      ],
+      fiery: [
+        `${clubName}のユニフォームを着てこの記録を達成できて最高です！これからもピッチで魂を見せていきます。`,
+        `応援してくれる全ての人に感謝したいです。次の節目も勝利と一緒に祝えるよう全力で戦います！`
+      ],
+      standard: [
+        `一つの区切りとして素直に嬉しい記録です。この経験を生かして、これからもチームの力になり続けたいです。`,
+        `クラブで節目の数字に届いたことを光栄に思います。次の試合でも変わらず結果にこだわります。`
+      ]
+    },
+    club_mvp: {
+      humble: [
+        `1年間支えてくれたチームメイトとスタッフ、そしてサポーターの皆さんにこの賞を捧げたいです。`,
+        `個人として評価いただけて光栄ですが、全員で戦い抜いたシーズンでした。来季はさらに上を目指します。`
+      ],
+      confident: [
+        `シーズンを通して責任を果たせた手応えがあります。来季はさらにチームを高いステージへ引き上げます。`,
+        `年間MVPは誇らしい結果ですが、まだ成長できる部分がある。次のシーズンでさらに進化した姿を見せます。`
+      ],
+      fiery: [
+        `苦しい時期も声援を送り続けてくれたサポーターのおかげです！来季もこのクラブで頂点を目指します！`,
+        `最高の仲間に恵まれたシーズンでした。ここで満足せず、次はさらに大きなタイトルを掴み取ります！`
+      ],
+      standard: [
+        `クラブ年間MVPという大きな賞をいただき感謝しています。今季の収穫と課題を胸に、来季へつなげます。`,
+        `1シーズン戦い抜いた結果として評価いただけて嬉しいです。これからも${clubName}のために全力を尽くします。`
+      ]
+    },
+    award: {
+      humble: [
+        `このような素晴らしい賞をいただき光栄です。チーム全員の支えがあってこその結果だと感じています。`,
+        `評価していただけて嬉しく思います。現状に満足せず、これからもチームのために地道に取り組んでいきます。`
+      ],
+      confident: [
+        `日々の取り組みが結果に結びついて満足しています。今後もピッチの上で自分の価値を証明し続けます。`,
+        `この受賞を自信に変えて、さらに高いレベルのパフォーマンスを目指していきます。`
+      ],
+      fiery: [
+        `サポーターの熱い後押しに感謝します！この勢いをチームの勝利に還元できるよう全力で戦います！`,
+        `素晴らしい評価をもらえて身の引き締まる思いです。次の舞台でも必ず結果を出します！`
+      ],
+      standard: [
+        `栄誉ある評価をいただき光栄です。仲間とスタッフへの感謝を忘れず、次の目標に向けて努力を続けます。`,
+        `チーム全体で掴んだ成果だと思っています。これからも応援に応えられるようベストを尽くします。`
+      ]
+    }
   };
-  openPressConferenceModal(scenario);
+
+  const kindPool = quotePools[resolvedKind] || quotePools.award;
+  const quote = pick(kindPool[tone] || kindPool.standard);
+  const resolvedHeadline = headline || `${clubName}・${shortName}、${title || category}でコメント`;
+  const leadLine = summary || (question ? String(question).replace(/。[^。]*お聞かせください。|コメントをお願いします。|一言お願いします。/g, '。') : `${plName}が${category}に出席した。`);
+
+  if (player && typeof player.morale === 'number') {
+    player.morale = Math.min(100, player.morale + 2);
+  }
+  if (targetClub && typeof targetClub.teamChemistry === 'number') {
+    targetClub.teamChemistry = Math.min(100, targetClub.teamChemistry + 1);
+  }
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【選手会見発言】${shortName}（${category}）：「${quote}」`);
+  }
+  if (typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: '選手',
+      clubId: targetClub ? targetClub.id : null,
+      playerId: player ? player.id : null,
+      headline: resolvedHeadline,
+      lead: `${shortName}「${quote.slice(0, 42)}${quote.length > 42 ? '…' : ''}」`,
+      body: `${leadLine}\n${plName}は会見で「${quote}」と語った。`,
+      highlight: resolvedKind === 'signing' || resolvedKind === 'club_mvp' || resolvedKind === 'award'
+    });
+  }
+  if (typeof addInboxMessage === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+    addInboxMessage({
+      senderType: 'media',
+      senderName: 'メディア会見速報',
+      title: `選手会見発言：${shortName}（${category}）`,
+      body: `${leadLine}\n\n${plName}のコメント：\n「${quote}」`,
+      actionType: (player && player.id) ? 'open-player-profile' : null,
+      actionLabel: (player && player.id) ? '選手プロフィール' : null,
+      actionPayload: (player && player.id) ? player.id : null
+    });
+  }
   return true;
+}
+
+function enqueueAwardPressConference({ category = '受賞会見', title = '', player = null, club = null, question = '', headline = '' }) {
+  if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
+  return publishPlayerAutoPressStatement({
+    kind: 'award',
+    category,
+    title,
+    player,
+    club,
+    question,
+    headline
+  });
 }
 
 let _pressModalOnCloseCb = null;

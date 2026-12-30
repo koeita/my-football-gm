@@ -4244,14 +4244,17 @@ function simulateMatch(homeClub, awayClub) {
   const awayEffDef = awayStats.totalDef * awayStaFactor;
 
   const divProf = getMatchDivisionProfile(homeClub);
-  let rawHomeLambda = 1.46 * Math.pow(homeEffAtk / Math.max(awayEffDef, 200), 1.15);
-  let rawAwayLambda = 1.24 * Math.pow(awayEffAtk / Math.max(homeEffDef, 200), 1.15);
+  let rawHomeLambda = 1.46 * Math.pow(homeEffAtk / Math.max(awayEffDef, 200), 0.96);
+  let rawAwayLambda = 1.24 * Math.pow(awayEffAtk / Math.max(homeEffDef, 200), 0.96);
   if (divProf && typeof divProf.avgHomeGoals === 'number' && typeof divProf.avgAwayGoals === 'number') {
-    const homeDivScale = (1.46 * 0.45 + divProf.avgHomeGoals * 0.55) / 1.46;
-    const awayDivScale = (1.24 * 0.45 + divProf.avgAwayGoals * 0.55) / 1.24;
+    const homeDivScale = (1.46 * 0.70 + divProf.avgHomeGoals * 0.30) / 1.46;
+    const awayDivScale = (1.24 * 0.70 + divProf.avgAwayGoals * 0.30) / 1.24;
     rawHomeLambda *= homeDivScale;
     rawAwayLambda *= awayDivScale;
   }
+  // 全体得点ペース補正（同格平均2.6〜2.8点・大量点頻発の抑制）
+  rawHomeLambda *= 0.93;
+  rawAwayLambda *= 0.91;
 
   // --- 指導陣（COACHING STAFF）の効果反映 ---
   const hCoaching = getClubCoachingEffects(homeClub);
@@ -4279,59 +4282,59 @@ function simulateMatch(homeClub, awayClub) {
     if (myTac === 'possession') {
       // ① ポゼッション：中盤パス力に応じて被決定機を抑え、格下相手に取りこぼしにくい。引いた相手(parkthebus)を揺さぶり崩す
       const midQuality = clamp((myStats.cmDmPassScore - 60) / 30, 0, 1);
-      attMult *= 1.04;
-      oppAttMult *= (0.94 - midQuality * 0.05);
+      attMult *= 1.02;
+      oppAttMult *= (0.95 - midQuality * 0.04);
       if (myStats.avgEffOvr >= oppStats.avgEffOvr + 2) {
-        attMult *= 1.03;
+        attMult *= 1.02;
         oppAttMult *= 0.96;
       }
       if (oppTac === 'parkthebus') {
-        attMult *= 1.18;
+        attMult *= 1.10;
       } else if (oppTac === 'gegenpress') {
-        oppAttMult *= 1.12; // ハイプレスにビルドアップが狙われやすい
+        oppAttMult *= 1.06; // ハイプレスにビルドアップが狙われやすい
       }
     } else if (myTac === 'gegenpress') {
-      // ② ゲーゲンプレス：高い位置で奪い決定機大幅UP、ただし被リスクも微増。ポゼッション・ワイドに強く、カウンターに裏を突かれやすい
-      attMult *= 1.14;
-      oppAttMult *= 1.08;
+      // ② ゲーゲンプレス：高い位置で奪い決定機UP、ただし被リスクも微増。ポゼッション・ワイドに強く、カウンターに裏を突かれやすい
+      attMult *= 1.07;
+      oppAttMult *= 1.04;
       if (oppTac === 'possession') {
-        attMult *= 1.14;
+        attMult *= 1.07;
       } else if (oppTac === 'wingplay') {
-        attMult *= 1.08;
+        attMult *= 1.05;
       } else if (oppTac === 'counter') {
-        oppAttMult *= 1.14;
+        oppAttMult *= 1.08;
       }
     } else if (myTac === 'counter') {
       // ③ ダイレクトカウンター：FWスピード連動、格上相手に金星を挙げやすい。ポゼッション・ゲーゲンプレスに強く、ブロック守備・ワイドに苦戦
-      const paceBonus = 0.99 + clamp((myStats.fwPaceScore - 60) / 45, 0, 0.10);
+      const paceBonus = 0.99 + clamp((myStats.fwPaceScore - 60) / 60, 0, 0.07);
       attMult *= paceBonus;
       oppAttMult *= 0.99;
       if (oppStats.avgEffOvr >= myStats.avgEffOvr + 2) {
-        attMult *= 1.14; // ジャイアントキリング補正
-        oppAttMult *= 0.92;
+        attMult *= 1.08; // ジャイアントキリング補正
+        oppAttMult *= 0.94;
       }
       if (oppTac === 'possession' || oppTac === 'gegenpress') {
-        attMult *= 1.10;
+        attMult *= 1.06;
       } else if (oppTac === 'parkthebus' || oppTac === 'wingplay') {
-        attMult *= 0.90;
+        attMult *= 0.92;
       }
     } else if (myTac === 'wingplay') {
       // ④ ワイドアタック：サイド能力連動。中央固め(5バック/parkthebus/counter)を外から攻略しやすい
-      const wideBonus = 1.00 + clamp((myStats.wideOvrScore - 60) / 50, 0, 0.09);
+      const wideBonus = 1.00 + clamp((myStats.wideOvrScore - 60) / 65, 0, 0.06);
       attMult *= wideBonus;
       if (CENTRAL_DEF_FORMATIONS.includes(oppForm) || oppTac === 'parkthebus' || oppTac === 'counter') {
-        attMult *= 1.12;
+        attMult *= 1.07;
       } else if (oppTac === 'gegenpress') {
-        attMult *= 0.92;
+        attMult *= 0.94;
       }
     } else if (myTac === 'parkthebus') {
       // ⑤ ウルトラディフェンス：堅守ブロックで失点を大幅カットしつつ最小限のカウンター機会を残す（勝点1〜ウノゼロ狙い）
       attMult *= 0.80;
-      oppAttMult *= 0.68;
+      oppAttMult *= 0.72;
       if (oppTac === 'counter') {
-        oppAttMult *= 0.85; // スペースを消してカウンターを封じる
+        oppAttMult *= 0.88; // スペースを消してカウンターを封じる
       } else if (oppTac === 'wingplay') {
-        oppAttMult *= 1.12; // サイドアタックにはやや揺さぶられやすい
+        oppAttMult *= 1.07; // サイドアタックにはやや揺さぶられやすい
       }
     }
 
@@ -4384,8 +4387,8 @@ function simulateMatch(homeClub, awayClub) {
     rawHomeLambda *= (1 + 0.28 * remainRatio);
   }
 
-  const baseHomeLambda = clamp(rawHomeLambda, 0.18, 4.2);
-  const baseAwayLambda = clamp(rawAwayLambda, 0.15, 4.0);
+  const baseHomeLambda = clamp(rawHomeLambda, 0.18, 3.05);
+  const baseAwayLambda = clamp(rawAwayLambda, 0.15, 2.75);
 
   // --- 途中交代（subPolicy）＆ベンチ層・疲労度を反映した前後半2フェーズ得点シミュレーション ---
   const computeSubPolicySecondHalfMult = (club, scoreDiffAtHalf) => {
@@ -4468,14 +4471,14 @@ function simulateMatch(homeClub, awayClub) {
   // 後半（54%ウェイト × 両チームの交代方針・ベンチ層補正）
   const homeSubAdj = computeSubPolicySecondHalfMult(homeClub, htDiff);
   const awaySubAdj = computeSubPolicySecondHalfMult(awayClub, -htDiff);
-  const homeLambda2 = clamp(baseHomeLambda * 0.54 * homeSubAdj.attMult * awaySubAdj.oppAttMult, 0.08, 2.8);
-  const awayLambda2 = clamp(baseAwayLambda * 0.54 * awaySubAdj.attMult * homeSubAdj.oppAttMult, 0.07, 2.6);
+  const homeLambda2 = clamp(baseHomeLambda * 0.54 * homeSubAdj.attMult * awaySubAdj.oppAttMult, 0.08, 1.85);
+  const awayLambda2 = clamp(baseAwayLambda * 0.54 * awaySubAdj.attMult * homeSubAdj.oppAttMult, 0.07, 1.65);
 
   const shHomeScore = samplePoisson(homeLambda2);
   const shAwayScore = samplePoisson(awayLambda2);
 
-  const homeLambda = clamp(homeLambda1 + homeLambda2, 0.18, 4.4);
-  const awayLambda = clamp(awayLambda1 + awayLambda2, 0.15, 4.2);
+  const homeLambda = clamp(homeLambda1 + homeLambda2, 0.18, 3.25);
+  const awayLambda = clamp(awayLambda1 + awayLambda2, 0.15, 2.95);
 
   const homeScore = htHomeScore + shHomeScore;
   const awayScore = htAwayScore + shAwayScore;

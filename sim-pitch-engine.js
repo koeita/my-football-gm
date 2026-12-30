@@ -574,25 +574,25 @@
         let shootProb = 0;
         let shotKind = 'box';
         if (inGoalArea) {
-          shootProb = 0.048;
+          shootProb = 0.036;
           shotKind = 'close';
         } else if (isCutInShot) {
           // サイドから斜めに切れ込んだ直後のカットイン・コントロールシュート
-          shootProb = (hasShootingLane ? 0.048 : 0.013) * angleFactor;
+          shootProb = (hasShootingLane ? 0.036 : 0.010) * angleFactor;
           shotKind = 'cutin';
         } else if (inBox) {
           const distBoost = clamp(1.15 - (distGoal - 8) / 16, 0.45, 1.15);
-          shootProb = Math.min(0.030, 0.010 * distBoost * angleFactor * pressureFactor);
+          shootProb = Math.min(0.024, 0.0082 * distBoost * angleFactor * pressureFactor);
           shotKind = 'box';
         } else if (Math.abs(p.y - oppGoalY) < 17.5) {
           // エリア外バイタル〜29mのミドルシュート（AM・CMを中心にコースが空いているとき狙う）
           const distFalloff = clamp(1.0 - (distGoal - 17.5) / 13.0, 0.25, 1.0);
           const midLongBonus = (isRoleAm(p.role) || isRoleCm(p.role)) ? 1.45 : (isRoleDm(p.role) ? 1.05 : 0.90);
-          shootProb = (hasShootingLane ? 0.010 : 0.002) * distFalloff * angleFactor * tac.longShot * midLongBonus;
+          shootProb = (hasShootingLane ? 0.008 : 0.0018) * distFalloff * angleFactor * tac.longShot * midLongBonus;
           shotKind = 'long';
         }
         if (rng() < shootProb) {
-          const onTargetRate = shotKind === 'close' ? 0.50 : (shotKind === 'cutin' ? 0.49 : (shotKind === 'box' ? 0.46 : 0.39));
+          const onTargetRate = shotKind === 'close' ? 0.46 : (shotKind === 'cutin' ? 0.44 : (shotKind === 'box' ? 0.42 : 0.35));
           let targetY;
           if (shotKind === 'cutin' && rng() < onTargetRate) {
             // カットインはファーサイド（逆サイドポスト際）を狙う巻きシュート
@@ -1715,25 +1715,25 @@
           const isVolleyShot = ball.lastShotKind === 'volley';
           const isReboundShot = ball.lastShotKind === 'rebound';
           const isHighDangerShot = ball.lastShotKind === 'breakaway' || ball.lastShotKind === 'one_touch';
-          const canReach = Boolean(!ball.gkChecked && defGk && dyGk <= (isPkShot ? 4.2 : 2.8) && dxGk <= 4.8 && !(isChipShot && ball.z > 2.25));
+          const canReach = Boolean(!ball.gkChecked && defGk && dyGk <= (isPkShot ? 4.2 : 3.35) && dxGk <= 5.4 && !(isChipShot && ball.z > 2.25));
           let saveProb = 0;
           if (canReach) {
             if (isPkShot) {
               saveProb = clamp(0.24 + ovrBonus * 0.6, 0.16, 0.34);
             } else if (isFkShot) {
-              saveProb = clamp(0.78 - dyGk * 0.072 + ovrBonus, 0.36, 0.88);
+              saveProb = clamp(0.81 - dyGk * 0.062 + ovrBonus, 0.42, 0.90);
             } else if (isReboundShot) {
-              saveProb = clamp(0.70 - dyGk * 0.080 + ovrBonus, 0.30, 0.82);
+              saveProb = clamp(0.74 - dyGk * 0.068 + ovrBonus, 0.36, 0.85);
             } else if (isChipShot) {
-              saveProb = clamp(0.78 - dyGk * 0.075 + ovrBonus, 0.40, 0.88);
+              saveProb = clamp(0.81 - dyGk * 0.065 + ovrBonus, 0.45, 0.90);
             } else if (isVolleyShot) {
-              saveProb = clamp(0.80 - dyGk * 0.076 + ovrBonus, 0.40, 0.89);
+              saveProb = clamp(0.84 - dyGk * 0.065 + ovrBonus, 0.46, 0.91);
             } else if (isHeaderShot) {
-              saveProb = clamp(0.83 - dyGk * 0.072 + ovrBonus, 0.44, 0.91);
+              saveProb = clamp(0.86 - dyGk * 0.062 + ovrBonus, 0.50, 0.93);
             } else if (isHighDangerShot) {
-              saveProb = clamp(0.86 - dyGk * 0.076 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.44, 0.92);
+              saveProb = clamp(0.89 - dyGk * 0.064 - Math.max(0, shotSpeed - 25) * 0.010 + ovrBonus, 0.50, 0.94);
             } else {
-              saveProb = clamp(0.91 - dyGk * 0.072 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.50, 0.94);
+              saveProb = clamp(0.93 - dyGk * 0.060 - Math.max(0, shotSpeed - 25) * 0.010 + ovrBonus, 0.56, 0.96);
             }
           }
           if (canReach && rng() < saveProb) {
