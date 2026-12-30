@@ -665,16 +665,48 @@ const SecretaryDialogue = (() => {
         };
       }
 
- case 'match_report': {
- const comp = ctx.compLabel || '公式戦';
- const opp = ctx.oppName || '対戦相手';
+      case 'match_report': {
+        const comp = ctx.compLabel || '公式戦';
+        const opp = ctx.oppName || '対戦相手';
         const myScore = Number(ctx.myScore || 0);
         const oppScore = Number(ctx.oppScore || 0);
- const res = ctx.resultLabel || '終了';
+        const res = ctx.resultLabel || '終了';
         const won = Boolean(ctx.won);
         const draw = Boolean(ctx.draw);
         const diff = myScore - oppScore;
         const isFinal = Boolean(ctx.isFinal);
+        const isSeasonComplete = Boolean(ctx.isSeasonComplete);
+
+        if (isSeasonComplete) {
+          let finalSpeech = '';
+          if (won && isFinal) {
+            finalSpeech = pickByTone(sec, {
+              active: `GM、やりましたね！！${comp} で ${opp} を ${myScore}-${oppScore} で破り、最高の形で今季の全公式戦を締めくくりました！最終戦の収支をまとめましたので、シーズン終了日へ進んで総括を行いましょう！`,
+              calm: `GM、${comp} 優勝おめでとうございます。${opp} に ${myScore}-${oppScore} で勝利し、今季の全公式戦を完走しました。最終戦の収支をご確認のうえ、シーズン終了日へお進みください。`,
+              polite: `GM、${comp} での優勝、誠におめでとうございます。${opp} に ${myScore}-${oppScore} で見事勝利し、今季の全公式戦を締めくくりました。最終戦の収支をご報告申し上げます。`
+            });
+          } else if (won) {
+            finalSpeech = pickByTone(sec, {
+              active: `GM、1シーズンお疲れさまでした！最終戦 ${comp}・${opp} 戦を ${myScore}-${oppScore} の勝利で締めくくりましたね！収支をまとめましたので、シーズン終了日へ進んで総括しましょう！`,
+              calm: `GM、今季の全公式戦が終了しました。最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res}。収支をご確認のうえ、シーズン終了日へお進みください。`,
+              polite: `GM、今季の全公式戦、誠にお疲れさまでございました。最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res} でございました。収支をご報告申し上げます。`
+            });
+          } else if (draw) {
+            finalSpeech = pickByTone(sec, {
+              active: `GM、1シーズンお疲れさまでした！最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} のドローで今季全公式戦が終了しました。収支を確認してシーズン終了日へ進みましょう！`,
+              calm: `GM、今季の全公式戦を完走しました。最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res}。収支をご確認のうえ、シーズン終了日へお進みください。`,
+              polite: `GM、今季の全公式戦、誠にお疲れさまでございました。最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res} でございました。収支をご報告申し上げます。`
+            });
+          } else {
+            finalSpeech = pickByTone(sec, {
+              active: `GM、最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} と悔しい結末でしたが、1シーズン本当にお疲れさまでした！収支を確認してシーズン終了日へ進みましょう。`,
+              calm: `GM、最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res} に終わりました。今季の全公式戦はこれで終了です。収支をご確認のうえ、シーズン終了日へお進みください。`,
+              polite: `GM、最終戦 ${comp}・${opp} 戦は ${myScore}-${oppScore} / ${res} と厳しい結果となりましたが、1シーズン誠にお疲れさまでございました。最終戦の収支をご報告申し上げます。`
+            });
+          }
+          return { pages: [finalSpeech] };
+        }
+
         const matchKey = (won && isFinal)
  ? 'match_report_win_final'
  : (won && diff >= 3 ? 'match_report_win_big' : (won ? 'match_report_win' : (draw ? 'match_report_draw' : 'match_report_loss')));
@@ -955,6 +987,13 @@ const SecretaryDialogue = (() => {
  active: `進行中の移籍オファーが${ctx.openOfferCount}件あります！条件を確認しましょう！`,
  calm: `移籍市場で${ctx.openOfferCount}件の交渉が動いています。届いた条件をご確認ください。`,
  polite: `現在${ctx.openOfferCount}件の移籍交渉が進行中でございます。ご確認をお願いいたします。`
+      });
+    }
+    if (ctx.isPlayerSeasonCompleted && !ctx.isSeasonOver) {
+      return pickByTone(sec, {
+        active: '今季の公式戦お疲れさまでした！シーズン終了日（6/30）へ進んで総括会見と各大会結果を確認しましょう！',
+        calm: '自チームの今季公式戦はすべて終了しました。「シーズン終了へ」から6/30へ進み、総括会見と各大会結果を確認できます。',
+        polite: '今季の全公式戦、誠にお疲れさまでございました。シーズン終了日へお進みいただき、総括をご確認くださいませ。'
       });
     }
     if ((ctx.winStreak || 0) >= 3) {
