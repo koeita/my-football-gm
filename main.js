@@ -2431,9 +2431,12 @@ function advanceCalendarDay(skipRender = false, opts = null) {
     // もし前段の早期ラウンド（R1->R2->R3）や第1戦が万一未消化なら直前に自動消化する
     if ((nextDay.cupCompType === 'leagueCup' || nextDay.cupCompType === 'nationalCup' || nextDay.cupCompType === 'leagueTrophy') && nextDay.cupRoundKey && typeof processCupMatchDay === 'function') {
       const targetComp = gameState.competitions && gameState.competitions[nextDay.cupCompType];
+      const is64Cup = Boolean(targetComp && (targetComp.is64ClubCup || (targetComp.rounds && Array.isArray(targetComp.rounds.R64))));
       const roundOrder = (nextDay.cupCompType === 'leagueTrophy')
         ? ['R1', 'R32', 'R16', 'QF', 'SF', 'FINAL']
-        : ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
+        : (is64Cup
+          ? ['R64', 'R32', 'R16', 'QF', 'SF', 'FINAL']
+          : ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL']);
       const targetIdx = roundOrder.indexOf(nextDay.cupRoundKey);
       if (targetComp && targetComp.rounds && targetIdx > 0) {
         for (let ri = 0; ri < targetIdx; ri++) {
@@ -62479,11 +62482,12 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
       if (typeof ensureForeignLeaguesInitialized === 'function') {
         ensureForeignLeaguesInitialized(false);
       }
+      if (typeof evaluateForeignLeaguesPromotionAndRelegation === 'function') {
+        evaluateForeignLeaguesPromotionAndRelegation();
+      }
       const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
       const allCountries = [activeCC, ...['ENG', 'ESP', 'ITA', 'GER', 'FRA'].filter(c => c !== activeCC)];
-      const curFilter = st.compFilter || 'all';
       const comps = gameState.competitions || {};
-      const playerClubId = club ? club.id : '';
       const sortStand = (arr) => [...(arr || [])].sort((a, b) => ((b.pts || 0) - (a.pts || 0)) || ((b.gd || 0) - (a.gd || 0)) || ((b.gf || 0) - (a.gf || 0)));
 
       const formatFinalMeta = (compObj) => {
@@ -62498,134 +62502,112 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
         const lScore = wId === fm.homeId ? fm.awayScore : fm.homeScore;
         const hasPk = fm.pkHome != null && fm.pkAway != null;
         const pkStr = hasPk ? ` (PK ${wId === fm.homeId ? `${fm.pkHome}-${fm.pkAway}` : `${fm.pkAway}-${fm.pkHome}`})` : '';
-        if (wScore == null || lScore == null) return loserName ? `準優勝 ${loserName}` : '';
+        if (wScore == null || lScore == null) return loserName ? `vs ${loserName}` : '';
         return `${wScore}-${lScore}${pkStr}${loserName ? ` vs ${loserName}` : ''}`;
       };
 
-      const getPlayerCupStage = (compObj) => {
-        if (!compObj || !playerClubId) return '';
-        if (compObj.winner && compObj.winner.id === playerClubId) return '優勝';
-        const stageLabels = [
-          ['FINAL', '準優勝'],
-          ['SF', '準決勝'],
-          ['QF', '準々決勝'],
-          ['R16', 'R16'],
-          ['R32', 'R32'],
-          ['R3', '3回戦'],
-          ['R2', '2回戦'],
-          ['R1', '1回戦']
-        ];
-        if (compObj.rounds) {
-          for (const [rk, lbl] of stageLabels) {
-            const list = compObj.rounds[rk];
-            if (Array.isArray(list) && list.some(m => m && (m.homeId === playerClubId || m.awayId === playerClubId))) {
-              return lbl;
-            }
+      const buildPromoRelDetailItems = (dk, divList, transitions) => {
+        const items = [];
+        if (!transitions) return items;
+        if (dk === 'd1') {
+          const rel = transitions.d1_d2 && Array.isArray(transitions.d1_d2.relegated) ? transitions.d1_d2.relegated : [];
+          if (rel.length > 0) items.push({ key: '降格', keyCls: 'text-danger', valHtml: escapeCommHtml(rel.join(' / ')) });
+        } else if (dk === 'd2') {
+          const pro = transitions.d1_d2 && Array.isArray(transitions.d1_d2.promoted) ? transitions.d1_d2.promoted : [];
+          if (pro.length > 0) items.push({ key: '昇格', keyCls: 'accent-green', valHtml: escapeCommHtml(pro.join(' / ')) });
+          if (divList.includes('d3')) {
+            const rel = transitions.d2_d3 && Array.isArray(transitions.d2_d3.relegated) ? transitions.d2_d3.relegated : [];
+            if (rel.length > 0) items.push({ key: '降格', keyCls: 'text-danger', valHtml: escapeCommHtml(rel.join(' / ')) });
           }
+        } else if (dk === 'd3') {
+          const pro = transitions.d2_d3 && Array.isArray(transitions.d2_d3.promoted) ? transitions.d2_d3.promoted : [];
+          if (pro.length > 0) items.push({ key: '昇格', keyCls: 'accent-green', valHtml: escapeCommHtml(pro.join(' / ')) });
+          if (divList.includes('d4')) {
+            const rel = transitions.d3_d4 && Array.isArray(transitions.d3_d4.relegated) ? transitions.d3_d4.relegated : [];
+            if (rel.length > 0) items.push({ key: '降格', keyCls: 'text-danger', valHtml: escapeCommHtml(rel.join(' / ')) });
+          }
+        } else if (dk === 'd4') {
+          const pro = transitions.d3_d4 && Array.isArray(transitions.d3_d4.promoted) ? transitions.d3_d4.promoted : [];
+          if (pro.length > 0) items.push({ key: '昇格', keyCls: 'accent-green', valHtml: escapeCommHtml(pro.join(' / ')) });
         }
-        if (Array.isArray(compObj.playoffs) && compObj.playoffs.some(m => m && (m.homeId === playerClubId || m.awayId === playerClubId))) {
-          return 'PO敗退';
-        }
-        if (Array.isArray(compObj.leagueTable) && compObj.leagueTable.some(r => r && r.clubId === playerClubId)) {
-          return 'リーグ敗退';
-        }
-        return '';
+        return items;
       };
 
-      const buildCompRowHtml = ({ code, codeCls = '', title, winnerObj, winnerName, subLine = '', rightMain = '', rightSub = '', navTarget = '' }) => {
+      const buildCompRowHtml = ({ code, codeCls = '', winnerObj, winnerName, detailItems = [], rightMain = '', navTarget = '' }) => {
         const embHtml = (winnerObj && typeof getClubEmblemSvg === 'function')
-          ? getClubEmblemSvg(winnerObj, 24, 'season-hub-comp-emblem')
+          ? getClubEmblemSvg(winnerObj, 22, 'season-hub-comp-emblem')
           : '';
         const clickableCls = navTarget ? ' is-clickable' : '';
         const navAttr = navTarget ? ` data-hub-comp-nav="${escapeCommHtml(navTarget)}"` : '';
         const chevron = navTarget ? '<span class="season-hub-comp-chevron" aria-hidden="true">&gt;</span>' : '';
+        const detailsHtml = detailItems.length > 0
+          ? `<div class="season-hub-comp-details">${detailItems.map(item => `
+              <div class="season-hub-comp-detail-line">
+                <span class="season-hub-comp-detail-key mono ${item.keyCls || ''}">${escapeCommHtml(item.key)}</span>
+                <span class="season-hub-comp-detail-val ${item.valCls || ''}">${item.valHtml}</span>
+              </div>
+            `).join('')}</div>`
+          : '';
         return `
           <div class="season-hub-comp-row${clickableCls}"${navAttr}>
-            <div class="season-hub-comp-left">
-              <span class="season-hub-comp-code mono ${codeCls}">${escapeCommHtml(code)}</span>
-              ${embHtml ? `<span class="season-hub-comp-emb-wrap">${embHtml}</span>` : ''}
-              <div class="season-hub-comp-info">
+            <div class="season-hub-comp-main">
+              <div class="season-hub-comp-left">
+                <span class="season-hub-comp-code mono ${codeCls}">${escapeCommHtml(code)}</span>
+                ${embHtml ? `<span class="season-hub-comp-emb-wrap">${embHtml}</span>` : ''}
                 <div class="season-hub-comp-winner-line">
                   <span class="season-hub-comp-winner">${escapeCommHtml(winnerName || '未決着')}</span>
-                  ${title ? `<span class="season-hub-comp-label">${escapeCommHtml(title)}</span>` : ''}
                 </div>
-                ${subLine ? `<div class="season-hub-comp-sub mono">${subLine}</div>` : ''}
               </div>
-            </div>
-            <div class="season-hub-comp-right mono">
-              <div class="season-hub-comp-right-text">
+              <div class="season-hub-comp-right mono">
                 ${rightMain ? `<div class="season-hub-comp-right-main">${rightMain}</div>` : ''}
-                ${rightSub ? `<div class="season-hub-comp-right-sub">${rightSub}</div>` : ''}
+                ${chevron}
               </div>
-              ${chevron}
             </div>
+            ${detailsHtml}
           </div>
         `;
       };
 
-      const filterChips = [
-        { key: 'all', label: 'すべて' },
-        { key: 'europe', label: '欧州' },
-        ...allCountries.map(cc => ({
-          key: cc,
-          label: cc === activeCC ? `${cc}·自国` : cc
-        }))
-      ];
-      const filterBarHtml = `
-        <div class="season-hub-comp-filter-bar" role="tablist" aria-label="国・大会フィルタ">
-          ${filterChips.map(ch => `
-            <button type="button" class="season-hub-comp-filter-btn mono ${curFilter === ch.key ? 'active' : ''}" data-hub-comp-filter="${ch.key}">${escapeCommHtml(ch.label)}</button>
-          `).join('')}
-        </div>
-      `;
-
       const sections = [];
 
       // 1) 欧州大会（ECT / EPC / ECS）
-      if (curFilter === 'all' || curFilter === 'europe') {
-        const euroDefs = [
-          { key: 'championsCup', code: 'ECT', cls: 'accent-gold', fallback: '欧州チャンピオンズ' },
-          { key: 'europaCup', code: 'EPC', cls: 'accent-cyan', fallback: '欧州カップ' },
-          { key: 'conferenceCup', code: 'ECS', cls: 'accent-green', fallback: '欧州カンファレンス' }
-        ];
-        const euroRows = euroDefs.map(ed => {
-          const cObj = comps[ed.key];
-          if (!cObj) return '';
-          const wObj = cObj.winner || null;
-          const finalMeta = formatFinalMeta(cObj);
-          const myStage = getPlayerCupStage(cObj);
-          const stageCls = myStage === '優勝' ? 'accent-gold' : (myStage ? 'accent-green' : '');
-          return buildCompRowHtml({
-            code: cObj.shortCode || ed.code,
-            codeCls: ed.cls,
-            title: cObj.name || ed.fallback,
-            winnerObj: wObj,
-            winnerName: wObj ? wObj.name : '未決着',
-            subLine: escapeCommHtml(finalMeta || (wObj ? '優勝' : '進行中')),
-            rightMain: myStage ? `<span class="${stageCls}">自 ${escapeCommHtml(myStage)}</span>` : '',
-            navTarget: `europe:${ed.key}`
-          });
-        }).filter(Boolean).join('');
+      const euroDefs = [
+        { key: 'championsCup', code: 'ECT', cls: 'accent-gold' },
+        { key: 'europaCup', code: 'EPC', cls: 'accent-cyan' },
+        { key: 'conferenceCup', code: 'ECS', cls: 'accent-green' }
+      ];
+      const euroRows = euroDefs.map(ed => {
+        const cObj = comps[ed.key];
+        if (!cObj) return '';
+        const wObj = cObj.winner || null;
+        const finalMeta = formatFinalMeta(cObj);
+        return buildCompRowHtml({
+          code: cObj.shortCode || ed.code,
+          codeCls: ed.cls,
+          winnerObj: wObj,
+          winnerName: wObj ? wObj.name : '未決着',
+          detailItems: finalMeta ? [{ key: '決勝', valHtml: escapeCommHtml(finalMeta) }] : [],
+          navTarget: `europe:${ed.key}`
+        });
+      }).filter(Boolean).join('');
 
-        if (euroRows) {
-          sections.push(`<div class="season-hub-section-title">欧州大会</div><div class="season-hub-comp-list">${euroRows}</div>`);
-        }
+      if (euroRows) {
+        sections.push(`<div class="season-hub-section-title">欧州大会</div><div class="season-hub-comp-list">${euroRows}</div>`);
+      }
 
-        // 今季に閉幕した国際大会（WCH / EUN / SAN / NCN / ACN / AFN）
-        const finishedBaseYear = 2025 + (st.season || gameState.season || 1);
-        const intlList = Array.isArray(gameState.nationalTournamentHistory)
-          ? gameState.nationalTournamentHistory.filter(h => h && (h.year === finishedBaseYear || h.year === finishedBaseYear + 1))
-          : [];
-        if (intlList.length > 0) {
-          const intlRows = intlList.map(h => buildCompRowHtml({
-            code: h.code || 'INTL',
-            codeCls: 'accent-cyan',
-            title: `${h.year} ${h.name || ''}`,
-            winnerName: h.winner || '-',
-            subLine: h.runnerUp ? `準優勝 ${escapeCommHtml(h.runnerUp)}` : '国際代表大会'
-          })).join('');
-          sections.push(`<div class="season-hub-section-title">国際大会</div><div class="season-hub-comp-list">${intlRows}</div>`);
-        }
+      // 今季に閉幕した国際大会（WCH / EUN / SAN / NCN / ACN / AFN）
+      const finishedBaseYear = 2025 + (st.season || gameState.season || 1);
+      const intlList = Array.isArray(gameState.nationalTournamentHistory)
+        ? gameState.nationalTournamentHistory.filter(h => h && (h.year === finishedBaseYear || h.year === finishedBaseYear + 1))
+        : [];
+      if (intlList.length > 0) {
+        const intlRows = intlList.map(h => buildCompRowHtml({
+          code: h.code || 'INTL',
+          codeCls: 'accent-cyan',
+          winnerName: h.winner || '-',
+          detailItems: h.runnerUp ? [{ key: '準優勝', valHtml: escapeCommHtml(h.runnerUp) }] : []
+        })).join('');
+        sections.push(`<div class="season-hub-section-title">国際大会</div><div class="season-hub-comp-list">${intlRows}</div>`);
       }
 
       // 2) 全5カ国（自国を先頭に、残り4カ国すべて）
@@ -62634,7 +62616,6 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
         : (activeCC === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2']);
 
       for (const cc of allCountries) {
-        if (curFilter !== 'all' && curFilter !== cc) continue;
         const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
         const countryName = cfg ? cfg.name : cc;
         const isDomestic = cc === activeCC;
@@ -62647,36 +62628,21 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
             d3: (comps.leagueOne && comps.leagueOne.clubs) || [],
             d4: (comps.leagueTwo && comps.leagueTwo.clubs) || []
           };
-          const promoTransitions = st.promoRelResult && st.promoRelResult.transitions ? st.promoRelResult.transitions : null;
+          const promoTransitions = st.promoRelResult && st.promoRelResult.transitions
+            ? st.promoRelResult.transitions
+            : (gameState.lastPromotionRelegation && gameState.lastPromotionRelegation.transitions ? gameState.lastPromotionRelegation.transitions : null);
           for (const dk of activeDivList) {
             const list = sortStand(divClubMap[dk]);
             if (list.length === 0) continue;
             const champ = list[0];
-            const runner = list[1];
-            const pIdx = list.findIndex(c => c && c.isPlayer);
             const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(dk, cc) : `${cc}-${dk.toUpperCase()}`;
-            const subParts = [];
-            if (runner) subParts.push(`2位 ${escapeCommHtml(runner.name)} (${runner.pts || 0}pt)`);
-            if (promoTransitions) {
-              if (dk === 'd1' && promoTransitions.d1_d2 && Array.isArray(promoTransitions.d1_d2.relegated) && promoTransitions.d1_d2.relegated.length > 0) {
-                subParts.push(`降格 ${escapeCommHtml(promoTransitions.d1_d2.relegated.join('・'))}`);
-              } else if (dk === 'd2' && promoTransitions.d1_d2 && Array.isArray(promoTransitions.d1_d2.promoted) && promoTransitions.d1_d2.promoted.length > 0) {
-                subParts.push(`昇格 ${escapeCommHtml(promoTransitions.d1_d2.promoted.join('・'))}`);
-              } else if (dk === 'd3' && promoTransitions.d2_d3 && Array.isArray(promoTransitions.d2_d3.promoted) && promoTransitions.d2_d3.promoted.length > 0) {
-                subParts.push(`昇格 ${escapeCommHtml(promoTransitions.d2_d3.promoted.join('・'))}`);
-              } else if (dk === 'd4' && promoTransitions.d3_d4 && Array.isArray(promoTransitions.d3_d4.promoted) && promoTransitions.d3_d4.promoted.length > 0) {
-                subParts.push(`昇格 ${escapeCommHtml(promoTransitions.d3_d4.promoted.join('・'))}`);
-              }
-            }
             rows.push(buildCompRowHtml({
               code: divCode,
               codeCls: dk === 'd1' ? 'accent-green' : '',
-              title: dk === 'd1' ? '1部優勝' : `${dk.slice(1)}部優勝`,
               winnerObj: champ,
               winnerName: champ ? champ.name : '-',
-              subLine: subParts.join(' · '),
+              detailItems: buildPromoRelDetailItems(dk, activeDivList, promoTransitions),
               rightMain: champ ? `${champ.pts || 0}pt` : '',
-              rightSub: pIdx >= 0 ? `<span class="accent-green">自 ${pIdx + 1}位</span>` : '',
               navTarget: `league:${dk}`
             }));
           }
@@ -62689,16 +62655,12 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
             if (!cupObj) continue;
             const wObj = cupObj.winner || null;
             const finalMeta = formatFinalMeta(cupObj);
-            const myStage = getPlayerCupStage(cupObj);
-            const stageCls = myStage === '優勝' ? 'accent-gold' : (myStage ? 'accent-green' : '');
             rows.push(buildCompRowHtml({
               code: cupObj.shortCode || 'CUP',
               codeCls: 'accent-gold',
-              title: cupObj.name || '国内カップ',
               winnerObj: wObj,
               winnerName: wObj ? wObj.name : '未決着',
-              subLine: escapeCommHtml(finalMeta || (wObj ? '優勝' : '進行中')),
-              rightMain: myStage ? `<span class="${stageCls}">自 ${escapeCommHtml(myStage)}</span>` : '',
+              detailItems: finalMeta ? [{ key: '決勝', valHtml: escapeCommHtml(finalMeta) }] : [],
               navTarget: `domestic:${ck}`
             }));
           }
@@ -62708,48 +62670,44 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
             ? cfg.divisions
             : (cc === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2']);
           if (flEntry) {
+            const fTransitions = flEntry.pendingPromotionRelegation || null;
             for (const dk of fDivs) {
               const divObj = flEntry[dk];
               const list = sortStand(divObj && divObj.clubs);
               if (list.length === 0) continue;
               const champ = list[0];
-              const runner = list[1];
               const divCode = `${cc}-${dk.toUpperCase()}`;
-              const subParts = [];
-              if (runner) subParts.push(`2位 ${escapeCommHtml(runner.name)} (${runner.pts || 0}pt)`);
-              if (dk === 'd1' && list[2]) subParts.push(`3位 ${escapeCommHtml(list[2].name)}`);
               rows.push(buildCompRowHtml({
                 code: divCode,
                 codeCls: dk === 'd1' ? 'accent-green' : '',
-                title: dk === 'd1' ? '1部優勝' : `${dk.slice(1)}部優勝`,
                 winnerObj: champ,
                 winnerName: champ ? champ.name : '-',
-                subLine: subParts.join(' · '),
+                detailItems: buildPromoRelDetailItems(dk, fDivs, fTransitions),
                 rightMain: champ ? `${champ.pts || 0}pt` : '',
                 navTarget: `foreign:${cc}:${dk}`
               }));
             }
             if (flEntry.cup) {
               const wObj = flEntry.cup.winner || null;
+              const finalMeta = formatFinalMeta(flEntry.cup);
               rows.push(buildCompRowHtml({
                 code: flEntry.cup.shortCode || 'CUP',
                 codeCls: 'accent-gold',
-                title: flEntry.cup.name || `${countryName}カップ`,
                 winnerObj: wObj,
                 winnerName: wObj ? wObj.name : '未決着',
-                subLine: escapeCommHtml(formatFinalMeta(flEntry.cup) || (wObj ? '優勝' : '進行中')),
+                detailItems: finalMeta ? [{ key: '決勝', valHtml: escapeCommHtml(finalMeta) }] : [],
                 navTarget: `foreign:${cc}:cup`
               }));
             }
             if (flEntry.leagueCup) {
               const wObj = flEntry.leagueCup.winner || null;
+              const finalMeta = formatFinalMeta(flEntry.leagueCup);
               rows.push(buildCompRowHtml({
                 code: flEntry.leagueCup.shortCode || 'L-CUP',
                 codeCls: 'accent-gold',
-                title: flEntry.leagueCup.name || 'リーグ・カップ',
                 winnerObj: wObj,
                 winnerName: wObj ? wObj.name : '未決着',
-                subLine: escapeCommHtml(formatFinalMeta(flEntry.leagueCup) || (wObj ? '優勝' : '進行中')),
+                detailItems: finalMeta ? [{ key: '決勝', valHtml: escapeCommHtml(finalMeta) }] : [],
                 navTarget: `foreign:${cc}:leagueCup`
               }));
             }
@@ -62762,14 +62720,7 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
         }
       }
 
-      bodyEl.innerHTML = filterBarHtml + (sections.length > 0 ? sections.join('') : '<div class="comm-empty-msg">大会結果データがありません。</div>');
-
-      bodyEl.querySelectorAll('[data-hub-comp-filter]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          st.compFilter = btn.dataset.hubCompFilter || 'all';
-          renderSeasonSummaryHubBody();
-        });
-      });
+      bodyEl.innerHTML = sections.length > 0 ? sections.join('') : '<div class="comm-empty-msg">大会結果データがありません。</div>';
 
       bodyEl.querySelectorAll('[data-hub-comp-nav]').forEach(row => {
         row.addEventListener('click', () => {
