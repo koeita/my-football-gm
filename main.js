@@ -5779,6 +5779,10 @@ function isAnyBlockingOverlayOpen(excludeId = null) {
   if (commSheetEl && !commSheetEl.classList.contains('hidden') && (!excludeId || commSheetEl.id !== excludeId)) {
     return true;
   }
+  const tabTourEl = document.getElementById('tab-tour-overlay');
+  if (tabTourEl && !tabTourEl.classList.contains('hidden') && (!excludeId || tabTourEl.id !== excludeId)) {
+    return true;
+  }
   const openOverlays = document.querySelectorAll('.modal-overlay:not(.hidden)');
   for (const el of openOverlays) {
     if (!el) continue;
@@ -6558,16 +6562,469 @@ function buildWishModalDetailHtml(playerClub, wish) {
 }
 
 /**
- * 秘書着任直後のオンボーディング案内モーダル（執務室の業務タスクへ誘導）
+ * 各タブ案内チュートリアル（ホーム → 大会 → スカッド → 移籍 → クラブ）
  */
-function showSecretaryOnboardingBriefing(playerClub) {
-  if (!playerClub || typeof showSecretaryModal !== 'function') return;
+const TAB_TOUR_STEPS = [
+  {
+    key: 'office_matchday',
+    tab: 'office',
+    section: 'ホーム',
+    title: '次戦と日程進行',
+    targetId: 'office-matchday-section',
+    highlightTab: 'office',
+    hint: '次戦へ進める · +1日進める · 日付指定スキップ'
+  },
+  {
+    key: 'office_tasks',
+    tab: 'office',
+    section: 'ホーム',
+    title: '優先事項',
+    targetId: 'gm-tasks-panel',
+    highlightTab: 'office',
+    hint: '指導陣の招聘 · スポンサー契約 · 興行計画 · 重要オファー'
+  },
+  {
+    key: 'office_comm',
+    tab: 'office',
+    section: 'ホーム',
+    title: 'クラブ通信',
+    targetId: 'office-comm-panel',
+    highlightTab: 'office',
+    hint: '受信箱 · ニュース · SNS反応'
+  },
+  {
+    key: 'team_standings',
+    tab: 'team',
+    subtab: 'standings',
+    section: '大会',
+    title: '順位表',
+    targetId: 'team-subtab-btn-standings',
+    highlightTab: 'team',
+    hint: '現在順位 · 勝ち点 · 目標圏内 · 昇降格ライン'
+  },
+  {
+    key: 'team_schedule',
+    tab: 'team',
+    subtab: 'schedule',
+    section: '大会',
+    title: '日程・結果',
+    targetId: 'team-subtab-btn-schedule',
+    highlightTab: 'team',
+    hint: '同じ列にスタッツ · 記録・表彰'
+  },
+  {
+    key: 'roster_board',
+    tab: 'roster',
+    subtab: 'board',
+    section: 'スカッド',
+    title: '作戦ボード',
+    targetId: 'subtab-btn-board',
+    highlightTab: 'roster',
+    hint: '先発配置 · ポジション適性 · 疲労・怪我'
+  },
+  {
+    key: 'roster_players',
+    tab: 'roster',
+    subtab: 'players',
+    section: 'スカッド',
+    title: '選手一覧',
+    targetId: 'subtab-btn-players',
+    highlightTab: 'roster',
+    hint: '契約更新 · 放出リスト · 隣に戦術タブ'
+  },
+  {
+    key: 'market_search',
+    tab: 'market',
+    subtab: 'market',
+    section: '移籍',
+    title: '選手市場',
+    targetId: 'market-subtab-btn-market',
+    highlightTab: 'market',
+    hint: '条件検索 · 獲得ターゲット · 冬以降の事前合意'
+  },
+  {
+    key: 'market_offers',
+    tab: 'market',
+    subtab: 'offers',
+    section: '移籍',
+    title: 'オファー',
+    targetId: 'market-subtab-btn-offers',
+    highlightTab: 'market',
+    hint: '送信交渉の返答 · 最終契約 · 受信オファー対応'
+  },
+  {
+    key: 'facilities_finance',
+    tab: 'facilities',
+    subtab: 'finance',
+    section: 'クラブ',
+    title: '財務・予算',
+    targetId: 'facilities-subtab-btn-finance',
+    highlightTab: 'facilities',
+    hint: '安全移籍予算 · 週給残枠 · PSR収支 · スポンサー'
+  },
+  {
+    key: 'facilities_commercial',
+    tab: 'facilities',
+    subtab: 'commercial',
+    section: 'クラブ',
+    title: '施設・興行',
+    targetId: 'facilities-subtab-btn-commercial',
+    highlightTab: 'facilities',
+    hint: 'スタジアム・チケット・グッズ · 施設強化 · 隣にユース'
+  },
+  {
+    key: 'facilities_staff',
+    tab: 'facilities',
+    subtab: 'staff',
+    section: 'クラブ',
+    title: '監督・指導陣',
+    targetId: 'facilities-subtab-btn-staff',
+    highlightTab: 'facilities',
+    hint: '監督1名 · 4部門コーチ各1名（計4名）',
+    emphasizeHint: true
+  }
+];
+
+let _tabTourState = null;
+let _tabTourEventsBound = false;
+
+function markTabTutorialCompleted() {
+  if (typeof appSettings !== 'undefined' && appSettings && !appSettings.tabTutorialCompleted) {
+    appSettings.tabTutorialCompleted = true;
+    if (typeof saveSettingsToStorage === 'function') {
+      saveSettingsToStorage();
+    }
+  }
+}
+
+function _applyTabTourSubtab(step) {
+  if (!step || !step.subtab) return;
+  if (step.tab === 'team' && typeof switchTeamSubtab === 'function') {
+    switchTeamSubtab(step.subtab, true);
+  } else if (step.tab === 'roster' && typeof switchRosterSubtab === 'function') {
+    switchRosterSubtab(step.subtab, true);
+  } else if (step.tab === 'market' && typeof switchMarketSubtab === 'function') {
+    switchMarketSubtab(step.subtab, true);
+  } else if (step.tab === 'facilities' && typeof switchFacilitiesSubtab === 'function') {
+    switchFacilitiesSubtab(step.subtab, true);
+  }
+}
+
+function _resolveTabTourTargetEl(step) {
+  if (!step) return null;
+  if (step.targetId) {
+    const el = document.getElementById(step.targetId);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+  }
+  const tabBtn = document.getElementById(`tab-btn-${step.highlightTab || step.tab}`);
+  return tabBtn || null;
+}
+
+function _scrollTabTourTargetIntoView(step) {
+  if (!step) return;
+  const targetEl = step.targetId ? document.getElementById(step.targetId) : null;
+  const activeView = document.getElementById(`view-${step.tab}`);
+  if (!targetEl) {
+    if (activeView) activeView.scrollTop = 0;
+    return;
+  }
+  if (step.subtab) {
+    if (activeView) activeView.scrollTop = 0;
+    if (typeof targetEl.scrollIntoView === 'function') {
+      try {
+        targetEl.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+      } catch (e) {
+        try { targetEl.scrollIntoView(false); } catch (e2) {}
+      }
+    }
+    return;
+  }
+  if (typeof targetEl.scrollIntoView === 'function') {
+    try {
+      targetEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } catch (e) {
+      try { targetEl.scrollIntoView(true); } catch (e2) {}
+    }
+  }
+}
+
+function updateTabTourSpotlight() {
+  if (!_tabTourState) return;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  const step = TAB_TOUR_STEPS[_tabTourState.stepIndex];
+  const targetEl = _resolveTabTourTargetEl(step);
+  const dimTop = document.getElementById('tab-tour-dim-top');
+  const dimBottom = document.getElementById('tab-tour-dim-bottom');
+  const dimLeft = document.getElementById('tab-tour-dim-left');
+  const dimRight = document.getElementById('tab-tour-dim-right');
+  const spot = document.getElementById('tab-tour-spotlight');
+  const card = document.getElementById('tab-tour-card');
+  if (!dimTop || !dimBottom || !dimLeft || !dimRight || !spot) return;
+
+  const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 667;
+  const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${vh}px;`;
+    dimBottom.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimLeft.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimRight.style.cssText = 'top:0;left:0;width:0;height:0;';
+    spot.style.display = 'none';
+    if (card) card.classList.remove('is-pos-top');
+    return;
+  }
+
+  const pad = step && step.subtab ? 3 : 4;
+  const maxVisibleHeight = Math.round(vh * 0.44);
+  const rawTop = Math.max(0, Math.floor(rect.top - pad));
+  const rawBottom = Math.min(vh, Math.ceil(rect.bottom + pad));
+  const clampedBottom = step && !step.subtab && (rawBottom - rawTop > maxVisibleHeight)
+    ? Math.min(vh, rawTop + maxVisibleHeight)
+    : rawBottom;
+
+  const top = rawTop;
+  const left = Math.max(0, Math.floor(rect.left - pad));
+  const right = Math.min(vw, Math.ceil(rect.right + pad));
+  const bottom = Math.max(top, clampedBottom);
+  const width = Math.max(0, right - left);
+  const height = Math.max(0, bottom - top);
+
+  dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${top}px;`;
+  dimBottom.style.cssText = `top:${bottom}px;left:0;width:${vw}px;height:${Math.max(0, vh - bottom)}px;`;
+  dimLeft.style.cssText = `top:${top}px;left:0;width:${left}px;height:${height}px;`;
+  dimRight.style.cssText = `top:${top}px;left:${right}px;width:${Math.max(0, vw - right)}px;height:${height}px;`;
+
+  spot.style.display = 'block';
+  spot.style.top = `${top}px`;
+  spot.style.left = `${left}px`;
+  spot.style.width = `${width}px`;
+  spot.style.height = `${height}px`;
+
+  if (card) {
+    const centerY = top + height / 2;
+    const shouldPlaceTop = centerY > vh * 0.52;
+    card.classList.toggle('is-pos-top', shouldPlaceTop);
+  }
+}
+
+function _clearTabTourTargetHighlight() {
+  document.querySelectorAll('.tab-btn.is-tour-target').forEach(el => {
+    el.classList.remove('is-tour-target');
+  });
+}
+
+function renderTabTourStep() {
+  if (!_tabTourState) return;
+  const idx = clamp(_tabTourState.stepIndex, 0, TAB_TOUR_STEPS.length - 1);
+  _tabTourState.stepIndex = idx;
+  const step = TAB_TOUR_STEPS[idx];
+  const total = TAB_TOUR_STEPS.length;
+
+  if (typeof switchTab === 'function') {
+    switchTab(step.tab);
+  }
+  _applyTabTourSubtab(step);
+
+  _clearTabTourTargetHighlight();
+  const targetTabBtn = document.getElementById(`tab-btn-${step.highlightTab || step.tab}`);
+  if (targetTabBtn) targetTabBtn.classList.add('is-tour-target');
+
+  const sectionEl = document.getElementById('tab-tour-section');
+  const titleEl = document.getElementById('tab-tour-title');
+  const progressEl = document.getElementById('tab-tour-progress');
+  const subtabsEl = document.getElementById('tab-tour-subtabs');
+  const avatarEl = document.getElementById('tab-tour-avatar');
+  const secNameEl = document.getElementById('tab-tour-sec-name');
+  const textEl = document.getElementById('tab-tour-text');
+  const prevBtn = document.getElementById('btn-tab-tour-prev');
+  const nextBtn = document.getElementById('btn-tab-tour-next');
+
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { name: 'C. Bennett', tone: 'polite' };
+
+  if (sectionEl) sectionEl.textContent = step.section || '';
+  if (titleEl) titleEl.textContent = step.title;
+  if (progressEl) progressEl.textContent = `${idx + 1} / ${total}`;
+  if (subtabsEl) {
+    const hintText = step.hint ? escapeCommHtml(step.hint) : '';
+    subtabsEl.innerHTML = step.emphasizeHint && hintText
+      ? `<strong>${hintText}</strong>`
+      : hintText;
+  }
+  if (avatarEl) {
+    const avatarHtml = typeof getSecretaryAvatarHtml === 'function'
+      ? getSecretaryAvatarHtml(sec, 'avatar-sm', 40)
+      : '';
+    avatarEl.innerHTML = avatarHtml;
+    if (typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(avatarEl);
+    }
+  }
+  if (secNameEl) {
+    secNameEl.textContent = sec ? sec.name : '';
+  }
+  if (textEl) {
+    const msg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue && typeof SecretaryDialogue.getTabTourStepDialogue === 'function')
+      ? SecretaryDialogue.getTabTourStepDialogue(step.key, sec)
+      : `${step.title}です。`;
+    textEl.textContent = msg;
+  }
+  if (prevBtn) {
+    prevBtn.classList.toggle('hidden', idx === 0);
+  }
+  if (nextBtn) {
+    nextBtn.textContent = idx >= total - 1 ? '完了' : '次へ';
+  }
+
+  requestAnimationFrame(() => {
+    _scrollTabTourTargetIntoView(step);
+    requestAnimationFrame(() => updateTabTourSpotlight());
+  });
+}
+
+function _bindTabTourEvents() {
+  if (_tabTourEventsBound) return;
+  _tabTourEventsBound = true;
+
+  const btnSkip = document.getElementById('btn-tab-tour-skip');
+  const btnPrev = document.getElementById('btn-tab-tour-prev');
+  const btnNext = document.getElementById('btn-tab-tour-next');
+
+  if (btnSkip) {
+    btnSkip.addEventListener('click', () => {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      finishTabTour({ skipped: true });
+    });
+  }
+  if (btnPrev) {
+    btnPrev.addEventListener('click', () => {
+      if (!_tabTourState || _tabTourState.stepIndex <= 0) return;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      _tabTourState.stepIndex -= 1;
+      renderTabTourStep();
+    });
+  }
+  if (btnNext) {
+    btnNext.addEventListener('click', () => {
+      if (!_tabTourState) return;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      if (_tabTourState.stepIndex >= TAB_TOUR_STEPS.length - 1) {
+        finishTabTour({ skipped: false });
+      } else {
+        _tabTourState.stepIndex += 1;
+        renderTabTourStep();
+      }
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    if (_tabTourState) updateTabTourSpotlight();
+  });
+  window.addEventListener('scroll', () => {
+    if (_tabTourState) updateTabTourSpotlight();
+  }, { passive: true, capture: true });
+  document.addEventListener('keydown', (e) => {
+    if (!_tabTourState) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      finishTabTour({ skipped: true });
+    }
+  });
+}
+
+function startTabTour({ onComplete = null, replayMode = false } = {}) {
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (!overlay) {
+    markTabTutorialCompleted();
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
+  if (typeof stopAdvancingCalendar === 'function') {
+    stopAdvancingCalendar();
+  }
+  _bindTabTourEvents();
+  _tabTourState = {
+    stepIndex: 0,
+    onComplete: typeof onComplete === 'function' ? onComplete : null,
+    prevTab: gameState.activeTab || 'office',
+    prevTeamSubtab: gameState.teamSubtab || 'standings',
+    prevRosterSubtab: gameState.rosterSubtab || 'board',
+    prevMarketSubtab: gameState.marketSubtab || 'market',
+    prevFacilitiesSubtab: gameState.facilitiesSubtab || 'finance',
+    replayMode: Boolean(replayMode)
+  };
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(true);
+  }
+  renderTabTourStep();
+}
+
+function finishTabTour({ skipped = false } = {}) {
+  const st = _tabTourState;
+  _tabTourState = null;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (overlay) overlay.classList.add('hidden');
+  _clearTabTourTargetHighlight();
+  markTabTutorialCompleted();
+
+  if (st && st.replayMode) {
+    if (st.prevTeamSubtab && typeof switchTeamSubtab === 'function') switchTeamSubtab(st.prevTeamSubtab, false);
+    if (st.prevRosterSubtab && typeof switchRosterSubtab === 'function') switchRosterSubtab(st.prevRosterSubtab, false);
+    if (st.prevMarketSubtab && typeof switchMarketSubtab === 'function') switchMarketSubtab(st.prevMarketSubtab, false);
+    if (st.prevFacilitiesSubtab && typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab(st.prevFacilitiesSubtab, false);
+    if (st.prevTab && typeof switchTab === 'function') switchTab(st.prevTab);
+  }
+
+  if (st && typeof st.onComplete === 'function') {
+    if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
+    st.onComplete({ skipped: Boolean(skipped) });
+    return;
+  }
+
+  if (typeof flushNextGmModalOrUnlock === 'function') {
+    flushNextGmModalOrUnlock();
+  } else if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
+  }
+}
+
+function closeTabTourSilently() {
+  _tabTourState = null;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (overlay) overlay.classList.add('hidden');
+  _clearTabTourTargetHighlight();
+}
+
+/**
+ * 秘書着任直後の自己紹介モーダル（単一ボタンで12ステップのタブ案内ツアーへ直行）
+ */
+function showSecretaryIntroBeforeTour(playerClub) {
+  if (!playerClub || typeof showSecretaryModal !== 'function') {
+    if (typeof startTabTour === 'function' && playerClub) {
+      startTabTour({
+        replayMode: false,
+        onComplete: () => {
+          if (typeof showSecretaryOnboardingBriefing === 'function') {
+            showSecretaryOnboardingBriefing(playerClub);
+          }
+        }
+      });
+    }
+    return;
+  }
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
   const spWin = typeof getSponsorContractWindowInfo === 'function'
     ? getSponsorContractWindowInfo()
     : { deadlineLabel: '8/31', daysLeft: 61, pendingSlots: gameState.pendingSponsorSlots || [] };
-  const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
-
   const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('onboarding', {
         clubName: playerClub.name,
@@ -6575,7 +7032,72 @@ function showSecretaryOnboardingBriefing(playerClub) {
         secRole: sec.roleLabel || 'チーフセクレタリー',
         secSpecialty: sec.specialty || '財務・日程管理'
       }, sec)
-    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは「クラブ ＞ 監督・指導陣」タブで監督とコーチ陣を招聘してみましょう。`] };
+    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは各画面の役割をご案内します。`] };
+
+  const allPages = Array.isArray(dlg.pages) ? dlg.pages : [];
+  const introPage = allPages.length > 0 ? allPages[0] : `GM、${playerClub.name} の担当秘書 ${sec.name} です。`;
+  const remainingPages = allPages.length > 1 ? allPages.slice(1) : null;
+
+  showSecretaryModal({
+    topic: '秘書着任挨拶',
+    title: `${playerClub.name} 担当秘書`,
+    speechPages: [introPage],
+    actions: [
+      {
+        label: '次へ',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (typeof startTabTour === 'function') {
+            startTabTour({
+              replayMode: false,
+              onComplete: () => {
+                if (typeof showSecretaryOnboardingBriefing === 'function') {
+                  showSecretaryOnboardingBriefing(playerClub, {
+                    afterTour: true,
+                    briefingPages: remainingPages
+                  });
+                }
+              }
+            });
+          } else if (typeof showSecretaryOnboardingBriefing === 'function') {
+            showSecretaryOnboardingBriefing(playerClub, {
+              afterTour: true,
+              briefingPages: remainingPages
+            });
+          }
+        }
+      }
+    ]
+  });
+}
+
+/**
+ * 秘書着任直後のオンボーディング案内モーダル（執務室の業務タスクへ誘導）
+ */
+function showSecretaryOnboardingBriefing(playerClub, opts = {}) {
+  if (!playerClub || typeof showSecretaryModal !== 'function') return;
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
+  const spWin = typeof getSponsorContractWindowInfo === 'function'
+    ? getSponsorContractWindowInfo()
+    : { deadlineLabel: '8/31', daysLeft: 61, pendingSlots: gameState.pendingSponsorSlots || [] };
+  const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
+
+  let speechPages = null;
+  if (opts && Array.isArray(opts.briefingPages) && opts.briefingPages.length > 0) {
+    speechPages = opts.briefingPages;
+  } else {
+    const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+      ? SecretaryDialogue.getEventDialogue('onboarding', {
+          clubName: playerClub.name,
+          deadlineLabel: spWin.deadlineLabel,
+          secRole: sec.roleLabel || 'チーフセクレタリー',
+          secSpecialty: sec.specialty || '財務・日程管理'
+        }, sec)
+      : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは「クラブ ＞ 監督・指導陣」タブで監督とコーチ陣を招聘してみましょう。`] };
+    speechPages = (opts && opts.afterTour && Array.isArray(dlg.pages) && dlg.pages.length > 1)
+      ? dlg.pages.slice(1)
+      : dlg.pages;
+  }
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
@@ -6610,9 +7132,9 @@ function showSecretaryOnboardingBriefing(playerClub) {
   `;
 
   showSecretaryModal({
-    topic: '秘書着任挨拶・業務案内',
+    topic: (opts && opts.afterTour) ? '業務案内' : '秘書着任挨拶・業務案内',
     title: `${playerClub.name} 業務スタート`,
-    speechPages: dlg.pages,
+    speechPages,
     detailHtml,
     actions: [
       {
@@ -32128,6 +32650,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   if (typeof stopAdvancingCalendar === 'function') {
     stopAdvancingCalendar();
   }
+  if (typeof closeTabTourSilently === 'function') {
+    closeTabTourSilently();
+  }
   if (typeof cleanupActiveUiResourcesForSlotChange === 'function') {
     cleanupActiveUiResourcesForSlotChange();
   }
@@ -34859,6 +35384,17 @@ function initGame() {
     btnOpenGlossaryModal.addEventListener('click', () => {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       showGlossaryListPopup();
+    });
+  }
+  const btnOpenTabTour = document.getElementById('btn-open-tab-tour');
+  if (btnOpenTabTour && !btnOpenTabTour.dataset.settingsInfoBound) {
+    btnOpenTabTour.dataset.settingsInfoBound = '1';
+    btnOpenTabTour.addEventListener('click', () => {
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof closeSettingsModal === 'function') closeSettingsModal();
+      if (typeof startTabTour === 'function') {
+        startTabTour({ replayMode: true });
+      }
     });
   }
   const btnOpenAppInfoModal = document.getElementById('btn-open-app-info-modal');
@@ -37999,7 +38535,18 @@ function openInitialStaffSetupModal(club, options = {}) {
         if (typeof saveGameToStorage === 'function') {
           saveGameToStorage(true);
         }
-        if (typeof showSecretaryOnboardingBriefing === 'function' && playerClub) {
+        if (typeof showSecretaryIntroBeforeTour === 'function' && playerClub) {
+          showSecretaryIntroBeforeTour(playerClub);
+        } else if (typeof startTabTour === 'function' && playerClub) {
+          startTabTour({
+            replayMode: false,
+            onComplete: () => {
+              if (typeof showSecretaryOnboardingBriefing === 'function') {
+                showSecretaryOnboardingBriefing(playerClub, { afterTour: true });
+              }
+            }
+          });
+        } else if (typeof showSecretaryOnboardingBriefing === 'function' && playerClub) {
           showSecretaryOnboardingBriefing(playerClub);
         } else if (gameState.pendingInitialStaffSetup && typeof navigateToInitialStaffSetupTab === 'function') {
           navigateToInitialStaffSetupTab();
