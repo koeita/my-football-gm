@@ -37426,7 +37426,8 @@ body::-webkit-scrollbar,
     height: 26px;
   }
   .board-sponsor-mini-logo {
-    display: none;
+    width: 60px;
+    height: 20px;
   }
 }
 
@@ -44898,7 +44899,88 @@ body:not(.main-menu-active) .tab-view {
   color: #fca5a5;
 }
 
-/* 経営日誌（記録・表彰内の紙の手帳風UI） */
+/* 経営日誌（記録・表彰内の紙の手帳風UI・2列シーズンノート一覧） */
+.journal-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 2px 0 6px;
+}
+.journal-shelf-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 112px;
+  padding: 14px 13px 12px;
+  background-color: #ece3d1;
+  color: #24201a;
+  border: 1px solid rgba(92, 76, 56, 0.28);
+  border-radius: 5px;
+  text-align: left;
+  cursor: pointer;
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.14s ease;
+}
+.journal-shelf-card:hover {
+  opacity: 0.92;
+}
+.journal-shelf-card:active {
+  opacity: 0.84;
+}
+.journal-shelf-card-top {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(36, 32, 26, 0.22);
+}
+.journal-shelf-card-year {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1f1b16;
+  white-space: nowrap;
+}
+.journal-shelf-card-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6b6052;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.journal-shelf-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #24201a;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.journal-shelf-card-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5c5246;
+  white-space: nowrap;
+}
+.journal-back-btn {
+  background: none;
+  border: none;
+  padding: 2px 6px 2px 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5c5246;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.journal-back-btn:hover {
+  color: #1f1b16;
+}
 .journal-paper {
   position: relative;
   display: flex;

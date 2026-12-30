@@ -16171,8 +16171,15 @@ function startNextSeason() {
   if (Array.isArray(gameState.outgoingOffers)) {
     gameState.outgoingOffers = [];
   }
-  if (Array.isArray(gameState.clubJournal) && gameState.clubJournal.length > 120) {
-    gameState.clubJournal = gameState.clubJournal.slice(-120);
+  if (Array.isArray(gameState.clubJournal) && gameState.clubJournal.length > 300) {
+    // 最新順（unshift）のため、ピン留めを保護しつつ新しい方から上限保持
+    let unpinnedKept = 0;
+    gameState.clubJournal = gameState.clubJournal.filter(item => {
+      if (!item) return false;
+      if (item.isPinned) return true;
+      unpinnedKept++;
+      return unpinnedKept <= 300;
+    });
   }
   if (gameState.scoutingIntel && typeof gameState.scoutingIntel === 'object') {
     const liveIds = new Set();
@@ -40099,24 +40106,41 @@ function renderBoardPsrSponsorPanel(club) {
     `;
   }).join('');
 
-  const partnerSum = partnerList.reduce((acc, p) => acc + (p.baseAnnual || 0), 0);
-  const partnerNamesText = partnerList.length > 0
-    ? partnerList.map(p => `${p.name} (残${p.yearsRemaining || 1}年)`).join(' / ')
-    : openSlotStatusText;
-  const partnerNameCls = partnerList.length < 2
-    ? (spWin.isOpen ? 'is-open' : (partnerList.length === 0 ? 'text-muted' : ''))
-    : '';
-  const partnerRowHtml = `
-    <div class="board-sponsor-row">
-      <div class="board-sponsor-row-left">
-        <span class="board-sponsor-slot">公式パートナー (${partnerList.length}/2社)</span>
-        <span class="board-sponsor-name ${partnerNameCls}">${escapeCommHtml(partnerNamesText)}</span>
+  const fallbackB1 = typeof resolveClubSponsorBonusProfile === 'function'
+    ? resolveClubSponsorBonusProfile(club).bonus1Label
+    : 'ECT出場';
+  const partnerRowsHtml = [0, 1].map(idx => {
+    const sp = partnerList[idx];
+    const slotLabel = `公式パートナー ${idx + 1}`;
+    if (!sp) {
+      return `
+        <div class="board-sponsor-row">
+          <div class="board-sponsor-row-left">
+            <span class="board-sponsor-slot">${slotLabel}</span>
+            <span class="board-sponsor-name ${spWin.isOpen ? 'is-open' : 'text-muted'}">${openSlotStatusText}</span>
+          </div>
+          <div class="board-sponsor-row-right mono">
+            <span class="board-sponsor-fee text-muted">${getCurrencySymbol()}0/年</span>
+          </div>
+        </div>
+      `;
+    }
+    const b1Lbl = sp.bonus1Label || fallbackB1;
+    return `
+      <div class="board-sponsor-row">
+        ${typeof getSponsorLogoSvg === 'function' ? `<div class="board-sponsor-mini-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
+        <div class="board-sponsor-row-left">
+          <span class="board-sponsor-slot">${slotLabel}</span>
+          <span class="board-sponsor-name">${escapeCommHtml(sp.name)}</span>
+        </div>
+        <div class="board-sponsor-row-right mono">
+          <span class="board-sponsor-fee">${formatMoney(sp.baseAnnual || 0)}/年</span>
+          <span class="board-sponsor-meta">残${sp.yearsRemaining || 1}年　${escapeCommHtml(b1Lbl)} +${formatMoney(sp.clBonus || 0)}</span>
+        </div>
       </div>
-      <div class="board-sponsor-row-right mono">
-        <span class="board-sponsor-fee ${partnerList.length > 0 ? '' : 'text-muted'}">${formatMoney(partnerSum)}/年</span>
-      </div>
-    </div>
-  `;
+    `;
+  }).join('');
+  const partnerRowHtml = partnerRowsHtml;
 
   const matchMult = typeof getClubSponsorMatchIncomeMultiplier === 'function' ? getClubSponsorMatchIncomeMultiplier(club) : 1.0;
   const matchBoostText = matchMult > 1.0 ? `（ホーム収入+${Math.round((matchMult - 1) * 100)}%）` : '';
@@ -48557,9 +48581,9 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     addJournalEntry({
       uniqueKey: `season_summary_${sNum}`,
       season: sNum,
-      seasonYear: entry.yearStr || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : ''),
+      seasonYear: typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : (entry.yearStr || ''),
       category: 'club',
-      title: `${entry.yearStr || ''} 巻末`,
+      title: `${typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : (entry.yearStr || '')} 巻末`,
       detail: `${entry.division} ${entry.rank}位（${entry.won}勝${entry.drawn}分${entry.lost}敗 勝点${entry.pts}）${tList}${mvpPart}${moneyPart}`,
       isPinned: true
     });
@@ -50328,166 +50352,200 @@ function renderClubRecordsView() {
     `;
   } else if (subtab === 'journal') {
     const journal = ensureClubJournal();
-    // 古い方を1ページ目（時系列昇順）に並べる
-    const ordered = [...journal].filter(Boolean).reverse();
-
-    const formatJournalDetailForPage = (raw) => {
-      const text = String(raw || '').trim();
-      if (!text) return '';
-      const parts = text.split('。').map(x => x.trim()).filter(Boolean);
-      if (parts.length >= 2 && parts[0].length >= 12) return parts[0];
-      return text;
-    };
-
-    const buildSingleEntryHtml = (item, prevSeason) => {
-      const sy = item.seasonYear || '';
-      const seasonDivider = (sy && sy !== prevSeason)
-        ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
-        : '';
-      const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
-      const displayDetail = formatJournalDetailForPage(item.detail);
-      return {
-        season: sy || prevSeason,
-        html: `
-          ${seasonDivider}
-          <div class="journal-entry ${isSummary ? 'is-summary' : ''}">
-            <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
-            <div class="journal-entry-body">
-              <div class="journal-entry-title">${escapeCommHtml(item.title || '')}</div>
-              ${displayDetail ? `<div class="journal-entry-detail">${escapeCommHtml(displayDetail)}</div>` : ''}
-            </div>
-          </div>
-        `
-      };
-    };
-
-    // 実際の描画高さをブラウザ上で計測して、余白を最小限にしつつ見切れゼロでページ分割
-    const isNarrowView = typeof window !== 'undefined' && window.innerWidth <= 480;
-    const measureStageWidth = (() => {
-      const existing = panelEl.querySelector('.journal-page-stage');
-      if (existing && existing.clientWidth > 100) return existing.clientWidth;
-      const vpW = (typeof window !== 'undefined' && window.innerWidth) || 375;
-      return Math.max(200, vpW - (isNarrowView ? 70 : 96));
-    })();
-    const measureStageHeight = (() => {
-      const existing = panelEl.querySelector('.journal-page-stage');
-      if (existing && existing.clientHeight > 120) return existing.clientHeight;
-      return isNarrowView ? 386 : 400;
-    })();
-
-    const pages = [];
-    if (ordered.length > 0 && typeof document !== 'undefined' && document.body) {
-      const probe = document.createElement('div');
-      probe.className = 'journal-page-current';
-      probe.style.position = 'fixed';
-      probe.style.top = '-9999px';
-      probe.style.left = '-9999px';
-      probe.style.width = `${measureStageWidth}px`;
-      probe.style.height = 'auto';
-      probe.style.margin = '0';
-      probe.style.padding = '0';
-      probe.style.boxSizing = 'border-box';
-      probe.style.visibility = 'hidden';
-      probe.style.pointerEvents = 'none';
-      probe.style.overflow = 'visible';
-      probe.style.fontFamily = "'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
-      document.body.appendChild(probe);
-
-      let curBucket = [];
-      let prevSy = '';
-      const maxH = Math.max(120, measureStageHeight);
-      for (const item of ordered) {
-        const sy = item.seasonYear || '';
-        const res = buildSingleEntryHtml(item, curBucket.length === 0 ? sy : prevSy);
-        const prevHtml = probe.innerHTML;
-        probe.innerHTML = prevHtml + res.html;
-        if (curBucket.length > 0 && probe.getBoundingClientRect().height > maxH) {
-          pages.push(curBucket);
-          curBucket = [item];
-          prevSy = sy;
-          const freshRes = buildSingleEntryHtml(item, sy);
-          probe.innerHTML = freshRes.html;
-        } else {
-          curBucket.push(item);
-          prevSy = res.season;
-        }
+    const curSeasonNum = Number(gameState.season || 1);
+    const normalizeSeasonLabel = (sNum, rawYear) => {
+      if (sNum > 0 && typeof formatSeasonSlash === 'function') {
+        return formatSeasonSlash(sNum);
       }
-      if (curBucket.length > 0) pages.push(curBucket);
-      document.body.removeChild(probe);
+      if (rawYear) return String(rawYear).replace(/-/g, '/');
+      return `S${sNum || curSeasonNum}`;
+    };
+    const getEntrySeasonNum = (item) => {
+      if (item && Number(item.season) > 0) return Number(item.season);
+      const raw = String((item && item.seasonYear) || '').replace(/-/g, '/');
+      const m = raw.match(/^(\d{4})\//);
+      if (m) return Math.max(1, Number(m[1]) - 2025);
+      return curSeasonNum;
+    };
+
+    // シーズン番号で確実にグルーピング（2026-27 と 2026/27 の分裂を根絶）
+    const seasonBuckets = new Map();
+    const seasonLabels = new Map();
+    seasonBuckets.set(curSeasonNum, []);
+    seasonLabels.set(curSeasonNum, normalizeSeasonLabel(curSeasonNum, ''));
+
+    for (const item of journal) {
+      if (!item) continue;
+      const sn = getEntrySeasonNum(item);
+      if (!seasonBuckets.has(sn)) {
+        seasonBuckets.set(sn, []);
+        seasonLabels.set(sn, normalizeSeasonLabel(sn, item.seasonYear));
+      }
+      seasonBuckets.get(sn).push(item);
     }
-    if (pages.length === 0) pages.push([]);
 
-    const totalPages = pages.length;
-    let curPage = Number(gameState.journalPage || 0);
-    if (curPage < 0) curPage = 0;
-    if (curPage >= totalPages) curPage = totalPages - 1;
-    gameState.journalPage = curPage;
-    const pageItems = pages[curPage];
-    const pageSeason = (pageItems[0] && pageItems[0].seasonYear) || formatSeasonSlash(gameState.season || 1);
+    const availableSeasons = Array.from(seasonBuckets.keys()).sort((a, b) => b - a);
+    const rawSelected = gameState.selectedJournalSeason;
+    const selectedSeasonNum = (rawSelected != null && rawSelected !== '' && seasonBuckets.has(Number(rawSelected)))
+      ? Number(rawSelected)
+      : null;
 
-    const turnDir = gameState._journalTurnDir || '';
-    const prevPageHtml = gameState._journalPrevPageHtml || '';
-    gameState._journalTurnDir = '';
-    gameState._journalPrevPageHtml = '';
-
-    const buildJournalPageInner = (items, headSeason) => {
-      if (!items || items.length === 0) {
-        return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
-      }
-      let prevSy = headSeason;
-      return items.map(item => {
-        const res = buildSingleEntryHtml(item, prevSy);
-        prevSy = res.season;
-        return res.html;
-      }).join('');
-    };
-
-    const currentInnerHtml = buildJournalPageInner(pageItems, pageSeason);
-    const turnOverlayHtml = (turnDir && prevPageHtml)
-      ? `<div class="journal-turn-sheet ${turnDir === 'next' ? 'is-turn-next' : 'is-turn-prev'}" aria-hidden="true">${prevPageHtml}</div>`
-      : '';
-    const underRevealCls = turnDir ? (turnDir === 'next' ? 'is-reveal-next' : 'is-reveal-prev') : '';
-
-    const pagerHtml = `
-      <div class="journal-pager">
-        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="prev" aria-label="前のページ" ${curPage <= 0 ? 'disabled' : ''}>&lt;</button>
-        <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
-        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="next" aria-label="次のページ" ${curPage >= totalPages - 1 ? 'disabled' : ''}>&gt;</button>
-      </div>
-    `;
-
-    const chronicleList = Array.isArray(gameState.seasonChronicleSummary) ? gameState.seasonChronicleSummary : [];
-    const chronicleHtml = chronicleList.length > 0
-      ? `
-        <div class="flat-section-label mono" style="margin-top:16px;">歴代シーズン要約アーカイブ (${chronicleList.length}季)</div>
-        <div class="hof-rank-list">
-          ${chronicleList.map(ch => `
-            <div class="hof-record-row">
-              <span class="hof-record-label mono">${escapeCommHtml(ch.seasonYear || `S${ch.season}`)} · ${escapeCommHtml(ch.clubName || '')}</span>
-              <span class="hof-record-val mono">
-                <strong>${escapeCommHtml(ch.divLabel || '')} ${escapeCommHtml(ch.outcomeLabel || '')}</strong>
-                <span class="text-muted">(${ch.won || 0}勝${ch.drawn || 0}分${ch.lost || 0}敗${ch.titles && ch.titles.length > 0 ? ` · ${escapeCommHtml(ch.titles.join('/'))}` : ''})</span>
-              </span>
+    if (selectedSeasonNum === null) {
+      // 2列のシーズン別ノート一覧ビュー
+      const cardsHtml = availableSeasons.map(sn => {
+        const items = (seasonBuckets.get(sn) || []).filter(Boolean);
+        const label = seasonLabels.get(sn) || `S${sn}`;
+        const summaryItem = items.find(it => it.uniqueKey && it.uniqueKey.startsWith('season_summary_'));
+        let subLine = sn === curSeasonNum ? '記録中' : '';
+        if (summaryItem && summaryItem.detail) {
+          const shortMatch = String(summaryItem.detail).match(/^([^\s]+(?:\s+\d+位)?)/);
+          subLine = shortMatch ? shortMatch[1] : '完了';
+        }
+        const clubLabel = (playerClub && playerClub.name) ? playerClub.name : '';
+        return `
+          <button type="button" class="journal-shelf-card" data-journal-open-season="${sn}">
+            <div class="journal-shelf-card-top">
+              <span class="journal-shelf-card-year mono">${escapeCommHtml(label)}</span>
+              <span class="journal-shelf-card-count mono">${items.length}件</span>
             </div>
-          `).join('')}
-        </div>
-      `
-      : '';
+            <div class="journal-shelf-card-title">${escapeCommHtml(clubLabel)}</div>
+            <div class="journal-shelf-card-meta mono">${escapeCommHtml(subLine || `Season ${sn}`)}</div>
+          </button>
+        `;
+      }).join('');
 
-    contentHtml = `
-      <div class="journal-paper">
-        <div class="journal-paper-head">
-          <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
-          <span class="journal-paper-season mono">${escapeCommHtml(pageSeason)}</span>
+      contentHtml = `
+        <div class="journal-shelf-grid">
+          ${cardsHtml}
         </div>
-        <div class="journal-page-stage">
-          <div class="journal-page-current ${underRevealCls}" id="journal-page-current">${currentInnerHtml}</div>
-          ${turnOverlayHtml}
+      `;
+    } else {
+      // 選択中のシーズンノート本文ビュー（時系列昇順・ページ分割）
+      const ordered = [...(seasonBuckets.get(selectedSeasonNum) || [])].filter(Boolean).reverse();
+      const pageSeason = seasonLabels.get(selectedSeasonNum) || `S${selectedSeasonNum}`;
+
+      const formatJournalDetailForPage = (raw) => {
+        const text = String(raw || '').trim();
+        if (!text) return '';
+        const parts = text.split('。').map(x => x.trim()).filter(Boolean);
+        if (parts.length >= 2 && parts[0].length >= 12) return parts[0];
+        return text;
+      };
+
+      const buildSingleEntryHtml = (item) => {
+        const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
+        const displayDetail = formatJournalDetailForPage(item.detail);
+        return {
+          html: `
+            <div class="journal-entry ${isSummary ? 'is-summary' : ''}">
+              <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
+              <div class="journal-entry-body">
+                <div class="journal-entry-title">${escapeCommHtml(item.title || '')}</div>
+                ${displayDetail ? `<div class="journal-entry-detail">${escapeCommHtml(displayDetail)}</div>` : ''}
+              </div>
+            </div>
+          `
+        };
+      };
+
+      const isNarrowView = typeof window !== 'undefined' && window.innerWidth <= 480;
+      const measureStageWidth = (() => {
+        const existing = panelEl.querySelector('.journal-page-stage');
+        if (existing && existing.clientWidth > 100) return existing.clientWidth;
+        const vpW = (typeof window !== 'undefined' && window.innerWidth) || 375;
+        return Math.max(200, vpW - (isNarrowView ? 70 : 96));
+      })();
+      const measureStageHeight = (() => {
+        const existing = panelEl.querySelector('.journal-page-stage');
+        if (existing && existing.clientHeight > 120) return existing.clientHeight;
+        return isNarrowView ? 386 : 400;
+      })();
+
+      const pages = [];
+      if (ordered.length > 0 && typeof document !== 'undefined' && document.body) {
+        const probe = document.createElement('div');
+        probe.className = 'journal-page-current';
+        probe.style.position = 'fixed';
+        probe.style.top = '-9999px';
+        probe.style.left = '-9999px';
+        probe.style.width = `${measureStageWidth}px`;
+        probe.style.height = 'auto';
+        probe.style.margin = '0';
+        probe.style.padding = '0';
+        probe.style.boxSizing = 'border-box';
+        probe.style.visibility = 'hidden';
+        probe.style.pointerEvents = 'none';
+        probe.style.overflow = 'visible';
+        probe.style.fontFamily = "'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+        document.body.appendChild(probe);
+
+        let curBucket = [];
+        const maxH = Math.max(120, measureStageHeight);
+        for (const item of ordered) {
+          const res = buildSingleEntryHtml(item);
+          const prevHtml = probe.innerHTML;
+          probe.innerHTML = prevHtml + res.html;
+          if (curBucket.length > 0 && probe.getBoundingClientRect().height > maxH) {
+            pages.push(curBucket);
+            curBucket = [item];
+            probe.innerHTML = res.html;
+          } else {
+            curBucket.push(item);
+          }
+        }
+        if (curBucket.length > 0) pages.push(curBucket);
+        document.body.removeChild(probe);
+      }
+      if (pages.length === 0) pages.push([]);
+
+      const totalPages = pages.length;
+      let curPage = Number(gameState.journalPage || 0);
+      if (curPage < 0) curPage = 0;
+      if (curPage >= totalPages) curPage = totalPages - 1;
+      gameState.journalPage = curPage;
+      const pageItems = pages[curPage];
+
+      const turnDir = gameState._journalTurnDir || '';
+      const prevPageHtml = gameState._journalPrevPageHtml || '';
+      gameState._journalTurnDir = '';
+      gameState._journalPrevPageHtml = '';
+
+      const buildJournalPageInner = (items) => {
+        if (!items || items.length === 0) {
+          return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
+        }
+        return items.map(item => buildSingleEntryHtml(item).html).join('');
+      };
+
+      const currentInnerHtml = buildJournalPageInner(pageItems);
+      const turnOverlayHtml = (turnDir && prevPageHtml)
+        ? `<div class="journal-turn-sheet ${turnDir === 'next' ? 'is-turn-next' : 'is-turn-prev'}" aria-hidden="true">${prevPageHtml}</div>`
+        : '';
+      const underRevealCls = turnDir ? (turnDir === 'next' ? 'is-reveal-next' : 'is-reveal-prev') : '';
+
+      const pagerHtml = `
+        <div class="journal-pager">
+          <button type="button" class="journal-pager-btn mono" data-journal-page-nav="prev" aria-label="前のページ" ${curPage <= 0 ? 'disabled' : ''}>&lt;</button>
+          <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
+          <button type="button" class="journal-pager-btn mono" data-journal-page-nav="next" aria-label="次のページ" ${curPage >= totalPages - 1 ? 'disabled' : ''}>&gt;</button>
         </div>
-        ${pagerHtml}
-      </div>
-      ${chronicleHtml}
-    `;
+      `;
+
+      contentHtml = `
+        <div class="journal-paper">
+          <div class="journal-paper-head">
+            <button type="button" class="journal-back-btn mono" data-journal-back-shelf="1" aria-label="ノート一覧へ戻る">&lt; 一覧</button>
+            <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
+            <span class="journal-paper-season mono">${escapeCommHtml(pageSeason)}</span>
+          </div>
+          <div class="journal-page-stage">
+            <div class="journal-page-current ${underRevealCls}" id="journal-page-current">${currentInnerHtml}</div>
+            ${turnOverlayHtml}
+          </div>
+          ${pagerHtml}
+        </div>
+      `;
+    }
   } else if (subtab === 'gm-career') {
     if (typeof syncGmAchievementsFromTrophyRoom === 'function') syncGmAchievementsFromTrophyRoom();
     const gc = typeof ensureGmCareer === 'function' ? ensureGmCareer() : { reputationPts: 0, clubTenures: [], unlockedAchievements: {}, countriesWon: [], totalSeasonsCompleted: 0, totalTitles: 0 };
@@ -50753,6 +50811,24 @@ function renderClubRecordsView() {
       const seasonBtn = e.target.closest('[data-award-season]');
       if (seasonBtn && seasonBtn.dataset.awardSeason) {
         gameState.selectedAwardSeason = Number(seasonBtn.dataset.awardSeason);
+        renderClubRecordsView();
+        return;
+      }
+      const joBtn = e.target.closest('[data-journal-open-season]');
+      if (joBtn && joBtn.dataset.journalOpenSeason) {
+        gameState.selectedJournalSeason = Number(joBtn.dataset.journalOpenSeason);
+        gameState.journalPage = 0;
+        gameState._journalTurnDir = '';
+        gameState._journalPrevPageHtml = '';
+        renderClubRecordsView();
+        return;
+      }
+      const jbBtn = e.target.closest('[data-journal-back-shelf]');
+      if (jbBtn) {
+        gameState.selectedJournalSeason = null;
+        gameState.journalPage = 0;
+        gameState._journalTurnDir = '';
+        gameState._journalPrevPageHtml = '';
         renderClubRecordsView();
         return;
       }
