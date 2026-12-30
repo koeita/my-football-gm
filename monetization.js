@@ -1099,7 +1099,7 @@
       </div>
 
       ${ownsOwners
-        ? '<div class="shop-owned-note">オーナーズ設定は「環境設定」からいつでも変更できます。</div>'
+        ? '<div class="shop-owned-note">オーナーズ設定は「設定」からいつでも変更できます。</div>'
         : `<div class="shop-custom-section is-locked">
         <div class="shop-section-head">
           <span>オーナーズ設定</span>

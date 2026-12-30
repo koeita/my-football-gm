@@ -28594,7 +28594,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
             </div>
             <div class="profile-ability-col-pitch">
               <div class="profile-col-heading">
-                <span class="profile-col-title">適性配置</span>
+                <span class="profile-col-title">適性</span>
               </div>
               ${buildPlayerPitchProficiencyHtml(p)}
             </div>

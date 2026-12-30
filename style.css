@@ -25350,12 +25350,13 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   display: grid;
   grid-template-columns: 1.24fr 0.76fr;
   gap: 10px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .profile-ability-col-chart,
 .profile-ability-col-pitch {
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -25366,6 +25367,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
+  min-height: 18px;
+  flex-shrink: 0;
   padding: 0 2px;
 }
 
@@ -25390,6 +25393,10 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 
 #player-profile-modal .profile-hexagon-wrap {
   padding: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #player-profile-modal .profile-hexagon-svg {
@@ -25420,8 +25427,14 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   font-variant-numeric: tabular-nums;
 }
 
-/* 右カラム内適性ピッチコンパクト化 */
+/* 右カラム内適性ピッチコンパクト化（左六角形チャートと上下端を揃える） */
 .profile-ability-col-pitch .ef-pitch-container {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
   margin-top: 2px;
   padding: 5px 4px 4px;
   background: rgba(22, 36, 27, 0.75);
@@ -25429,10 +25442,15 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .profile-ability-col-pitch .ef-pitch-field {
-  grid-template-rows: repeat(6, 20px);
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(20px, 1fr));
   gap: 3px;
   padding: 4px;
-  max-width: 100%;
 }
 
 .profile-ability-col-pitch .ef-pos-slot {
@@ -25446,6 +25464,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .profile-ability-col-pitch .ef-pitch-legend {
+  flex-shrink: 0;
   margin-top: 4px;
   padding-top: 3px;
   font-size: 9px;
@@ -25676,7 +25695,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   }
 
   .profile-ability-col-pitch .ef-pitch-field {
-    grid-template-rows: repeat(6, 18px);
+    grid-template-rows: repeat(6, minmax(18px, 1fr));
     gap: 2.5px;
     padding: 3px;
   }
