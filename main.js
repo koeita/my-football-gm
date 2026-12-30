@@ -20931,8 +20931,9 @@ function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false, 
   const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
   const mainPos = player.primaryPosition || player.pos || 'CM';
   const isCap = playerClub && playerClub.roles && playerClub.roles.captainId === player.id;
-  const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 15 })}</span>` : '';
+  const capHtml = isCap ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 14 })}</span>` : '';
   const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
+  const longNameCls = String(shortName).length >= 10 ? ' is-long-name' : '';
   const cornerHtml = _buildTacticalBoardLeftCornerHtml(player, discCat);
   const isInj = typeof isPlayerInjured === 'function'
     ? isPlayerInjured(player)
@@ -20952,10 +20953,11 @@ function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false, 
       <span class="cd-node-avatar-wrap">
         <span class="cd-node-avatar-circle">${avatarHtml}</span>
         ${cornerHtml}
+        ${capHtml}
         <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
         ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
       </span>
-      <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+      <span class="cd-node-label${longNameCls}">${numHtml}<span class="cd-node-name">${shortName}</span></span>
       ${_buildNodeFatigueTrackHtml(player)}
       <span class="tb-bench-node-pos pos-inline pos-${mainPos} mono">${mainPos}</span>
     </button>
@@ -21023,8 +21025,9 @@ function renderTacticalBoard() {
         ? getPlayerAvatarHtml(starter, playerClub, 'cd-pitch-avatar', 48)
         : '';
       const cornerHtml = _buildTacticalBoardLeftCornerHtml(starter, boardDiscCat);
-      const capHtml = (captainId && starter.id === captainId) ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 15 })}</span>` : '';
+      const capHtml = (captainId && starter.id === captainId) ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 14 })}</span>` : '';
       const numHtml = starter.squadNumber ? `<span class="cd-node-num mono">${starter.squadNumber}</span>` : '';
+      const longNameCls = String(shortName).length >= 10 ? ' is-long-name' : '';
 
       const nodeClasses = [
         'pitch-node',
@@ -21039,10 +21042,11 @@ function renderTacticalBoard() {
           <span class="cd-node-avatar-wrap">
             <span class="cd-node-avatar-circle">${avatarHtml}</span>
             ${cornerHtml}
+            ${capHtml}
             <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
             ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(starter) : ''}
           </span>
-          <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+          <span class="cd-node-label${longNameCls}">${numHtml}<span class="cd-node-name">${shortName}</span></span>
           ${_buildNodeFatigueTrackHtml(starter)}
         </button>
       `;
@@ -30789,16 +30793,18 @@ function renderClubDetailTabContent() {
         ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
         : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
       const isCap = captainId && player.id === captainId;
-      const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
+      const capHtml = isCap ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 14 }) : 'C'}</span>` : '';
       const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
+      const longNameCls = String(shortName).length >= 10 ? ' is-long-name' : '';
       return `
         <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" title="${player.name} (${slot.pos})">
           <span class="cd-node-avatar-wrap">
             <span class="cd-node-avatar-circle">${avatarHtml}</span>
+            ${capHtml}
             ${ovrPillHtml}
             ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
           </span>
-          <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+          <span class="cd-node-label${longNameCls}">${numHtml}<span class="cd-node-name">${shortName}</span></span>
         </button>
       `;
     }).join('');
@@ -40465,16 +40471,18 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
       ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
       : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
     const isCap = scoutCaptainId && player.id === scoutCaptainId;
-    const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
+    const capHtml = isCap ? `<span class="cd-node-cap is-armband is-avatar-corner" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 14 }) : 'C'}</span>` : '';
     const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
+    const longNameCls = String(shortName).length >= 10 ? ' is-long-name' : '';
     return `
       <button type="button" class="club-detail-pitch-node" data-open-player-id="${escapeCommHtml(player.id)}" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" title="${escapeCommHtml(player.name)} (${escapeCommHtml(slot.pos)})">
         <span class="cd-node-avatar-wrap">
           <span class="cd-node-avatar-circle">${avatarHtml}</span>
+          ${capHtml}
           ${ovrPillHtml}
           ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
         </span>
-        <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${escapeCommHtml(shortName)}</span></span>
+        <span class="cd-node-label${longNameCls}">${numHtml}<span class="cd-node-name">${escapeCommHtml(shortName)}</span></span>
       </button>
     `;
   }).join('');

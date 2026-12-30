@@ -565,20 +565,22 @@ function _isAvatarKitColorClose(hexA, hexB) {
 }
 
 function pickAvatarGoalkeeperKit(outfieldKit, resolvedClub) {
+  const bgPrimary = Array.isArray(outfieldKit) && outfieldKit[0] ? outfieldKit[0] : AVATAR_DEFAULT_KIT[0];
   if (resolvedClub && resolvedClub.kit && resolvedClub.kit.gk && resolvedClub.kit.gk.primary) {
     return [
       resolvedClub.kit.gk.primary,
       resolvedClub.kit.gk.secondary || '#111827',
-      resolvedClub.kit.gk.pattern || 'solid'
+      resolvedClub.kit.gk.pattern || 'solid',
+      bgPrimary
     ];
   }
   const avoidPrimary = Array.isArray(outfieldKit) && outfieldKit[0] ? outfieldKit[0] : null;
   for (const cand of AVATAR_GK_KIT_CANDIDATES) {
     if (!avoidPrimary || !_isAvatarKitColorClose(cand[0], avoidPrimary)) {
-      return [cand[0], cand[1], cand[2]];
+      return [cand[0], cand[1], cand[2], bgPrimary];
     }
   }
-  return [AVATAR_GK_KIT_CANDIDATES[0][0], AVATAR_GK_KIT_CANDIDATES[0][1], AVATAR_GK_KIT_CANDIDATES[0][2]];
+  return [AVATAR_GK_KIT_CANDIDATES[0][0], AVATAR_GK_KIT_CANDIDATES[0][1], AVATAR_GK_KIT_CANDIDATES[0][2], bgPrimary];
 }
 
 function _resolveOutfieldAvatarKitColors(player, club) {
@@ -737,7 +739,7 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   let hair = findHairPalette(genes.hairColor);
   if (age >= 34) hair = findHairPalette('grey');
 
-  const [kitMain, kitAccent, kitPattern] = kit || AVATAR_DEFAULT_KIT;
+  const [kitMain, kitAccent, kitPattern, kitBgColor] = kit || AVATAR_DEFAULT_KIT;
 
   ctx.clearRect(0, 0, 48, 48);
 
@@ -750,8 +752,8 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   ctx.fill();
   ctx.clip(); // 円形クリッピング
 
-  // アンビエントライト（クラブカラーの微かな光 ＋ 上部ソフトハイライト）
-  const [kr, kg, kb] = hexToRgb(kitMain);
+  // アンビエントライト（クラブカラーの微かな光 ＋ 上部ソフトハイライト。GKも背景はフィールド主色と統一）
+  const [kr, kg, kb] = hexToRgb(kitBgColor || kitMain);
   ctx.fillStyle = `rgba(${kr}, ${kg}, ${kb}, 0.16)`;
   ctx.fillRect(0, 0, 48, 48);
   set('rgba(255, 255, 255, 0.04)');
@@ -1887,7 +1889,7 @@ function getAvatarCacheKey(genes, kit, age, roleType = 'player') {
     genes.faceShape || 'oval', genes.browStyle || 'normal',
     genes.noseStyle || 'standard', genes.mouthStyle || 'neutral',
     genes.faceMark || 'none', genes.earAccessory || 'none',
-    kit[0], kit[1], kit[2] || 'auto', ageBand, roleType, genes.isFemale ? 'f' : 'm'
+    kit[0], kit[1], kit[2] || 'auto', kit[3] || '', ageBand, roleType, genes.isFemale ? 'f' : 'm'
   ].join('|');
 }
 

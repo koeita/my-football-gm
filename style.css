@@ -39026,8 +39026,24 @@ body::-webkit-scrollbar,
   align-items: center;
   justify-content: center;
   gap: 3px;
-  max-width: 92px;
+  max-width: 102px;
   line-height: 1.2;
+}
+
+.cd-node-label.is-long-name .cd-node-name {
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
+}
+
+.cd-node-cap.is-armband.is-avatar-corner {
+  position: absolute;
+  left: -5px;
+  bottom: -2px;
+  z-index: 3;
+  height: 13px;
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: #1a1d20;
 }
 
 .cd-node-cap {
@@ -39511,7 +39527,11 @@ body::-webkit-scrollbar,
     right: -12px;
   }
   .cd-node-label {
-    max-width: 82px;
+    max-width: 90px;
+  }
+  .cd-node-label.is-long-name .cd-node-name {
+    font-size: 9px;
+    letter-spacing: -0.03em;
   }
   .cd-node-num {
     font-size: 10px;
