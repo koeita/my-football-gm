@@ -53245,3 +53245,42 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding: 0 6px;
   }
 }
+
+/* ==========================================================================
+   作戦最終確認・マッチサマリー：不要な薄い横区切り線をすべて撤去
+   ========================================================================== */
+#match-precheck-modal .precheck-modal-header,
+#match-precheck-modal .precheck-top-summary,
+#match-precheck-modal .precheck-kit-strip,
+#match-precheck-modal .precheck-modal-footer {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+#match-event-modal:has(#match-phase-summary:not(.hidden)) .match-modal-header,
+#match-phase-summary .summary-subnav-bar,
+#match-phase-summary .summary-hero-box.is-flat-summary,
+#match-phase-summary .summary-scorers-grid,
+#match-phase-summary .summary-section-card,
+#match-phase-summary .flat-section-label,
+#match-phase-summary .summary-detail-jump-btn,
+#match-phase-summary .ui-stat-plate,
+#match-phase-summary .summary-mom-box,
+#match-phase-summary .summary-mini-score-bar,
+#match-phase-summary .detail-stat-possession-row,
+#match-phase-summary .detail-stat-row,
+#match-phase-summary .summary-pk-breakdown,
+#match-phase-summary .summary-pk-breakdown-head,
+#match-phase-summary .summary-pk-kick-row,
+#match-phase-summary .match-summary-footer {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+#match-phase-summary .summary-section-card,
+#match-phase-summary .summary-detail-jump-btn,
+#match-phase-summary .ui-stat-plate,
+#match-phase-summary .summary-mom-box,
+#match-phase-summary .summary-mini-score-bar {
+  border: none !important;
+}
