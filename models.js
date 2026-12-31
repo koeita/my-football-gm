@@ -4277,6 +4277,15 @@ function resolveTurnoverProfile(compCategory = 'league', options = {}) {
   const rk = String((options && options.roundKey) || '').toUpperCase();
   const clubDiv = String((options && options.clubDivision) || 'd1').toLowerCase();
   const isCongested = Boolean(options && options.isCongested);
+  const ovrAdvantage = (options && typeof options.ovrAdvantage === 'number') ? options.ovrAdvantage : 0;
+
+  if (options && typeof options.turnoverLevelOverride === 'number') {
+    const forcedLevel = clamp(Math.round(options.turnoverLevelOverride), 0, 3);
+    const forcedCupGk = typeof options.allowCupGkOverride === 'boolean'
+      ? options.allowCupGkOverride
+      : (forcedLevel >= 2);
+    return { level: forcedLevel, allowCupGk: forcedCupGk, isCongested };
+  }
 
   const isFinalOrSf = (rk === 'SF' || rk === 'FINAL');
   const isQf = (rk === 'QF');
@@ -4306,6 +4315,17 @@ function resolveTurnoverProfile(compCategory = 'league', options = {}) {
     if (isFinalOrSf) level = 0;
     else if (isQf) level = 1;
     else { level = isCpu ? (clubDiv === 'd1' ? 3 : 2) : 2; allowCupGk = true; }
+  }
+
+  // 過密日程時（前4日〜後3日）および明確な格下戦では重要ノックアウト以外で1段階ローテーション強度を引き上げ
+  const isHighStakesMatch = isFinalOrSf || (compCategory === 'championsCup' && isEuroLate);
+  if (!isHighStakesMatch) {
+    if (isCongested && level < 2) {
+      level = Math.min(2, level + 1);
+    }
+    if ((ovrAdvantage >= 10 || (ovrAdvantage >= 7 && isCongested)) && level < 2) {
+      level = Math.min(2, level + 1);
+    }
   }
   return { level, allowCupGk, isCongested };
 }
@@ -4432,9 +4452,9 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
     else if (ftg >= 28) ftgPenalty = 5;
     else if (ftg <= 12) freshBonus = 4;
   } else {
-    if (ftg >= 80) ftgPenalty = 18;
-    else if (ftg >= 65) ftgPenalty = 8;
-    else if (ftg >= 50) ftgPenalty = 3;
+    if (ftg >= 75) ftgPenalty = 22;
+    else if (ftg >= 58) ftgPenalty = 12;
+    else if (ftg >= 44) ftgPenalty = 5;
     else if (ftg <= 12) freshBonus = 2;
   }
   if (ftgPenalty > 0) score -= ftgPenalty * fatigueMult;
@@ -4695,7 +4715,28 @@ function optimizeClubStarters(club, compCategory = 'league', matchContext = null
 
   const isCongested = isScheduleCongestedForTurnover(club, ctx);
   const clubDivision = club.division || (club.isPlayer && typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
-  const assignOptions = { isCpuTurnover, roundKey: ctx.roundKey || null, clubDivision, isCongested };
+  let ovrAdvantage = typeof ctx.ovrAdvantage === 'number' ? ctx.ovrAdvantage : 0;
+  if (!ovrAdvantage && ctx.opponentClub && typeof calculateTeamRating === 'function') {
+    const myOvr = calculateTeamRating(club) || (club.basePower || 70);
+    const oppOvr = calculateTeamRating(ctx.opponentClub) || (ctx.opponentClub.basePower || 70);
+    ovrAdvantage = myOvr - oppOvr;
+  } else if (!ovrAdvantage && typeof ctx.opponentAvgOvr === 'number' && typeof calculateTeamRating === 'function') {
+    const myOvr = calculateTeamRating(club) || (club.basePower || 70);
+    ovrAdvantage = myOvr - ctx.opponentAvgOvr;
+  }
+  const assignOptions = {
+    isCpuTurnover,
+    roundKey: ctx.roundKey || null,
+    clubDivision,
+    isCongested,
+    ovrAdvantage
+  };
+  if (typeof ctx.turnoverLevelOverride === 'number') {
+    assignOptions.turnoverLevelOverride = ctx.turnoverLevelOverride;
+  }
+  if (typeof ctx.allowCupGkOverride === 'boolean') {
+    assignOptions.allowCupGkOverride = ctx.allowCupGkOverride;
+  }
   const turnoverProfile = resolveTurnoverProfile(compCategory, assignOptions);
   if (turnoverProfile.allowCupGk) {
     const discCatGk = typeof resolveDisciplineCategory === 'function' ? resolveDisciplineCategory(compCategory) : compCategory;

@@ -5727,13 +5727,12 @@ function triggerYouthAwakeningEvent() {
         <span class="gm-modal-flat-val accent-gold">${escapeCommHtml(candidateTrait)}</span>
       </div>`
     : '';
-  const youthProfileLinkHtml = `<button type="button" class="gm-consult-player-name-link" data-consult-player-id="${escapeCommHtml(youth.id)}" title="${escapeCommHtml(youthDisplayName)}のプロフィールを開く">${escapeCommHtml(youthDisplayName)}</button>`;
+  const youthCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+    ? buildConsultationPlayerRowHtml('対象選手', youth, playerClub)
+    : '';
   const detailHtml = `
     <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row is-player-link">
-        <span class="gm-modal-flat-label">対象選手</span>
-        <span class="gm-modal-flat-val gm-consult-player-val">U-21 ${escapeCommHtml(youth.pos)}&nbsp;${youthProfileLinkHtml}（${youth.age}歳）</span>
-      </div>
+      ${youthCardHtml}
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">現在評価</span>
         <span class="gm-modal-flat-val accent-green font-bold">OVR ${beforeOvr}　POT ${beforePot}</span>
@@ -6345,6 +6344,9 @@ function showGmModal(opts, fromQueue = false) {
         detailEl.classList.toggle('hidden', !isDetailStep);
       } else {
         detailEl.classList.toggle('hidden', !hasDetail);
+      }
+      if (!detailEl.classList.contains('hidden') && typeof renderAvatarCanvases === 'function') {
+        renderAvatarCanvases(detailEl);
       }
     }
     if (nameplateRow) {
@@ -21996,8 +21998,9 @@ function renderRoster() {
   }
 
   const activeRosterPlayers = playerClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const loanOutPlayers = (playerClub.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut);
   const activeRosterCount = activeRosterPlayers.length;
-  const loanOutCount = (playerClub.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut).length;
+  const loanOutCount = loanOutPlayers.length;
   const maxSquad = typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50;
   const rosterTotalEl = document.getElementById('roster-total-count');
   if (rosterTotalEl) {
@@ -22037,10 +22040,17 @@ function renderRoster() {
     }
   }
 
-  const filteredRosterPlayers = (typeof _rosterExpiringOnly !== 'undefined' && _rosterExpiringOnly)
+  const isExpiringFilterOn = Boolean(typeof _rosterExpiringOnly !== 'undefined' && _rosterExpiringOnly);
+  const filteredRosterPlayers = isExpiringFilterOn
     ? activeRosterPlayers.filter(p => p && (p.contractYears || 0) <= 1)
     : activeRosterPlayers;
-  const sortedPlayers = _sortSquadPlayersList(filteredRosterPlayers, _rosterSortState, { preferStartersInPos: true });
+  const sortedActivePlayers = _sortSquadPlayersList(filteredRosterPlayers, _rosterSortState, { preferStartersInPos: true });
+  const sortedLoanOutPlayers = (!isExpiringFilterOn && loanOutPlayers.length > 0)
+    ? _sortSquadPlayersList(loanOutPlayers, _rosterSortState, { preferStartersInPos: false })
+    : [];
+  const sortedPlayers = sortedLoanOutPlayers.length > 0
+    ? sortedActivePlayers.concat(sortedLoanOutPlayers)
+    : sortedActivePlayers;
   const rosterPresetCols = _buildSquadPresetColumns(_rosterTablePreset);
   const presetBarEl = document.getElementById('roster-preset-bar');
   if (presetBarEl) {
@@ -22112,8 +22122,10 @@ function renderRoster() {
   const tbody = document.getElementById('roster-tbody');
   if (!tbody) return;
   tbody.innerHTML = sortedPlayers.map(p => {
+    const isLoanOutRow = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
     const rowClasses = [];
     if (!p.isStarter) rowClasses.push('row-bench');
+    if (isLoanOutRow) rowClasses.push('row-loan-out');
     if (gameState.selectedPlayerId === p.id) rowClasses.push('row-selected');
 
     const baseOvr = getPlayerOverallRating(p);
@@ -22197,8 +22209,19 @@ function renderRoster() {
     const moralePct = Math.max(0, Math.min(100, Number(pMoraleSt.val) || 0));
     const moraleCellHtml = `<span class="roster-cond-cell is-bar-only" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})" aria-label="士気 ${pMoraleSt.val}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, moralePct)}%;background:${pMoraleSt.color};"></span></span></span>`;
     const formCellHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p) : '';
-    const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
-    const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
+    const loanInBadge = p.loanStatus?.isLoan ? '<span class="roster-status-inline is-loan-in">レンタル加入</span>' : '';
+    const loanOutDestName = (p.loanStatus && p.loanStatus.toClubName) ? String(p.loanStatus.toClubName) : '他クラブ';
+    let loanOutBadge = '';
+    if (isLoanOut) {
+      const destClubId = p.loanStatus && p.loanStatus.toClubId;
+      const destClubObj = (destClubId && typeof getClubById === 'function' ? getClubById(destClubId) : null)
+        || (destClubId && typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(destClubId) : null)
+        || loanOutDestName;
+      const loanOutEmblemHtml = typeof getClubEmblemSvg === 'function'
+        ? getClubEmblemSvg(destClubObj, 13, 'loan-out-emblem')
+        : '';
+      loanOutBadge = `<span class="roster-status-inline is-loan-out" title="レンタル中（${escapeCommHtml(loanOutDestName)}）" aria-label="レンタル中（${escapeCommHtml(loanOutDestName)}）"><span class="loan-out-arrow mono" aria-hidden="true">→</span>${loanOutEmblemHtml}<span class="loan-out-dest">${escapeCommHtml(loanOutDestName)}</span></span>`;
+    }
     const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
       ? buildPlayerRetirementOrListingLabelHtml(p, { includeListing: false })
       : '';
@@ -22237,8 +22260,8 @@ function renderRoster() {
     const rosterRegRule = (rosterCountryCfg && rosterCountryCfg.registrationRule) || 'hg';
     const maxNonEuTip = (rosterCountryCfg && rosterCountryCfg.maxForeignSlots) || 3;
     const isU21Exempt = typeof isPlayerU21Exempt === 'function' && isPlayerU21Exempt(p);
-    // 21歳以下（U21枠免除）は年齢列で判別でき登録枠を消費しないためラベルを出さず、22歳以上の枠対象のみ表示
-    const hgTag = (rosterRegRule === 'open' || isU21Exempt)
+    // レンタル放出中（登録枠対象外）および21歳以下（U21枠免除）はHG/EU外ラベルを出さない
+    const hgTag = (isLoanOut || rosterRegRule === 'open' || isU21Exempt)
       ? ''
       : (rosterRegRule === 'non_eu'
         ? ((typeof isPlayerEuEligible === 'function' && !isPlayerEuEligible(p))
@@ -22256,9 +22279,9 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
+            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
         <td class="col-num sq-col-age" style="white-space:nowrap;">${p.age}歳</td>
@@ -22303,9 +22326,9 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
+            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
         <td class="col-num sq-col-ovr">${ovrDisplay}</td>
@@ -44591,6 +44614,130 @@ function findBestFitReplacementCandidate(pool, slotPos, excludeIds = []) {
   return list[idx] || list[0];
 }
 
+function resolveNextMatchTurnoverContext(club) {
+  const isCongested = typeof isScheduleCongestedForTurnover === 'function'
+    ? isScheduleCongestedForTurnover(club)
+    : false;
+  let compType = 'league';
+  let roundKey = '';
+  let oppClub = null;
+  let isCupEarly = false;
+  let isHighStakes = false;
+  let ovrAdvantage = 0;
+
+  if (typeof getNextUpcomingMatchInfo === 'function') {
+    const nextInfo = getNextUpcomingMatchInfo();
+    if (nextInfo) {
+      compType = nextInfo.compType || nextInfo.type || 'league';
+      roundKey = String(nextInfo.roundKey || '').toUpperCase();
+      oppClub = nextInfo.oppClub || null;
+      const isFinalOrSf = roundKey === 'FINAL' || roundKey === 'SF';
+      isHighStakes = isFinalOrSf || (compType === 'championsCup' && (roundKey === 'QF' || isFinalOrSf));
+      if (!isFinalOrSf && ['leagueCup', 'nationalCup', 'leagueTrophy', 'conferenceCup', 'europaCup', 'preseasonCup'].includes(compType)) {
+        isCupEarly = roundKey !== 'QF';
+      }
+    }
+  }
+  if (oppClub && club && typeof calculateTeamRating === 'function') {
+    const myOvr = calculateTeamRating(club) || (club.basePower || 70);
+    const oppOvr = calculateTeamRating(oppClub) || (oppClub.basePower || 70);
+    ovrAdvantage = Math.round(myOvr - oppOvr);
+  }
+  return { isCongested, compType, roundKey, oppClub, isCupEarly, isHighStakes, ovrAdvantage };
+}
+
+function buildRotationSwapPlan(club, intensity = 'light') {
+  if (!club || !Array.isArray(club.players)) return [];
+  const isHeavy = intensity === 'heavy';
+  const maxFieldSwaps = isHeavy ? 5 : 3;
+  const active = club.players.filter(p =>
+    p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)
+    && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty
+  );
+  const starters = active.filter(p => p.isStarter);
+  const fieldStarters = starters.filter(p => (p.slotIndex || 0) > 0 && (p.assignedPos || p.pos) !== 'GK');
+  const fieldBench = active.filter(p => !p.isStarter && (p.primaryPosition || p.pos) !== 'GK');
+
+  // 疲労・出場数が高い主力を優先して休養対象に並べる
+  const sortedOut = [...fieldStarters].sort((a, b) => {
+    const scoreA = (a.fatigue || 0) * 1.4 + (a.appearances || 0) * 0.6;
+    const scoreB = (b.fatigue || 0) * 1.4 + (b.appearances || 0) * 0.6;
+    return scoreB - scoreA;
+  });
+
+  const swaps = [];
+  const usedInIds = new Set();
+
+  for (const outP of sortedOut) {
+    if (swaps.length >= maxFieldSwaps) break;
+    const slotPos = outP.assignedPos || outP.pos || 'CM';
+    const outFtg = outP.fatigue || 0;
+    // 軽度時は一定以上疲れているか出場が多い選手のみ休養対象
+    if (!isHeavy && outFtg < 22 && (outP.appearances || 0) < 3) continue;
+
+    const cands = fieldBench
+      .filter(b => !usedInIds.has(b.id) && hasUsablePositionFit(b, slotPos))
+      .filter(b => (b.fatigue || 0) <= Math.max(45, outFtg + 8))
+      .map(b => {
+        const fit = getPositionFitInfo(b, slotPos);
+        const fitBonus = fit.type === 'main' ? 18 : 6;
+        const ovr = getPlayerOverallRating(b);
+        const freshBonus = Math.max(0, 60 - (b.fatigue || 0)) * 0.45;
+        return { b, fitType: fit.type, score: ovr + fitBonus + freshBonus };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    if (cands.length === 0) continue;
+    const best = cands[0];
+    usedInIds.add(best.b.id);
+    swaps.push({
+      outPlayer: outP,
+      inPlayer: best.b,
+      slotPos,
+      fitType: best.fitType
+    });
+  }
+
+  // 積極ローテーション時は元気な控えGKも追加（OVR差12以内）
+  if (isHeavy) {
+    const starterGk = starters.find(p => (p.slotIndex || 0) === 0 || (p.assignedPos || p.pos) === 'GK');
+    const backupGks = active
+      .filter(p => !p.isStarter && (p.primaryPosition || p.pos) === 'GK')
+      .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+    if (starterGk && backupGks.length > 0) {
+      const bk = backupGks[0];
+      if ((getPlayerOverallRating(starterGk) - getPlayerOverallRating(bk)) <= 12) {
+        swaps.push({
+          outPlayer: starterGk,
+          inPlayer: bk,
+          slotPos: 'GK',
+          fitType: 'main'
+        });
+      }
+    }
+  }
+  return swaps;
+}
+
+function applyRotationSwapPlan(club, swaps) {
+  if (!club || !Array.isArray(swaps) || swaps.length === 0) return 0;
+  let applied = 0;
+  for (const sw of swaps) {
+    if (!sw) continue;
+    const outP = sw.outPlayer || (sw.outId ? club.players.find(p => p && p.id === sw.outId) : null);
+    const inP = sw.inPlayer || (sw.inId ? club.players.find(p => p && p.id === sw.inId) : null);
+    if (!outP || !inP || !outP.isStarter || inP.isStarter) continue;
+    if (swapStarterWithCandidate(club, outP, inP)) {
+      inP.morale = Math.min(100, (inP.morale || 75) + 5);
+      applied++;
+    }
+  }
+  if (applied > 0 && typeof optimizeClubBench === 'function') {
+    optimizeClubBench(club);
+  }
+  return applied;
+}
+
 function buildManagerConsultation(club) {
   if (!club || !club.manager) return null;
   const mgr = club.manager;
@@ -44598,6 +44745,48 @@ function buildManagerConsultation(club) {
   const starters = active.filter(p => p.isStarter && (p.slotIndex || 0) > 0);
   const nonStarters = active.filter(p => !p.isStarter && p.pos !== 'GK');
   const recentSet = getRecentConsultedPlayerSet();
+
+  // 0. 連戦・カップ序盤・格下戦での一括ターンオーバー逆提案 (M5)
+  const rotCtx = resolveNextMatchTurnoverContext(club);
+  const fatiguedStartersCount = starters.filter(s => (s.fatigue || 0) >= 48).length;
+  const shouldSuggestRotation = !rotCtx.isHighStakes && (
+    rotCtx.isCupEarly
+    || (rotCtx.isCongested && fatiguedStartersCount >= 2)
+    || fatiguedStartersCount >= 3
+    || (rotCtx.ovrAdvantage >= 7 && fatiguedStartersCount >= 1)
+  );
+  if (shouldSuggestRotation) {
+    const suggestedIntensity = (rotCtx.isCupEarly || fatiguedStartersCount >= 4 || rotCtx.ovrAdvantage >= 10) ? 'heavy' : 'light';
+    const rotSwaps = buildRotationSwapPlan(club, suggestedIntensity);
+    if (rotSwaps.length >= 2) {
+      const reasonLead = rotCtx.isCupEarly
+        ? '次戦はカップ戦の序盤戦であり、控え組にも実戦機会を与える好機だ'
+        : (rotCtx.isCongested
+          ? '連戦が続いており、主力陣の疲労蓄積と負傷リスクが気がかりだ'
+          : (rotCtx.ovrAdvantage >= 7
+            ? '相手との戦力差を踏まえると、主力を休ませながら勝ち切るプランが現実的だ'
+            : '主力陣の疲労が目立ち始めており、ここで一度休養を挟みたい'));
+      return {
+        id: `consult_mgr_rot_${Date.now()}`,
+        kind: 'manager',
+        scenario: 'M5',
+        senderName: `${mgr.name} 監督`,
+        topic: 'ターンオーバー提案',
+        title: `${mgr.name}監督：次戦のローテーション提案（${rotSwaps.length}名入替）`,
+        speech: `GM、次戦の編成について相談がある。${reasonLead}。適性の合う控えを中心に ${rotSwaps.length} 名を入れ替えるターンオーバー案を組んだのだが、この形で送り出してもよいだろうか。`,
+        dutyTitle: `${mgr.name}監督のターンオーバー提案`,
+        dutyDesc: `次戦に向けて ${rotSwaps.length} 名一括ローテーションの承認待ち`,
+        rotationIntensity: suggestedIntensity,
+        rotationSwaps: rotSwaps.map(s => ({ outId: s.outPlayer.id, inId: s.inPlayer.id, slotPos: s.slotPos })),
+        detailRows: rotSwaps.slice(0, 6).map(s => [
+          `${s.slotPos}`,
+          `${s.outPlayer.name}(疲${Math.round(s.outPlayer.fatigue || 0)}) → ${s.inPlayer.name}(疲${Math.round(s.inPlayer.fatigue || 0)})`
+        ]),
+        acceptLabel: `ローテーションを承認（${rotSwaps.length}名入替）`,
+        declineLabel: 'ベストメンバーを維持する'
+      };
+    }
+  }
 
   // 1. 疲労または適性外スタメンの入れ替え相談
   const troubledStarter = [...starters]
@@ -45558,7 +45747,16 @@ function resolveLineupConsultationDecision(consultation, decision) {
 
   if (decision === 'accept') {
     if (consultation.kind === 'manager') {
-      if (consultation.scenario === 'M3') {
+      if (consultation.scenario === 'M5' && Array.isArray(consultation.rotationSwaps)) {
+        const appliedCount = applyRotationSwapPlan(club, consultation.rotationSwaps);
+        addDailyLog(`【ターンオーバー承認】${mgr ? mgr.name : '監督'}の提案を採用し、次戦に向けて ${appliedCount} 名を一括ローテーションしました。`);
+        replyPayload = {
+          speaker: mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null,
+          topic: '相談への返答',
+          title: `${mgr ? mgr.name : '監督'}監督の返答`,
+          speech: `ご承認ありがとうございます。フレッシュな控え組にも発破をかけ、主力を温存しながら確実に勝ち点を取りにいきます。`
+        };
+      } else if (consultation.scenario === 'M3') {
         club.formation = consultation.preferredFormation || club.formation;
         club.tactic = consultation.preferredTactic || club.tactic;
         if (typeof autoSelectStarters === 'function') autoSelectStarters(club);
@@ -45826,17 +46024,64 @@ function findClubCoachById(club, coachId) {
   return entry ? entry.coach : null;
 }
 
-function buildConsultationPlayerRowHtml(label, player) {
+function buildConsultationPlayerRowHtml(label, player, clubOverride = null) {
   if (!player || !player.id) return '';
+  const club = clubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
   const pName = player.fullName || player.name || '';
+  const slotPos = player.assignedPos || player.pos || 'MF';
+  const heroInner = typeof buildGmLineupHeroPreviewHtml === 'function'
+    ? buildGmLineupHeroPreviewHtml(player, slotPos, club)
+    : `<div class="gm-prop-player-name">${escapeCommHtml(pName)}</div>`;
   return `
-    <div class="gm-modal-flat-row is-player-link">
-      <span class="gm-modal-flat-label">${escapeCommHtml(label)}</span>
-      <span class="gm-modal-flat-val gm-consult-player-val">
-        <button type="button" class="gm-consult-player-name-link" data-consult-player-id="${escapeCommHtml(player.id)}" title="${escapeCommHtml(pName)}のプロフィールを開く">${escapeCommHtml(pName)}</button>
-      </span>
+    <div class="gm-consult-player-card-row">
+      ${label ? `<div class="gm-consult-player-card-label">${escapeCommHtml(label)}</div>` : ''}
+      <button type="button" class="gm-consult-player-card-btn" data-consult-player-id="${escapeCommHtml(player.id)}" title="${escapeCommHtml(pName)}のプロフィールを開く">
+        ${heroInner}
+      </button>
     </div>
   `;
+}
+
+function buildConsultationSwapPairsHtml(club, pairs, options = {}) {
+  if (!Array.isArray(pairs) || pairs.length === 0) return '';
+  const outLabel = options.outLabel || '外す先発　OUT';
+  const inLabel = options.inLabel || '入れる控え　IN';
+  const arrow = options.arrow || '→';
+  const arrowCls = arrow === 'VS' ? ' is-vs' : '';
+  const headerHtml = `
+    <div class="gm-prop-rot-cols-head">
+      <span class="gm-prop-rot-col-label is-out">${escapeCommHtml(outLabel)}</span>
+      <span aria-hidden="true"></span>
+      <span class="gm-prop-rot-col-label is-in">${escapeCommHtml(inLabel)}</span>
+    </div>
+  `;
+  const rowsHtml = pairs.map(pair => {
+    const outP = pair.outPlayer;
+    const inP = pair.inPlayer;
+    if (!outP || !inP) return '';
+    const slotPos = pair.slotPos || outP.assignedPos || outP.pos || 'MF';
+    const outName = outP.fullName || outP.name || '';
+    const inName = inP.fullName || inP.name || '';
+    const outInner = typeof buildGmLineupHeroPreviewHtml === 'function'
+      ? buildGmLineupHeroPreviewHtml(outP, slotPos, club)
+      : `<div class="gm-prop-player-name">${escapeCommHtml(outName)}</div>`;
+    const inInner = typeof buildGmLineupHeroPreviewHtml === 'function'
+      ? buildGmLineupHeroPreviewHtml(inP, slotPos, club)
+      : `<div class="gm-prop-player-name">${escapeCommHtml(inName)}</div>`;
+    return `
+      <div class="gm-prop-rot-pair">
+        <button type="button" class="gm-prop-rot-cell is-out is-clickable" data-consult-player-id="${escapeCommHtml(outP.id)}" title="${escapeCommHtml(outName)}のプロフィールを開く">
+          ${outInner}
+        </button>
+        <div class="gm-prop-rot-arrow${arrowCls} mono" aria-hidden="true">${escapeCommHtml(arrow)}</div>
+        <button type="button" class="gm-prop-rot-cell is-in is-clickable" data-consult-player-id="${escapeCommHtml(inP.id)}" title="${escapeCommHtml(inName)}のプロフィールを開く">
+          ${inInner}
+        </button>
+      </div>
+    `;
+  }).filter(Boolean).join('');
+  if (!rowsHtml) return '';
+  return `<div class="gm-prop-rot-list gm-consult-swap-list">${headerHtml}${rowsHtml}</div>`;
 }
 
 function openLineupConsultationModal(consultation) {
@@ -45854,10 +46099,16 @@ function openLineupConsultationModal(consultation) {
       };
       const outP = consultation.outPlayerId ? (club.players || []).find(p => p && p.id === consultation.outPlayerId) : null;
       const inP = consultation.inPlayerId ? (club.players || []).find(p => p && p.id === consultation.inPlayerId) : null;
-      const conflictPlayerRowsHtml = [
-        buildConsultationPlayerRowHtml('監督推薦', outP),
-        buildConsultationPlayerRowHtml('コーチ推薦', inP)
-      ].filter(Boolean).join('');
+      const conflictPlayersHtml = (outP && inP)
+        ? buildConsultationSwapPairsHtml(club, [{ outPlayer: outP, inPlayer: inP, slotPos: outP.assignedPos || outP.pos }], {
+            outLabel: '監督推薦',
+            inLabel: 'コーチ推薦',
+            arrow: 'VS'
+          })
+        : [
+            buildConsultationPlayerRowHtml('監督推薦', outP, club),
+            buildConsultationPlayerRowHtml('コーチ推薦', inP, club)
+          ].filter(Boolean).join('');
       const detailHtml = `
         <div class="gm-conflict-compare">
           <div class="gm-conflict-stance is-mgr">
@@ -45870,7 +46121,7 @@ function openLineupConsultationModal(consultation) {
           </div>
           ${consultation.impactSummary ? `<div class="gm-conflict-impact">${escapeCommHtml(consultation.impactSummary)}</div>` : ''}
         </div>
-        ${conflictPlayerRowsHtml ? `<div class="gm-modal-flat-list gm-conflict-players">${conflictPlayerRowsHtml}</div>` : ''}
+        ${conflictPlayersHtml ? `<div class="gm-conflict-players">${conflictPlayersHtml}</div>` : ''}
       `;
       showSecretaryModal({
         variant: 'conflict-arbitration',
@@ -45971,25 +46222,57 @@ function openLineupConsultationModal(consultation) {
   }
 
   let rowsHtml = '';
-  if (consultation.kind === 'player' && club) {
+  const buildPlainKvRows = (rows) => (Array.isArray(rows) ? rows : []).map(([k, v]) => `
+    <div class="gm-modal-flat-row">
+      <span class="gm-modal-flat-label">${escapeCommHtml(k)}</span>
+      <span class="gm-modal-flat-val">${escapeCommHtml(v)}</span>
+    </div>
+  `).join('');
+
+  if (consultation.scenario === 'M5' && Array.isArray(consultation.rotationSwaps) && club) {
+    // 監督からの一括ローテーション提案：選手起用タブ準拠のOUT→IN対比リスト
+    const resolvedPairs = consultation.rotationSwaps.map(sw => {
+      const outP = (club.players || []).find(p => p && p.id === sw.outId);
+      const inP = (club.players || []).find(p => p && p.id === sw.inId);
+      if (!outP || !inP) return null;
+      return { outPlayer: outP, inPlayer: inP, slotPos: sw.slotPos || outP.assignedPos || outP.pos };
+    }).filter(Boolean);
+    rowsHtml = buildConsultationSwapPairsHtml(club, resolvedPairs, {
+      outLabel: '外す先発　OUT',
+      inLabel: '入れる控え　IN'
+    }) || buildPlainKvRows(consultation.detailRows);
+  } else if (consultation.kind === 'player' && club) {
     const mainPid = consultation.playerId || consultation.inPlayerId;
     const mainP = mainPid ? (club.players || []).find(p => p && p.id === mainPid) : null;
     const outP = (consultation.outPlayerId && consultation.outPlayerId !== mainPid)
       ? (club.players || []).find(p => p && p.id === consultation.outPlayerId)
       : null;
-    const extraDetailHtml = Array.isArray(consultation.detailRows)
-      ? consultation.detailRows.map(([k, v]) => `
-        <div class="gm-modal-flat-row">
-          <span class="gm-modal-flat-label">${escapeCommHtml(k)}</span>
-          <span class="gm-modal-flat-val">${escapeCommHtml(v)}</span>
-        </div>
-      `).join('')
-      : '';
-    rowsHtml = [
-      buildConsultationPlayerRowHtml('相談選手', mainP),
-      buildConsultationPlayerRowHtml('現行先発', outP),
-      extraDetailHtml
-    ].filter(Boolean).join('');
+    const extraDetailHtml = buildPlainKvRows(consultation.detailRows);
+    if (mainP && outP) {
+      rowsHtml = buildConsultationSwapPairsHtml(club, [{ outPlayer: outP, inPlayer: mainP, slotPos: outP.assignedPos || outP.pos }], {
+        outLabel: '現行先発　OUT',
+        inLabel: '相談選手　IN'
+      }) + extraDetailHtml;
+    } else {
+      rowsHtml = [
+        buildConsultationPlayerRowHtml('相談選手', mainP, club),
+        buildConsultationPlayerRowHtml('現行先発', outP, club),
+        extraDetailHtml
+      ].filter(Boolean).join('');
+    }
+  } else if (club && consultation.outPlayerId && consultation.inPlayerId) {
+    // 監督・コーチの1対1起用提案（M1/M2/M4/CO1/CO2/CO3）：選手起用タブ準拠のOUT→IN対比
+    const outP = (club.players || []).find(p => p && p.id === consultation.outPlayerId);
+    const inP = (club.players || []).find(p => p && p.id === consultation.inPlayerId);
+    if (outP && inP) {
+      const remainingRows = (consultation.detailRows || []).filter(([k]) => !k || (!k.includes('(OUT)') && !k.includes('(IN)')));
+      rowsHtml = buildConsultationSwapPairsHtml(club, [{ outPlayer: outP, inPlayer: inP, slotPos: outP.assignedPos || outP.pos }], {
+        outLabel: '外す先発　OUT',
+        inLabel: '起用候補　IN'
+      }) + buildPlainKvRows(remainingRows);
+    } else {
+      rowsHtml = buildPlainKvRows(consultation.detailRows);
+    }
   } else {
     rowsHtml = (consultation.detailRows || []).map(([k, v]) => {
       let linkedPlayerId = null;
@@ -46003,7 +46286,7 @@ function openLineupConsultationModal(consultation) {
           ? club.players.find(p => p && p.id === linkedPlayerId)
           : null;
         if (linkedPlayer) {
-          return buildConsultationPlayerRowHtml(k, linkedPlayer);
+          return buildConsultationPlayerRowHtml(k, linkedPlayer, club);
         }
         return `
           <div class="gm-modal-flat-row is-player-link">
@@ -46041,7 +46324,7 @@ function openLineupConsultationModal(consultation) {
       },
       {
         label: declineLabel,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
@@ -46693,6 +46976,7 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
 
 let activeGmProposalMode = 'lineup';
 let activeGmProposalStance = 'form_care';
+let activeGmRotationIntensity = 'light';
 let activeGmTacticProposalStance = 'match_plan';
 
 function applyGmTacticalPlan(club, targetFormation, targetTactic, opts = {}) {
@@ -47092,9 +47376,15 @@ function renderGmProposalLikelihoodFooter(evalRes, rem, mode) {
       submitBtn.disabled = true;
       submitBtn.textContent = '陣形か戦術を変更してください';
       delete submitBtn.dataset.rewardProposalBoost;
+    } else if (mode === 'rotation' && evalRes && evalRes.decision === 'noop') {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '適性の合う入替候補がいません';
+      delete submitBtn.dataset.rewardProposalBoost;
     } else {
       submitBtn.disabled = false;
-      submitBtn.textContent = mode === 'tactics' ? 'この戦術変更を提案する' : 'この起用を提案する';
+      submitBtn.textContent = mode === 'tactics'
+        ? 'この戦術変更を提案する'
+        : (mode === 'rotation' ? 'このローテーションを提案する' : 'この起用を提案する');
       delete submitBtn.dataset.rewardProposalBoost;
     }
   }
@@ -47281,12 +47571,14 @@ function renderGmMiniPitchCardHtml(roleLabel, formationKey, isChanged) {
 }
 
 function switchGmProposalMode(mode) {
-  activeGmProposalMode = mode === 'tactics' ? 'tactics' : 'lineup';
+  activeGmProposalMode = mode === 'tactics' ? 'tactics' : (mode === 'rotation' ? 'rotation' : 'lineup');
   closeGmLineupPicker();
   const lineupTab = document.getElementById('gm-prop-tab-lineup');
   const tacticsTab = document.getElementById('gm-prop-tab-tactics');
+  const rotationTab = document.getElementById('gm-prop-tab-rotation');
   const lineupPanel = document.getElementById('gm-prop-panel-lineup');
   const tacticsPanel = document.getElementById('gm-prop-panel-tactics');
+  const rotationPanel = document.getElementById('gm-prop-panel-rotation');
 
   if (lineupTab) {
     lineupTab.classList.toggle('is-active', activeGmProposalMode === 'lineup');
@@ -47296,14 +47588,21 @@ function switchGmProposalMode(mode) {
     tacticsTab.classList.toggle('is-active', activeGmProposalMode === 'tactics');
     tacticsTab.setAttribute('aria-selected', activeGmProposalMode === 'tactics' ? 'true' : 'false');
   }
+  if (rotationTab) {
+    rotationTab.classList.toggle('is-active', activeGmProposalMode === 'rotation');
+    rotationTab.setAttribute('aria-selected', activeGmProposalMode === 'rotation' ? 'true' : 'false');
+  }
   if (lineupPanel) lineupPanel.classList.toggle('hidden', activeGmProposalMode !== 'lineup');
   if (tacticsPanel) tacticsPanel.classList.toggle('hidden', activeGmProposalMode !== 'tactics');
+  if (rotationPanel) rotationPanel.classList.toggle('hidden', activeGmProposalMode !== 'rotation');
 
   const scrollBody = document.getElementById('gm-prop-scroll-body');
   if (scrollBody) scrollBody.scrollTop = 0;
 
   if (activeGmProposalMode === 'tactics') {
     renderGmTacticalProposalPreview();
+  } else if (activeGmProposalMode === 'rotation') {
+    renderGmRotationProposalPreview();
   } else {
     renderGmLineupProposalPreview(false);
   }
@@ -47317,6 +47616,16 @@ function bindGmLineupProposalModalEvents() {
   const closeBtn = document.getElementById('btn-close-gm-prop-modal');
   if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
   modal.addEventListener('click', (e) => {
+    const profileTrig = e.target.closest('[data-prop-profile-id]');
+    if (profileTrig) {
+      e.preventDefault();
+      e.stopPropagation();
+      const pid = profileTrig.dataset.propProfileId;
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
+      return;
+    }
     if (e.target === modal) {
       const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
       if (pickerDrawer && !pickerDrawer.classList.contains('hidden')) {
@@ -47379,6 +47688,19 @@ function bindGmLineupProposalModalEvents() {
     });
   }
 
+  const rotIntGroup = document.getElementById('gm-prop-rotation-intensity-group');
+  if (rotIntGroup) {
+    rotIntGroup.querySelectorAll('.gm-prop-stance-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeGmRotationIntensity = btn.dataset.rotationIntensity === 'heavy' ? 'heavy' : 'light';
+        rotIntGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderGmRotationProposalPreview();
+      });
+    });
+  }
+
   const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
   if (submitBtn) {
     submitBtn.addEventListener('click', () => {
@@ -47396,6 +47718,7 @@ function bindGmLineupProposalModalEvents() {
           const modalNow = document.getElementById('gm-lineup-proposal-modal');
           if (modalNow && !modalNow.classList.contains('hidden')) {
             if (activeGmProposalMode === 'tactics') renderGmTacticalProposalPreview();
+            else if (activeGmProposalMode === 'rotation') renderGmRotationProposalPreview();
             else renderGmLineupProposalPreview(false);
           }
         }, { triggerEl: submitBtn });
@@ -47403,6 +47726,8 @@ function bindGmLineupProposalModalEvents() {
       }
       if (activeGmProposalMode === 'tactics') {
         submitGmTacticalProposal();
+      } else if (activeGmProposalMode === 'rotation') {
+        submitGmRotationProposal();
       } else {
         submitGmLineupProposal();
       }
@@ -47504,7 +47829,7 @@ function openGmLineupProposalModal(initialMode = 'lineup') {
   }
 
   renderGmLineupProposalPreview(true);
-  switchGmProposalMode(initialMode === 'tactics' ? 'tactics' : 'lineup');
+  switchGmProposalMode(initialMode === 'tactics' ? 'tactics' : (initialMode === 'rotation' ? 'rotation' : 'lineup'));
 
   const modal = document.getElementById('gm-lineup-proposal-modal');
   if (modal) modal.classList.remove('hidden');
@@ -47933,6 +48258,255 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
 
   renderGmProposalFactors('gm-prop-lineup-factors', evalRes.factors);
   renderGmProposalLikelihoodFooter(evalRes, rem, 'lineup');
+}
+
+function evaluateManagerRotationProposal(club, intensity = 'light', swaps = []) {
+  if (!club || !club.manager || !Array.isArray(swaps) || swaps.length === 0) {
+    return {
+      decision: 'noop',
+      score: 0,
+      scorePct: 0,
+      likelihoodTone: 'mid',
+      outcomeLabel: '入替対象なし',
+      summaryText: '現在、本職・サブ適性の合うフレッシュな控え候補が見つかりません。',
+      reasonText: '適性の合う控えが不足しています。',
+      factors: []
+    };
+  }
+  const mgr = club.manager;
+  const trust = mgr.trust ?? 75;
+  const ctx = resolveNextMatchTurnoverContext(club);
+  const avgOutFatigue = Math.round(swaps.reduce((s, x) => s + (x.outPlayer.fatigue || 0), 0) / swaps.length);
+  const avgOvrDrop = Number((swaps.reduce((s, x) => s + (getPlayerOverallRating(x.outPlayer) - getPlayerOverallRating(x.inPlayer)), 0) / swaps.length).toFixed(1));
+  const isHeavy = intensity === 'heavy';
+
+  let score = 0.6;
+  const factors = [];
+
+  if (ctx.isCongested) {
+    score += 2.2;
+    factors.push({ label: '日程密度', value: '過密日程（追い風）', tone: 'good' });
+  } else {
+    factors.push({ label: '日程密度', value: '通常間隔', tone: 'mute' });
+  }
+
+  if (ctx.isHighStakes) {
+    score -= isHeavy ? 3.8 : 2.2;
+    factors.push({ label: '試合重要度', value: '大一番（慎重）', tone: 'bad' });
+  } else if (ctx.isCupEarly) {
+    score += 2.4;
+    factors.push({ label: '試合重要度', value: 'カップ序盤（好機）', tone: 'good' });
+  } else if (ctx.ovrAdvantage >= 7) {
+    score += 1.5;
+    factors.push({ label: '相手戦力差', value: `格下（+${ctx.ovrAdvantage}）`, tone: 'good' });
+  }
+
+  if (avgOutFatigue >= 55) {
+    score += 2.4;
+    factors.push({ label: '休養対象平均疲労', value: `${avgOutFatigue}（高疲労）`, tone: 'good' });
+  } else if (avgOutFatigue >= 35) {
+    score += 1.1;
+    factors.push({ label: '休養対象平均疲労', value: `${avgOutFatigue}（中疲労）`, tone: 'good' });
+  } else {
+    score -= isHeavy ? 1.8 : 0.7;
+    factors.push({ label: '休養対象平均疲労', value: `${avgOutFatigue}（余裕あり）`, tone: 'warn' });
+  }
+
+  if (avgOvrDrop >= 10) {
+    score -= 1.8;
+    factors.push({ label: '戦力差（平均）', value: `OVR -${avgOvrDrop}`, tone: 'bad' });
+  } else if (avgOvrDrop <= 5) {
+    score += 0.8;
+    factors.push({ label: '戦力差（平均）', value: `OVR -${avgOvrDrop}`, tone: 'good' });
+  } else {
+    factors.push({ label: '戦力差（平均）', value: `OVR -${avgOvrDrop}`, tone: 'warn' });
+  }
+
+  const trustBonus = clamp((trust - 65) / 18, -1.5, 1.5);
+  score += trustBonus;
+  factors.push({
+    label: '監督信頼度',
+    value: `${trust}%`,
+    tone: trust >= 75 ? 'good' : (trust >= 50 ? 'warn' : 'bad')
+  });
+
+  if (isHeavy) score -= 0.7;
+
+  const decision = score >= 1.2 ? 'approve' : (score >= -0.8 ? 'conditional' : 'reject');
+  const scorePct = clamp(Math.round(50 + score * 12), 12, 96);
+  const likelihoodTone = decision === 'approve' ? 'high' : (decision === 'conditional' ? 'mid' : 'low');
+  const outcomeLabel = decision === 'approve' ? '承認見込み：高い' : (decision === 'conditional' ? '折衷見込み（軽度縮小）' : '難色見込み');
+  const summaryText = decision === 'approve'
+    ? `${swaps.length}名の一括ローテーション案に監督も理解を示す可能性が高いです。`
+    : (decision === 'conditional'
+      ? `大幅入替にはやや慎重ですが、人数を絞った折衷案なら合意できそうです。`
+      : `試合重要度や戦力差から、監督はベストメンバー維持を望みそうです。`);
+  const reasonText = ctx.isHighStakes
+    ? '次戦は落とせない重要な一戦のため、主力起用を優先したいところです。'
+    : (avgOutFatigue >= 40
+      ? '主力陣の疲労を考慮すると休養を挟む合理性があります。'
+      : 'まだ主力の疲労に余裕があり、戦力低下を抑えたい判断です。');
+
+  return { decision, score, scorePct, likelihoodTone, outcomeLabel, summaryText, reasonText, factors };
+}
+
+function renderGmRotationProposalPreview() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) return;
+  const maxProps = getGmProposalMaxCount();
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  const rem = Math.max(0, maxProps - used);
+
+  const intGroup = document.getElementById('gm-prop-rotation-intensity-group');
+  if (intGroup) {
+    intGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.rotationIntensity === activeGmRotationIntensity);
+    });
+  }
+
+  const swaps = buildRotationSwapPlan(club, activeGmRotationIntensity);
+  const previewEl = document.getElementById('gm-prop-rotation-preview');
+  if (previewEl) {
+    if (swaps.length === 0) {
+      previewEl.innerHTML = '<div class="gm-prop-rot-empty">適性の合うフレッシュな控え候補が見つかりません。</div>';
+    } else {
+      const headerHtml = `
+        <div class="gm-prop-rot-cols-head">
+          <span class="gm-prop-rot-col-label is-out">外す先発　OUT</span>
+          <span aria-hidden="true"></span>
+          <span class="gm-prop-rot-col-label is-in">入れる控え　IN</span>
+        </div>
+      `;
+      const rowsHtml = swaps.map(s => {
+        const outName = s.outPlayer.fullName || s.outPlayer.name || '';
+        const inName = s.inPlayer.fullName || s.inPlayer.name || '';
+        return `
+        <div class="gm-prop-rot-pair">
+          <button type="button" class="gm-prop-rot-cell is-out is-clickable" data-prop-profile-id="${escapeCommHtml(s.outPlayer.id)}" title="${escapeCommHtml(outName)}のプロフィールを開く">
+            ${buildGmLineupHeroPreviewHtml(s.outPlayer, s.slotPos, club)}
+          </button>
+          <div class="gm-prop-rot-arrow mono" aria-hidden="true">→</div>
+          <button type="button" class="gm-prop-rot-cell is-in is-clickable" data-prop-profile-id="${escapeCommHtml(s.inPlayer.id)}" title="${escapeCommHtml(inName)}のプロフィールを開く">
+            ${buildGmLineupHeroPreviewHtml(s.inPlayer, s.slotPos, club)}
+          </button>
+        </div>
+      `;
+      }).join('');
+      previewEl.innerHTML = headerHtml + rowsHtml;
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(previewEl);
+    }
+  }
+
+  const evalRes = evaluateManagerRotationProposal(club, activeGmRotationIntensity, swaps);
+  renderGmProposalFactors('gm-prop-rotation-factors', evalRes.factors);
+  renderGmProposalLikelihoodFooter(evalRes, rem, 'rotation');
+}
+
+function submitGmRotationProposal(intensityOverride = null) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) return null;
+  const maxProps = getGmProposalMaxCount();
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  if (used >= maxProps) {
+    if (typeof showToast === 'function') showToast(`次の試合までの提案は${maxProps}件までです。`, 'warning');
+    return null;
+  }
+
+  const intensity = intensityOverride || activeGmRotationIntensity || 'light';
+  const swaps = buildRotationSwapPlan(club, intensity);
+  if (swaps.length === 0) return null;
+
+  const evalRes = evaluateManagerRotationProposal(club, intensity, swaps);
+  gameState.gmLineupProposalMatchCount = used + 1;
+  closeGmLineupProposalModal();
+
+  const mgr = club.manager;
+  const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club };
+
+  if (evalRes.decision === 'approve') {
+    const appliedCount = applyRotationSwapPlan(club, swaps);
+    mgr.trust = Math.min(100, (mgr.trust ?? 75) + 2);
+    addDailyLog(`【GMローテーション提案承認】${mgr.name}監督がGMのターンオーバー提案を受け入れ、次戦先発を ${appliedCount} 名入れ替えました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GMローテーション提案への回答',
+        title: `${mgr.name}監督：ターンオーバーを承認`,
+        speech: `GMのご提案に同意します。${evalRes.reasonText} 次戦は ${appliedCount} 名を入れ替えたローテーション陣容で挑みます。`
+      });
+    }
+    return evalRes;
+  }
+
+  if (evalRes.decision === 'conditional') {
+    const reducedSwaps = swaps.slice(0, Math.max(1, Math.min(2, swaps.length - 1)));
+    addDailyLog(`【GMローテーション提案・折衷】${mgr.name}監督は大幅入替に慎重な姿勢を示し、${reducedSwaps.length}名に絞った休養案を逆提案しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GMローテーション提案への回答',
+        title: `${mgr.name}監督：人数を絞った折衷案を提示`,
+        speech: `GMの意図は理解しますが、${evalRes.reasonText} まずは疲労の大きい ${reducedSwaps.length} 名だけのローテーションに留めていただけませんか？`,
+        actions: [
+          {
+            label: `折衷案を採用（${reducedSwaps.length}名入替）`,
+            className: 'btn btn-primary',
+            onClick: () => {
+              const cnt = applyRotationSwapPlan(club, reducedSwaps);
+              mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
+              addDailyLog(`【ローテーション折衷採用】${mgr.name}監督の折衷案を受け入れ、${cnt} 名を休養ローテーションしました。`);
+              if (typeof renderAll === 'function') renderAll();
+            }
+          },
+          {
+            label: `GM権限で全${swaps.length}名入替を指示（信頼 -8）`,
+            className: 'btn btn-secondary',
+            onClick: () => {
+              mgr.trust = Math.max(10, (mgr.trust ?? 75) - 8);
+              const cnt = applyRotationSwapPlan(club, swaps);
+              addDailyLog(`【GM権限行使】${mgr.name}監督の慎重案を押し切り、${cnt} 名のターンオーバーを指示しました（監督信頼度 -8）。`);
+              if (typeof renderAll === 'function') renderAll();
+            }
+          }
+        ]
+      });
+    }
+    return evalRes;
+  }
+
+  addDailyLog(`【GMローテーション提案・難色】${mgr.name}監督は次戦のターンオーバーに難色を示しました。`);
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: mgrSpeaker,
+      topic: 'GMローテーション提案への回答',
+      title: `${mgr.name}監督：ターンオーバーに難色`,
+      speech: `GM、この試合でのターンオーバーは避けたいところです。${evalRes.reasonText}`,
+      actions: [
+        {
+          label: '監督の判断を尊重する',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        },
+        {
+          label: `GM権限で${swaps.length}名入替を指示（信頼 -10）`,
+          className: 'btn btn-secondary',
+          onClick: () => {
+            mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
+            const cnt = applyRotationSwapPlan(club, swaps);
+            addDailyLog(`【GM権限行使】${mgr.name}監督の反対を押し切り、${cnt} 名のターンオーバーを指示しました（監督信頼度 -10）。`);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      ]
+    });
+  }
+  return evalRes;
 }
 
 function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanceOverride = null) {
@@ -60777,9 +61351,12 @@ function openRetirementConsultationModal(playerId) {
   const totalClubGoals = Number((hofRec && hofRec.goals) || (clubStats && clubStats.goals) || p.goals || 0);
   const wageNow = p.wage || Math.max(1, Math.round((p.salary || 0) / 52));
 
+  const retirePlayerCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+    ? buildConsultationPlayerRowHtml('進退相談', p, club)
+    : `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>`;
   const detailHtml = `
     <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} <span ${p.id ? `data-open-player-id="${escapeCommHtml(p.id)}"` : ''}>${escapeCommHtml(p.fullName || p.name)}</span> / OVR ${ovr}</span></div>
+      ${retirePlayerCardHtml}
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">今季成績 / クラブ通算</span><span class="gm-modal-flat-val mono">${p.appearances || 0}試 ${p.goals || 0}G ${p.assists || 0}A / 通算 ${totalClubApps}試 ${totalClubGoals}G</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在市場価値</span><span class="gm-modal-flat-val mono">${formatMoney(mv)}</span></div>
