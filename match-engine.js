@@ -8012,6 +8012,7 @@ function buildHighlightScript(ev, ctx = {}) {
         skinColor: appearance.skinColor,
         hairColor: appearance.hairColor,
         isBald: appearance.isBald,
+        preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
         baseX: t ? t.baseX : 50,
         baseY: t ? t.baseY : 50,
         startX: sp ? clamp(Number(sp.x) || 50, 3, 97) : null,
@@ -8277,6 +8278,7 @@ function evaluateHighlightScriptAt(script, rawT) {
         skinColor: m.skinColor,
         hairColor: m.hairColor,
         isBald: Boolean(m.isBald),
+        preferredFoot: m.preferredFoot || 'Right',
         x: clamp(x, 3, 97),
         y: clamp(y, 5, 95),
         vx,
@@ -9001,6 +9003,7 @@ function syncMatchPitch3dFrame(options = {}) {
       skinColor: appearance.skinColor,
       hairColor: appearance.hairColor,
       isBald: appearance.isBald,
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -14076,7 +14079,8 @@ function playSimPitchMatchOn3d(options = {}) {
       name: shortName || `P${idx + 1}`,
       skinColor: app.skinColor,
       hairColor: app.hairColor,
-      isBald: Boolean(app.isBald)
+      isBald: Boolean(app.isBald),
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
     };
   });
 
@@ -14405,6 +14409,7 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].skinColor = inApp.skinColor;
           appList[slotIdx].hairColor = inApp.hairColor;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
+          appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
         if (Array.isArray(vfList) && vfList[slotIdx]) {
           vfList[slotIdx].number = inNum;
@@ -14412,6 +14417,7 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].skinColor = inApp.skinColor;
           vfList[slotIdx].hairColor = inApp.hairColor;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
+          vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
       }
       if (emitLog && typeof appendLiveCommentary === 'function') {

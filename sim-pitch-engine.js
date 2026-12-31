@@ -477,35 +477,33 @@
       p.kickCooldown = 0.7;
       p.faceX = Math.cos(baseAngle);
       p.faceY = Math.sin(baseAngle);
-      const isCurveForm = Math.abs(appliedSpin) >= 1.1 && shotMeta !== 'header' && shotMeta !== 'volley' && shotMeta !== 'chip' && shotMeta !== 'long_kick';
+      const isCurveForm = Math.abs(appliedSpin) >= 1.1 && shotMeta !== 'header' && shotMeta !== 'volley' && shotMeta !== 'chip' && shotMeta !== 'long_kick' && shotMeta !== 'low_punt';
+      const hasAcro = (Number(sm.acrobaticBonus) || 0) > 0 || p.skillAct === 'acrobatic_volley';
+      const hasLongMod = (Number(sm.longShotBonus) || 0) > 0;
+      const hasCrossMod = (Number(sm.crossBonus) || 0) > 0;
       if (shotMeta === 'header') {
-        p.act = 'header';
-        p.actAnimName = 'header';
-        p.actAnimTicks = 3;
+        p.act = 'header'; p.actAnimName = 'header'; p.actAnimTicks = 3;
       } else if (shotMeta === 'volley') {
-        p.act = 'volley';
-        p.actAnimName = 'volley';
-        p.actAnimTicks = 3;
+        const vAct = hasAcro ? 'acrobatic_volley' : 'volley';
+        p.act = vAct; p.actAnimName = vAct; p.actAnimTicks = 3;
       } else if (shotMeta === 'chip') {
-        p.act = 'chip';
-        p.actAnimName = 'chip';
-        p.actAnimTicks = 3;
+        p.act = 'chip'; p.actAnimName = 'chip'; p.actAnimTicks = 3;
+      } else if (shotMeta === 'low_punt') {
+        p.act = 'low_punt'; p.actAnimName = 'low_punt'; p.actAnimTicks = 3;
       } else if (shotMeta === 'long_kick' || (kind === 'goal_kick_long')) {
-        p.act = 'long_kick';
-        p.actAnimName = 'long_kick';
-        p.actAnimTicks = 3;
+        p.act = 'long_kick'; p.actAnimName = 'long_kick'; p.actAnimTicks = 3;
+      } else if (shotMeta === 'one_touch' || (shotMeta === 'rebound' && (Number(sm.oneTouchBonus) || 0) > 0)) {
+        p.act = 'one_touch'; p.actAnimName = 'one_touch'; p.actAnimTicks = 2;
+      } else if (shotMeta === 'long' && (hasLongMod || (!isCurveForm && speed >= 28.5))) {
+        p.act = 'power_long'; p.actAnimName = 'power_long'; p.actAnimTicks = 3;
+      } else if (!isShotKind && kind === 'through') {
+        p.act = 'through_pass'; p.actAnimName = 'through_pass'; p.actAnimTicks = 2;
+      } else if (!isShotKind && (kind === 'cross' || kind === 'corner') && (hasCrossMod || isCurveForm)) {
+        p.act = 'pinpoint_cross'; p.actAnimName = 'pinpoint_cross'; p.actAnimTicks = 3;
       } else if (isCurveForm) {
-        p.act = 'curve_kick';
-        p.actAnimName = 'curve_kick';
-        p.actAnimTicks = 3;
-      } else if (isShotKind) {
-        p.act = 'kick';
-        p.actAnimName = 'kick';
-        p.actAnimTicks = 2;
+        p.act = 'curve_kick'; p.actAnimName = 'curve_kick'; p.actAnimTicks = 3;
       } else {
-        p.act = 'kick';
-        p.actAnimName = 'kick';
-        p.actAnimTicks = 2;
+        p.act = 'kick'; p.actAnimName = 'kick'; p.actAnimTicks = 2;
       }
     }
 
@@ -847,8 +845,9 @@
         if (nearestOppD < 7.5 || !bestMate || rng() < 0.22) {
           const clearX = isHome ? clamp(p.x + 36 + rng() * 14, 40, 66) : clamp(p.x - 36 - rng() * 14, 39, 65);
           const clearY = clamp(PITCH_H / 2 + (rng() - 0.5) * 26, 12, PITCH_H - 12);
+          const hasLowPunt = (Number(p.skillMods && p.skillMods.gkDistributionBonus) || 0) > 0;
           stats[p.side].clearances += 1;
-          kickBallTo(p, clearX, clearY, 20.5 + rng() * 3.5, 2.0 + rng() * 0.9, 'clearance');
+          kickBallTo(p, clearX, clearY, (hasLowPunt ? 22.8 : 20.5) + rng() * 3.5, (hasLowPunt ? 1.15 : 2.0) + rng() * 0.7, 'clearance', hasLowPunt ? 'low_punt' : null);
           return;
         }
         const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
@@ -898,8 +897,9 @@
         const feintSkill = Number(p.skillMods && p.skillMods.feintBonus) || 0;
         const feintProb = clamp(0.06 + (driStat - 65) * 0.0045 + (isWinger ? 0.04 : 0) + feintSkill, 0.04, 0.32);
         if (rng() < feintProb) {
-          p.actAnimName = 'feint';
-          p.skillAct = Array.isArray(p.traits) && p.traits.includes('ダブルタッチ') ? 'double_touch' : (Array.isArray(p.traits) && p.traits.includes('シザース突破') ? 'scissors' : 'feint');
+          const fAct = Array.isArray(p.traits) && p.traits.includes('ダブルタッチ') ? 'double_touch' : (Array.isArray(p.traits) && p.traits.includes('シザース突破') ? 'scissors' : 'feint');
+          p.actAnimName = fAct;
+          p.skillAct = fAct;
           p.actAnimTicks = 3;
           p.tackleProtect = 0.7 + feintSkill * 1.5;
           p.feintCooldown = Math.max(2.2, 3.2 - feintSkill * 6);
@@ -931,9 +931,13 @@
         dribTargetX = isHome ? clamp(p.x + 8, 2, PITCH_W - 2) : clamp(p.x - 8, 2, PITCH_W - 2);
         dribTargetY = clamp(p.y + (PITCH_H / 2 - p.y) * 0.16 + (rng() - 0.5) * 4, 4, PITCH_H - 4);
       }
-      movePlayerToward(p, dribTargetX, dribTargetY, p.actAnimName === 'feint' && p.actAnimTicks > 0 ? 0.96 : 0.84);
-      if (p.actAnimName === 'feint' && p.actAnimTicks > 0) {
-        p.act = 'feint';
+      const isFeintAnim = p.actAnimTicks > 0 && (p.actAnimName === 'feint' || p.actAnimName === 'double_touch' || p.actAnimName === 'scissors');
+      const isIntAnim = p.actAnimTicks > 0 && p.actAnimName === 'intercept_stretch';
+      movePlayerToward(p, dribTargetX, dribTargetY, isFeintAnim ? 0.96 : (p.cutInTicks > 0 ? 0.90 : 0.84));
+      if (isFeintAnim || isIntAnim) {
+        p.act = p.actAnimName;
+      } else if (p.cutInTicks > 0 && !p.isGk) {
+        p.act = 'cut_in';
       }
       ball.x = p.x + (isHome ? 0.55 : -0.55);
       ball.y = p.y;
@@ -1366,7 +1370,8 @@
               if (longKick) {
                 const targetX = spIsHome ? clamp(52 + rng() * 16, 48, 70) : clamp(PITCH_W - 52 - rng() * 16, 35, 57);
                 const targetY = clamp(PITCH_H / 2 + (rng() - 0.5) * 30, 10, PITCH_H - 10);
-                kickBallTo(taker, targetX, targetY, 23.0 + rng() * 3.5, 3.3 + rng() * 0.9, 'goal_kick_long', 'long_kick');
+                const hasLowPuntGk = (Number(taker.skillMods && taker.skillMods.gkDistributionBonus) || 0) > 0;
+                kickBallTo(taker, targetX, targetY, (hasLowPuntGk ? 24.8 : 23.0) + rng() * 3.5, (hasLowPuntGk ? 1.55 : 3.3) + rng() * 0.8, 'goal_kick_long', hasLowPuntGk ? 'low_punt' : 'long_kick');
                 stats[spSide].clearances += 1;
               } else {
                 const tm = safeShortMates[Math.floor(rng() * safeShortMates.length)];
@@ -1624,9 +1629,10 @@
                 stats[atkSide].onTarget += 1;
                 stats[defSide].saves += 1;
                 const saveDirSign = hitY >= defGk.y ? 1 : -1;
-                const diveAct = (hitZ >= 0.85 && dyGk < 1.6)
-                  ? 'jump_save'
-                  : (saveDirSign > 0 ? 'dive_r' : 'dive_l');
+                const use1v1Spread = (ball.lastShotKind === 'breakaway' || (isHighDangerShot && (Number(gkSm.oneOnOneSaveBonus) || 0) > 0)) && dyGk < 1.85 && hitZ < 1.45;
+                const diveAct = use1v1Spread
+                  ? 'gk_1v1_spread'
+                  : ((hitZ >= 0.85 && dyGk < 1.6) ? 'jump_save' : (saveDirSign > 0 ? 'dive_r' : 'dive_l'));
                 defGk.saveAnimTicks = 4;
                 defGk.saveAnimAct = diveAct;
                 defGk.act = diveAct;
@@ -1793,9 +1799,10 @@
             stats[scoringSide].onTarget += 1;
             stats[defendingSide].saves += 1;
             const saveDirSign = ball.y >= defGk.y ? 1 : -1;
-            const diveAct = (ball.z >= 0.85 && dyGk < 1.6)
-              ? 'jump_save'
-              : (saveDirSign > 0 ? 'dive_r' : 'dive_l');
+            const use1v1Spread2 = (ball.lastShotKind === 'breakaway' || (isHighDangerShot && (Number(gkSm2.oneOnOneSaveBonus) || 0) > 0)) && dyGk < 1.85 && ball.z < 1.45;
+            const diveAct = use1v1Spread2
+              ? 'gk_1v1_spread'
+              : ((ball.z >= 0.85 && dyGk < 1.6) ? 'jump_save' : (saveDirSign > 0 ? 'dive_r' : 'dive_l'));
             defGk.saveAnimTicks = 4;
             defGk.saveAnimAct = diveAct;
             defGk.act = diveAct;
@@ -2064,7 +2071,7 @@
             continue;
           }
           if (p.actAnimTicks > 0 && p.actAnimName) {
-            if (p.actAnimName === 'slide_tackle') {
+            if (p.actAnimName === 'slide_tackle' || p.actAnimName === 'block_lunge') {
               p.vx *= 0.78;
               p.vy *= 0.78;
               p.x = clamp(p.x + p.vx * DT, 1.5, PITCH_W - 1.5);
@@ -2250,8 +2257,8 @@
               const blockProb = clamp(baseBlockProb + (blkDef - 70) * 0.004 + (Number(taker.skillMods && taker.skillMods.blockBonus) || 0) * 1.4, 0.25, 0.72);
               if (rng() < blockProb) {
                 const defDir = taker.side === 'home' ? 1 : -1;
-                taker.act = 'slide_tackle';
-                taker.actAnimName = 'slide_tackle';
+                taker.act = 'block_lunge';
+                taker.actAnimName = 'block_lunge';
                 taker.skillAct = 'block_lunge';
                 taker.actAnimTicks = 3;
                 taker.kickCooldown = 0.7;
@@ -2327,6 +2334,12 @@
                 }
               } else if (isPassLike && !taker.isGk && taker.side !== ball.lastTouchSide) {
                 stats[taker.side].interceptions += 1;
+                taker.act = 'intercept_stretch';
+                taker.actAnimName = 'intercept_stretch';
+                taker.actAnimTicks = 2;
+                const ibAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
+                taker.faceX = Math.cos(ibAng);
+                taker.faceY = Math.sin(ibAng);
               }
               ball.holderId = taker.id;
               ball.lastTouchSide = taker.side;
@@ -2523,6 +2536,7 @@
         skinColor: app ? app.skinColor : undefined,
         hairColor: app ? app.hairColor : undefined,
         isBald: app ? Boolean(app.isBald) : false,
+        preferredFoot: (app && app.preferredFoot) ? app.preferredFoot : 'Right',
         x,
         y,
         vx: (x - px) / dt,
