@@ -7320,7 +7320,13 @@ function toRenderedPitchCoord(x, y) {
 function resolvePlayer3dAppearance(player) {
   let skinColor = '#d29462';
   let hairColor = '#1a1a1a';
+  let hairStyle = 'short';
+  let facialHair = 'none';
+  let accessories = 'none';
+  let browStyle = 'normal';
   let isBald = false;
+  let bootColor = '#111827';
+  let heightScale = 1.0;
   if (player) {
     const ad = (typeof ensurePlayerAvatarData === 'function')
       ? ensurePlayerAvatarData(player)
@@ -7334,12 +7340,29 @@ function resolvePlayer3dAppearance(player) {
         const hp = findHairPalette(ad.hairColor);
         if (hp && hp.base) hairColor = hp.base;
       }
-      if (ad.hairStyle === 'bald') {
+      if (ad.hairStyle) hairStyle = String(ad.hairStyle);
+      if (ad.facialHair) facialHair = String(ad.facialHair);
+      if (ad.accessories) accessories = String(ad.accessories);
+      if (ad.browStyle) browStyle = String(ad.browStyle);
+      if (hairStyle === 'bald') {
         isBald = true;
       }
     }
+    const seedStr = String(player.id || player.name || player.squadNumber || 'p');
+    let h = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const hu = h >>> 0;
+    const bootPalette = ['#111827', '#111827', '#f8fafc', '#ef4444', '#2563eb', '#eab308', '#10b981', '#f97316', '#ec4899'];
+    bootColor = bootPalette[hu % bootPalette.length];
+    const pos = String(player.pos || '').toUpperCase();
+    const posBias = (pos === 'GK' || pos === 'CB') ? 0.032 : (pos === 'CF' || pos === 'ST' || pos === 'DM' ? 0.014 : ((pos === 'LW' || pos === 'RW' || pos === 'AM' || pos === 'LM' || pos === 'RM') ? -0.018 : 0));
+    const jitter = (((hu >>> 8) % 100) / 100 - 0.5) * 0.055;
+    heightScale = Math.max(0.94, Math.min(1.06, Number((1.0 + posBias + jitter).toFixed(3))));
   }
-  return { skinColor, hairColor, isBald };
+  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, heightScale, isBald };
 }
 
 /**
@@ -7388,6 +7411,12 @@ function buildTrophyLiftPayload(club) {
       isCaptain: Boolean(captainId && p && p.id === captainId),
       skinColor: app.skinColor,
       hairColor: app.hairColor,
+      hairStyle: app.hairStyle,
+      facialHair: app.facialHair,
+      accessories: app.accessories,
+      browStyle: app.browStyle,
+      bootColor: app.bootColor,
+      heightScale: app.heightScale,
       isBald: Boolean(app.isBald)
     };
   });
@@ -14080,6 +14109,12 @@ function playSimPitchMatchOn3d(options = {}) {
       name: shortName || `P${idx + 1}`,
       skinColor: app.skinColor,
       hairColor: app.hairColor,
+      hairStyle: app.hairStyle,
+      facialHair: app.facialHair,
+      accessories: app.accessories,
+      browStyle: app.browStyle,
+      bootColor: app.bootColor,
+      heightScale: app.heightScale,
       isBald: Boolean(app.isBald),
       preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
     };
@@ -14409,6 +14444,12 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].name = inName;
           appList[slotIdx].skinColor = inApp.skinColor;
           appList[slotIdx].hairColor = inApp.hairColor;
+          appList[slotIdx].hairStyle = inApp.hairStyle;
+          appList[slotIdx].facialHair = inApp.facialHair;
+          appList[slotIdx].accessories = inApp.accessories;
+          appList[slotIdx].browStyle = inApp.browStyle;
+          appList[slotIdx].bootColor = inApp.bootColor;
+          appList[slotIdx].heightScale = inApp.heightScale;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
           appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
@@ -14417,6 +14458,12 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].name = inName;
           vfList[slotIdx].skinColor = inApp.skinColor;
           vfList[slotIdx].hairColor = inApp.hairColor;
+          vfList[slotIdx].hairStyle = inApp.hairStyle;
+          vfList[slotIdx].facialHair = inApp.facialHair;
+          vfList[slotIdx].accessories = inApp.accessories;
+          vfList[slotIdx].browStyle = inApp.browStyle;
+          vfList[slotIdx].bootColor = inApp.bootColor;
+          vfList[slotIdx].heightScale = inApp.heightScale;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
           vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
@@ -15210,20 +15257,85 @@ function playSimPitchMatchOn3d(options = {}) {
       const signFlip = isSecondHalfFrame ? -1 : 1;
       const b0 = curFrame.ball;
       const b1 = nextFrame.ball || b0;
+      const prevFrame = frameIdx > 0 ? simResult.frames[frameIdx - 1] : null;
+      const next2Frame = (nextIdx + 1 < simResult.frames.length) ? simResult.frames[nextIdx + 1] : null;
       const isKickReleaseStep = Boolean(curFrame.holderId != null && nextFrame.holderId == null);
       if (reusableVf.ball && b0) {
-        const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
-        const bAlpha = ballStepDist > 6.5 ? 0 : (isKickReleaseStep && ballStepDist > 1.0 ? Math.pow(alpha, 2.4) : alpha);
-        const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
-        const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
+        const dx1 = b1[0] - b0[0];
+        const dy1 = b1[1] - b0[1];
+        const ballStepDist = Math.hypot(dx1, dy1);
+        const isBallTeleport = ballStepDist > 18.0;
+        let interpX = b0[0];
+        let interpY = b0[1];
+        let instVx = 0;
+        let instVy = 0;
+        let rawBz = Math.max(0, b0[2] || 0);
+        if (!isBallTeleport && nextIdx > frameIdx) {
+          const u = alpha;
+          const bPrev = prevFrame && prevFrame.ball;
+          const bNext = next2Frame && next2Frame.ball;
+          const isFlyingSeg = (curFrame.holderId == null || isKickReleaseStep) && ballStepDist > 0.15;
+          if (isFlyingSeg) {
+            // 水平XY: 滑らかな曲線(Catmull-Rom Hermite)補間（急反射・バウンド・キック時は自動で直線端へフォールバックしオーバーシュートゼロ）
+            let mx0 = dx1, my0 = dy1;
+            if (bPrev && prevFrame.holderId == null && curFrame.holderId == null) {
+              const dx0 = b0[0] - bPrev[0], dy0 = b0[1] - bPrev[1];
+              const d0 = Math.hypot(dx0, dy0);
+              if (d0 > 0.15 && d0 <= 18.0) {
+                const cos0 = (dx0 * dx1 + dy0 * dy1) / (d0 * ballStepDist);
+                if (cos0 > 0.45 && Math.abs(ballStepDist - d0) < Math.max(2.8, ballStepDist * 0.65)) {
+                  mx0 = 0.5 * (dx0 + dx1);
+                  my0 = 0.5 * (dy0 + dy1);
+                }
+              }
+            }
+            let mx1 = dx1, my1 = dy1;
+            if (bNext && nextFrame.holderId == null) {
+              const dx2 = bNext[0] - b1[0], dy2 = bNext[1] - b1[1];
+              const d2 = Math.hypot(dx2, dy2);
+              if (d2 > 0.15 && d2 <= 18.0) {
+                const cos1 = (dx1 * dx2 + dy1 * dy2) / (ballStepDist * d2);
+                if (cos1 > 0.45 && Math.abs(d2 - ballStepDist) < Math.max(2.8, ballStepDist * 0.65)) {
+                  mx1 = 0.5 * (dx1 + dx2);
+                  my1 = 0.5 * (dy1 + dy2);
+                }
+              }
+            }
+            const u2 = u * u, u3 = u2 * u;
+            const h00 = 2 * u3 - 3 * u2 + 1;
+            const h10 = u3 - 2 * u2 + u;
+            const h01 = -2 * u3 + 3 * u2;
+            const h11 = u3 - u2;
+            interpX = h00 * b0[0] + h10 * mx0 + h01 * b1[0] + h11 * mx1;
+            interpY = h00 * b0[1] + h10 * my0 + h01 * b1[1] + h11 * my1;
+            const dh00 = 6 * u2 - 6 * u;
+            const dh10 = 3 * u2 - 4 * u + 1;
+            const dh01 = -6 * u2 + 6 * u;
+            const dh11 = 3 * u2 - 2 * u;
+            instVx = (dh00 * b0[0] + dh10 * mx0 + dh01 * b1[0] + dh11 * mx1) / dtStep;
+            instVy = (dh00 * b0[1] + dh10 * my0 + dh01 * b1[1] + dh11 * my1) / dtStep;
+          } else {
+            interpX = b0[0] + dx1 * u;
+            interpY = b0[1] + dy1 * u;
+            instVx = dx1 / dtStep;
+            instVy = dy1 / dtStep;
+          }
+          // 高さZ: 空中飛行時は重力放物線 (0.5 * g * dt^2 * u * (1 - u)) を加算して離散的な折れ線を完全解消
+          const z0 = Math.max(0, b0[2] || 0);
+          const z1 = Math.max(0, b1[2] || 0);
+          const airArch = (z0 > 0.03 || z1 > 0.03) ? (0.5 * 9.8 * dtStep * dtStep * u * (1 - u)) : 0;
+          rawBz = Math.max(0, z0 + (z1 - z0) * u + airArch);
+        }
+        const rawBx = Math.max(-6, Math.min(106, (interpX / pitchW) * 100));
+        const rawBy = Math.max(-5, Math.min(105, (interpY / pitchH) * 100));
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-        const rawBz = Math.max(0, (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha);
         reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
-        reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !(isKickReleaseStep && alpha > 0.58));
+        reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !isKickReleaseStep);
+        reusableVf.ball.isTeleport = isBallTeleport;
         reusableVf.ball.showTrail = false;
-        reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
-        reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
+        reusableVf.ball.vx = isBallTeleport ? 0 : (instVx / pitchW) * 100 * signFlip;
+        reusableVf.ball.vy = isBallTeleport ? 0 : (instVy / pitchH) * 100 * signFlip;
         reusableVf.ball.spin = (b0.length >= 4 && b0[3] != null) ? Number(b0[3]) : 0;
         if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
         reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
@@ -15240,6 +15352,7 @@ function playSimPitchMatchOn3d(options = {}) {
             const pObj = list[i];
             const p0 = curFrame.p[idx];
             const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
+            const p2 = (next2Frame && next2Frame.p && next2Frame.p[idx]) || p1;
             if (pObj && p0) {
               const pStepDist = Math.hypot((p1[0] - p0[0]), (p1[1] - p0[1]));
               const pAlpha = pStepDist > 6.5 ? 0 : alpha;
@@ -15251,22 +15364,31 @@ function playSimPitchMatchOn3d(options = {}) {
               pObj.vy = pStepDist > 6.5 ? 0 : (((p1[1] - p0[1]) / dtStep) / pitchH) * 100 * signFlip;
               const curAct = p0[2] || 'idle';
               const nextAct = (p1 && p1[2]) ? p1[2] : 'idle';
-              const doWindup = !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5 && alpha > 0.12;
-              pObj.act = curAct;
-              pObj.preKickAct = doWindup ? nextAct : null;
-              pObj.preKickAlpha = doWindup ? Math.min(1, (alpha - 0.12) / 0.88) : 0;
-              if (p0.length >= 5 && p0[3] != null) {
-                pObj.faceX = p0[3] * signFlip;
-                pObj.faceY = p0[4] * signFlip;
-              } else if (doWindup && p1 && p1.length >= 5 && p1[3] != null) {
+              const next2Act = (p2 && p2[2]) ? p2[2] : 'idle';
+              const m = metaList && metaList[i];
+              const isKickingNow = isKickReleaseStep && Boolean(m && curFrame.holderId === m.id) && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5;
+              const doWindupNext = !isKickingNow && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5 && alpha > 0.12;
+              const doWindup2 = !isKickingNow && !doWindupNext && !isStrikeAct(curAct) && !isStrikeAct(nextAct) && isStrikeAct(next2Act) && Boolean(m && curFrame.holderId === m.id) && pStepDist <= 6.5 && alpha > 0.25;
+              pObj.act = isKickingNow ? nextAct : curAct;
+              pObj.preKickAct = doWindupNext ? nextAct : (doWindup2 ? next2Act : null);
+              pObj.preKickAlpha = doWindupNext ? Math.min(1, (alpha - 0.12) / 0.88) : (doWindup2 ? Math.min(1, (alpha - 0.25) / 0.75) : 0);
+              if (isKickingNow && p1 && p1.length >= 5 && p1[3] != null) {
                 pObj.faceX = p1[3] * signFlip;
                 pObj.faceY = p1[4] * signFlip;
+              } else if (p0.length >= 5 && p0[3] != null) {
+                pObj.faceX = p0[3] * signFlip;
+                pObj.faceY = p0[4] * signFlip;
+              } else if (doWindupNext && p1 && p1.length >= 5 && p1[3] != null) {
+                pObj.faceX = p1[3] * signFlip;
+                pObj.faceY = p1[4] * signFlip;
+              } else if (doWindup2 && p2 && p2.length >= 5 && p2[3] != null) {
+                pObj.faceX = p2[3] * signFlip;
+                pObj.faceY = p2[4] * signFlip;
               } else {
                 pObj.faceX = null;
                 pObj.faceY = null;
               }
-              const m = metaList && metaList[i];
-              pObj.isActive = Boolean(m && curFrame.holderId === m.id);
+              pObj.isActive = Boolean(m && curFrame.holderId === m.id && !isKickReleaseStep);
             }
           }
         };

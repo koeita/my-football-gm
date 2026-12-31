@@ -1123,93 +1123,224 @@ const Stadium3DViewer = (() => {
   }
 
   let cachedPlayerFaceTexture = null;
-  function ensurePlayerFaceTexture(THREE) {
-    if (cachedPlayerFaceTexture) return cachedPlayerFaceTexture;
+  const cachedPlayerFaceMatMap = new Map();
+
+  function getPlayerFaceMaterial(THREE, facialHair = 'none', hairHex = '#1a1a1a', browStyle = 'normal') {
+    const fh = String(facialHair || 'none');
+    const hc = parseSafeColor(hairHex, '#1a1a1a');
+    const bs = String(browStyle || 'normal');
+    const key = `${fh}|${hc}|${bs}`;
+    if (cachedPlayerFaceMatMap.has(key)) return cachedPlayerFaceMatMap.get(key);
     if (typeof document === 'undefined') return null;
+
     const canvas = document.createElement('canvas');
-    canvas.width = 96;
-    canvas.height = 64;
+    canvas.width = 128;
+    canvas.height = 88;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.clearRect(0, 0, 96, 64);
+    ctx.clearRect(0, 0, 128, 88);
 
-    // 眉（凛々しいスポーツゲーム調）
-    ctx.fillStyle = 'rgba(26, 20, 16, 0.88)';
-    ctx.fillRect(22, 16, 17, 4);
-    ctx.fillRect(57, 16, 17, 4);
+    // 眉（選手の髪色＆browStyle反映）
+    const browThick = bs === 'thick' ? 5.6 : (bs === 'thin' ? 3.2 : 4.4);
+    ctx.strokeStyle = hc;
+    ctx.globalAlpha = 0.90;
+    ctx.lineWidth = browThick;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (bs === 'angled') {
+      ctx.moveTo(27, 22); ctx.lineTo(49, 25);
+      ctx.moveTo(101, 22); ctx.lineTo(79, 25);
+    } else {
+      ctx.moveTo(27, 23); ctx.quadraticCurveTo(38, 20, 49, 23);
+      ctx.moveTo(79, 23); ctx.quadraticCurveTo(90, 20, 101, 23);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
 
-    // 目（白目ベースは控えめにし、くっきり黒目＋小さな光）
-    ctx.fillStyle = '#141418';
+    // 目（すっきり白目＋黒目＋ハイライトで俯瞰・寄りどちらでも映える表情）
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.beginPath();
-    ctx.ellipse(31, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
-    ctx.ellipse(65, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.beginPath();
-    ctx.arc(33.2, 26.2, 2.2, 0, Math.PI * 2);
-    ctx.arc(67.2, 26.2, 2.2, 0, Math.PI * 2);
+    ctx.ellipse(41, 37, 8.6, 6.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(87, 37, 8.6, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // ごく薄い頬
-    ctx.fillStyle = 'rgba(224, 128, 114, 0.22)';
+    ctx.fillStyle = '#14151a';
     ctx.beginPath();
-    ctx.ellipse(19, 39, 6, 3.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(77, 39, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(41.5, 37.2, 5.4, 5.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(86.5, 37.2, 5.4, 5.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // さりげない鼻影と口元
-    ctx.fillStyle = 'rgba(72, 42, 28, 0.26)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.beginPath();
-    ctx.arc(48, 39, 2.1, 0, Math.PI * 2);
+    ctx.arc(43.4, 34.8, 1.9, 0, Math.PI * 2);
+    ctx.arc(88.4, 34.8, 1.9, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(72, 36, 28, 0.78)';
+
+    // さりげない鼻筋と頬の血色
+    ctx.fillStyle = 'rgba(218, 122, 108, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(27, 49, 7.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(101, 49, 7.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(68, 38, 24, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(64, 49, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 口元
+    ctx.strokeStyle = 'rgba(72, 34, 26, 0.80)';
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(48, 44, 7.5, Math.PI * 0.16, Math.PI * 0.84, false);
+    ctx.arc(64, 57, 8.5, Math.PI * 0.16, Math.PI * 0.84, false);
     ctx.stroke();
 
-    const tex = new THREE.CanvasTexture(canvas);
-    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
-      tex.encoding = THREE.sRGBEncoding;
+    // ヒゲ（avatar.js の facialHair 6種に連動）
+    if (fh !== 'none') {
+      ctx.fillStyle = hc;
+      ctx.strokeStyle = hc;
+      if (fh === 'stubble') {
+        ctx.globalAlpha = 0.26;
+        ctx.beginPath();
+        ctx.arc(64, 56, 28, Math.PI * 0.08, Math.PI * 0.92, false);
+        ctx.lineTo(42, 62);
+        ctx.quadraticCurveTo(64, 70, 86, 62);
+        ctx.closePath();
+        ctx.fill();
+      } else if (fh === 'mustache') {
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.moveTo(47, 57);
+        ctx.quadraticCurveTo(64, 51, 81, 57);
+        ctx.quadraticCurveTo(64, 59, 47, 57);
+        ctx.fill();
+      } else if (fh === 'goatee') {
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.moveTo(49, 57);
+        ctx.quadraticCurveTo(64, 52, 79, 57);
+        ctx.quadraticCurveTo(64, 59, 49, 57);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(64, 73, 12.5, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fh === 'beard' || fh === 'full_beard') {
+        const isFull = fh === 'full_beard';
+        ctx.globalAlpha = isFull ? 0.92 : 0.82;
+        ctx.beginPath();
+        ctx.moveTo(31, isFull ? 48 : 54);
+        ctx.quadraticCurveTo(33, 79, 64, isFull ? 85 : 81);
+        ctx.quadraticCurveTo(95, 79, 97, isFull ? 48 : 54);
+        ctx.lineTo(88, isFull ? 54 : 58);
+        ctx.quadraticCurveTo(85, 72, 64, 73);
+        ctx.quadraticCurveTo(43, 72, 40, 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(47, 57);
+        ctx.quadraticCurveTo(64, 52, 81, 57);
+        ctx.quadraticCurveTo(64, 60, 47, 57);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1.0;
     }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    else if ('encoding' in tex && THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
-    cachedPlayerFaceTexture = tex;
-    return tex;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.04 });
+    cachedPlayerFaceMatMap.set(key, mat);
+    if (fh === 'none' && !cachedPlayerFaceTexture) cachedPlayerFaceTexture = tex;
+    return mat;
+  }
+
+  function ensurePlayerFaceTexture(THREE) {
+    if (cachedPlayerFaceTexture) return cachedPlayerFaceTexture;
+    getPlayerFaceMaterial(THREE, 'none', '#1a1a1a', 'normal');
+    return cachedPlayerFaceTexture;
   }
 
   function createMiniPlayerRigParts(THREE) {
-    const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
-    const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
-    const thighGeo = new THREE.CylinderGeometry(0.025, 0.021, 0.068, 7);
+    const torsoGeo = new THREE.CylinderGeometry(0.068, 0.054, 0.146, 12);
+    const collarGeo = new THREE.TorusGeometry(0.031, 0.0075, 6, 14);
+    collarGeo.rotateX(Math.PI / 2);
+    const shortsGeo = new THREE.CylinderGeometry(0.057, 0.062, 0.058, 12);
+    const thighGeo = new THREE.CylinderGeometry(0.025, 0.0205, 0.068, 8);
     thighGeo.translate(0, -0.034, 0);
-    const shinGeo = new THREE.CylinderGeometry(0.020, 0.017, 0.064, 7);
+    const shinGeo = new THREE.CylinderGeometry(0.020, 0.0165, 0.064, 8);
     shinGeo.translate(0, -0.032, 0);
-    const bootGeo = new THREE.BoxGeometry(0.034, 0.022, 0.058);
-    bootGeo.translate(0, -0.011, 0.012);
-    const sleeveGeo = new THREE.CylinderGeometry(0.021, 0.019, 0.052, 7);
+    const sockTrimGeo = new THREE.CylinderGeometry(0.0212, 0.0206, 0.011, 8);
+    sockTrimGeo.translate(0, -0.006, 0);
+
+    // 丸みのある立体スパイク（箱型を廃止し、かかと球＋つま先テーパー＋薄底ソールで構成）
+    const bootHeelGeo = new THREE.SphereGeometry(0.0165, 10, 8);
+    bootHeelGeo.scale(1.0, 0.72, 1.15);
+    bootHeelGeo.translate(0, -0.011, -0.004);
+    const bootToeGeo = new THREE.SphereGeometry(0.016, 10, 8);
+    bootToeGeo.scale(0.95, 0.62, 1.65);
+    bootToeGeo.translate(0, -0.012, 0.020);
+    const bootSoleGeo = new THREE.CylinderGeometry(0.0155, 0.0155, 0.0045, 8);
+    bootSoleGeo.scale(0.98, 1.0, 1.95);
+    bootSoleGeo.translate(0, -0.021, 0.010);
+
+    const shoulderGeo = new THREE.SphereGeometry(0.0225, 10, 8);
+    const sleeveGeo = new THREE.CylinderGeometry(0.021, 0.0185, 0.052, 8);
     sleeveGeo.translate(0, -0.026, 0);
-    const foreArmGeo = new THREE.CylinderGeometry(0.016, 0.014, 0.072, 7);
+    const cuffGeo = new THREE.CylinderGeometry(0.0195, 0.0192, 0.0085, 8);
+    cuffGeo.translate(0, -0.049, 0);
+    const foreArmGeo = new THREE.CylinderGeometry(0.0155, 0.0135, 0.070, 8);
     foreArmGeo.translate(0, -0.034, 0);
-    const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
-    gloveGeo.translate(0, -0.074, 0.004);
-    const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    const handGeo = new THREE.SphereGeometry(0.0135, 8, 6);
+    handGeo.translate(0, -0.068, 0.002);
+    const gloveGeo = new THREE.SphereGeometry(0.019, 10, 8);
+    gloveGeo.scale(0.92, 1.05, 1.18);
+    gloveGeo.translate(0, -0.072, 0.005);
+
+    const neckGeo = new THREE.CylinderGeometry(0.023, 0.027, 0.032, 10);
+    const headGeo = new THREE.SphereGeometry(0.062, 16, 12);
+    const earGeo = new THREE.SphereGeometry(0.0125, 8, 6);
+    earGeo.scale(0.65, 1.12, 0.82);
     // 顔デカール球面パッチ（Three.js SphereGeometry は phi=PI/2 が +Z 正面）
-    const faceGeo = new THREE.SphereGeometry(0.0638, 10, 6, Math.PI * 0.24, Math.PI * 0.52, Math.PI * 0.34, Math.PI * 0.40);
-    const faceTex = ensurePlayerFaceTexture(THREE);
-    const faceMat = faceTex
-      ? new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false, alphaTest: 0.04 })
-      : null;
-    const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    const hairTopSpikeGeo = new THREE.BoxGeometry(0.056, 0.028, 0.062);
-    hairTopSpikeGeo.translate(0, 0.058, 0.012);
-    hairTopSpikeGeo.rotateX(-0.22);
-    const hairFringeGeo = new THREE.BoxGeometry(0.088, 0.022, 0.034);
-    hairFringeGeo.translate(0.008, 0.038, 0.044);
-    hairFringeGeo.rotateZ(-0.14);
-    const hairBackGeo = new THREE.SphereGeometry(0.056, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.72);
-    hairBackGeo.scale(1.04, 1.06, 0.85);
-    hairBackGeo.translate(0, -0.012, -0.026);
+    const faceGeo = new THREE.SphereGeometry(0.0636, 14, 10, Math.PI * 0.22, Math.PI * 0.56, Math.PI * 0.30, Math.PI * 0.50);
+    const faceMat = getPlayerFaceMaterial(THREE, 'none', '#1a1a1a', 'normal');
+
+    // 全15種の立体ヘアスタイル用共有ジオメトリ（箱パーツを完全撤廃し滑らかな球・円柱・円錐で構成）
+    // SphereGeometry: phi=PI/2 が +Z(正面)、phi=1.5*PI が -Z(後頭部)
+    // CylinderGeometry: theta=0 が +Z(正面)、theta=PI が -Z(後頭部)
+    const capFull = new THREE.SphereGeometry(0.0655, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const capLow = new THREE.SphereGeometry(0.0636, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const capHigh = new THREE.SphereGeometry(0.065, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
+    const backShell = new THREE.SphereGeometry(0.0652, 14, 10, Math.PI * 0.78, Math.PI * 1.44, Math.PI * 0.34, Math.PI * 0.38);
+    const puffS = new THREE.SphereGeometry(0.024, 10, 8);
+    const puffM = new THREE.SphereGeometry(0.030, 10, 8);
+    const puffL = new THREE.SphereGeometry(0.044, 12, 10);
+    const afroMain = new THREE.SphereGeometry(0.079, 14, 12);
+    afroMain.scale(1.04, 0.92, 1.02);
+    const spikeCone = new THREE.ConeGeometry(0.0155, 0.036, 7);
+    const mohawkPuff = new THREE.SphereGeometry(0.019, 8, 7);
+    mohawkPuff.scale(0.62, 1.25, 1.15);
+    const dreadLock = new THREE.CylinderGeometry(0.0082, 0.0072, 0.076, 6);
+    const cornrowRidge = new THREE.CylinderGeometry(0.0085, 0.0085, 0.095, 7);
+    cornrowRidge.rotateX(Math.PI / 2);
+    const waveLock = new THREE.SphereGeometry(0.029, 10, 8);
+    waveLock.scale(1.18, 0.62, 0.85);
+    const longBack = new THREE.CylinderGeometry(0.056, 0.063, 0.092, 12, 1, false, Math.PI * 0.38, Math.PI * 1.24);
+    const sideCurtain = new THREE.SphereGeometry(0.024, 10, 8);
+    sideCurtain.scale(0.72, 1.45, 0.85);
+    const ponytailTail = new THREE.ConeGeometry(0.022, 0.088, 9);
+    ponytailTail.rotateX(-Math.PI * 0.82); // 根元が結び目側、先端が後ろ下(-Y,-Z)へ垂れる向き
+    const hairTieGeo = new THREE.TorusGeometry(0.016, 0.005, 6, 12);
+    const headbandGeo = new THREE.TorusGeometry(0.0638, 0.0072, 6, 18);
+    headbandGeo.rotateX(Math.PI / 2);
+
+    const hairGeos = {
+      capFull, capLow, capHigh, backShell,
+      puffS, puffM, puffL, afroMain,
+      spikeCone, mohawkPuff, dreadLock, cornrowRidge,
+      waveLock, longBack, sideCurtain, ponytailTail, hairTieGeo
+    };
+
     const armbandGeo = new THREE.CylinderGeometry(0.0235, 0.0225, 0.018, 8);
     armbandGeo.translate(0, -0.032, 0);
     const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
@@ -1218,13 +1349,150 @@ const Stadium3DViewer = (() => {
     const contactTex = ensureContactShadowTexture(THREE);
     const contactGeo = new THREE.PlaneGeometry(0.42, 0.42);
     contactGeo.rotateX(-Math.PI / 2);
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.16 });
-    const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, metalness: 0.08 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.18 });
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.60, metalness: 0.05 });
+    const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.50, metalness: 0.10 });
+    const hairTieMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.70, metalness: 0.05 });
+    const headbandMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.62, metalness: 0.04 });
+
     return {
-      torsoGeo, shortsGeo, thighGeo, shinGeo, bootGeo, sleeveGeo, foreArmGeo, gloveGeo,
-      headGeo, faceGeo, faceMat, hairGeo, hairTopSpikeGeo, hairFringeGeo, hairBackGeo,
-      armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
+      torsoGeo, collarGeo, shortsGeo, thighGeo, shinGeo, sockTrimGeo,
+      bootHeelGeo, bootToeGeo, bootSoleGeo,
+      shoulderGeo, sleeveGeo, cuffGeo, foreArmGeo, handGeo, gloveGeo,
+      neckGeo, headGeo, earGeo, faceGeo, faceMat,
+      hairGeos, headbandGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo,
+      bootMat, soleMat, armbandMat, hairTieMat, headbandMat
     };
+  }
+
+  function buildPlayerHairStyleGroup(THREE, parts, styleKey, hairMat) {
+    const g = new THREE.Group();
+    const hg = parts && parts.hairGeos;
+    if (!hg) return g;
+    const st = String(styleKey || 'short');
+    if (st === 'bald') {
+      g.visible = false;
+      return g;
+    }
+    const meshes = [];
+    const addM = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, customMat = null) => {
+      const m = new THREE.Mesh(geo, customMat || hairMat);
+      m.position.set(x, y, z);
+      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+      if (sx !== 1 || sy !== 1 || sz !== 1) m.scale.set(sx, sy, sz);
+      g.add(m);
+      if (!customMat) meshes.push(m);
+      return m;
+    };
+
+    if (st === 'buzz') {
+      addM(hg.capLow, 0, 0.001, 0);
+      addM(hg.backShell, 0, -0.002, -0.001, 0, 0, 0, 0.985, 0.96, 0.985);
+    } else if (st === 'fade') {
+      addM(hg.capHigh, 0, 0.005, 0, 0, 0, 0, 0.98, 1.02, 0.99);
+      addM(hg.puffL, 0, 0.044, 0.005, 0, 0, 0, 1.18, 0.56, 1.24);
+      addM(hg.waveLock, 0, 0.046, 0.030, -0.18, 0, 0, 1.15, 0.65, 0.85);
+    } else if (st === 'spiky') {
+      addM(hg.capFull, 0, 0.002, 0);
+      addM(hg.backShell, 0, -0.004, -0.002);
+      const spikes = [
+        [0, 0.072, 0.018, 0.34, 0, 0, 1.05, 1.18, 1.05],
+        [-0.022, 0.068, 0.012, 0.25, 0, 0.32, 0.95, 1.05, 0.95],
+        [0.022, 0.068, 0.012, 0.25, 0, -0.32, 0.95, 1.05, 0.95],
+        [0, 0.070, -0.014, -0.22, 0, 0, 1.0, 1.08, 1.0],
+        [-0.028, 0.060, -0.012, -0.16, 0, 0.45, 0.9, 0.95, 0.9],
+        [0.028, 0.060, -0.012, -0.16, 0, -0.45, 0.9, 0.95, 0.9],
+        [0, 0.060, 0.042, 0.55, 0, 0, 1.1, 0.92, 0.9]
+      ];
+      for (const s of spikes) addM(hg.spikeCone, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
+    } else if (st === 'perm') {
+      addM(hg.capFull, 0, 0.003, 0);
+      addM(hg.backShell, 0, -0.004, -0.002);
+      const curls = [
+        [0, 0.060, 0.012, 1.15], [-0.032, 0.052, 0.024, 1.0], [0.032, 0.052, 0.024, 1.0],
+        [-0.046, 0.036, 0.004, 0.95], [0.046, 0.036, 0.004, 0.95],
+        [-0.024, 0.056, -0.026, 1.05], [0.024, 0.056, -0.026, 1.05],
+        [0, 0.044, 0.046, 0.92], [-0.036, 0.032, -0.038, 0.95], [0.036, 0.032, -0.038, 0.95],
+        [0, 0.030, -0.050, 1.0]
+      ];
+      for (const c of curls) addM(hg.puffS, c[0], c[1], c[2], 0, 0, 0, c[3], c[3], c[3]);
+    } else if (st === 'afro') {
+      addM(hg.afroMain, 0, 0.024, -0.006);
+      const puffs = [
+        [-0.052, 0.046, 0.010], [0.052, 0.046, 0.010],
+        [-0.038, 0.068, -0.016], [0.038, 0.068, -0.016],
+        [0, 0.078, 0.008], [0, 0.058, -0.052],
+        [-0.058, 0.016, -0.026], [0.058, 0.016, -0.026]
+      ];
+      for (const pf of puffs) addM(hg.puffM, pf[0], pf[1], pf[2], 0, 0, 0, 1.05, 0.98, 1.05);
+    } else if (st === 'dreads') {
+      addM(hg.capFull, 0, 0.004, 0);
+      const locks = [
+        [-0.054, 0.002, 0.018, 0.08, 0, 0.24], [0.054, 0.002, 0.018, 0.08, 0, -0.24],
+        [-0.060, -0.004, -0.008, -0.06, 0, 0.22], [0.060, -0.004, -0.008, -0.06, 0, -0.22],
+        [-0.046, -0.008, -0.038, -0.20, 0, 0.14], [0.046, -0.008, -0.038, -0.20, 0, -0.14],
+        [-0.022, -0.010, -0.056, -0.26, 0, 0.05], [0.022, -0.010, -0.056, -0.26, 0, -0.05],
+        [0, -0.012, -0.060, -0.28, 0, 0],
+        [-0.022, 0.048, 0.034, 0.45, 0, 0.28], [0.022, 0.048, 0.034, 0.45, 0, -0.28]
+      ];
+      for (const lk of locks) addM(hg.dreadLock, lk[0], lk[1], lk[2], lk[3], lk[4], lk[5]);
+    } else if (st === 'cornrows') {
+      addM(hg.capLow, 0, 0.001, 0);
+      const xs = [-0.034, -0.017, 0, 0.017, 0.034];
+      for (const rx of xs) {
+        const yOff = 0.059 - Math.abs(rx) * 0.28;
+        addM(hg.cornrowRidge, rx, yOff, -0.004, 0.12, 0, 0, 1.0, 1.0, 1.0);
+      }
+      addM(hg.backShell, 0, -0.004, -0.002);
+    } else if (st === 'centerpart') {
+      addM(hg.capFull, 0, 0.003, 0);
+      addM(hg.backShell, 0, -0.005, -0.002);
+      addM(hg.waveLock, -0.028, 0.044, 0.036, 0.14, -0.28, 0.34, 0.96, 0.84, 0.92);
+      addM(hg.waveLock, 0.028, 0.044, 0.036, 0.14, 0.28, -0.34, 0.96, 0.84, 0.92);
+      addM(hg.puffM, -0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
+      addM(hg.puffM, 0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
+    } else if (st === 'sidepart') {
+      addM(hg.capFull, 0, 0.002, 0);
+      addM(hg.backShell, 0, -0.004, -0.002);
+      addM(hg.waveLock, 0.012, 0.050, 0.028, 0.08, 0.20, -0.20, 1.32, 0.78, 1.02);
+      addM(hg.puffM, -0.010, 0.050, -0.006, 0, 0, 0, 1.35, 0.68, 1.20);
+    } else if (st === 'slickback') {
+      addM(hg.capFull, 0, 0.003, -0.002);
+      addM(hg.backShell, 0, -0.004, -0.004);
+      addM(hg.puffL, 0, 0.042, -0.010, -0.18, 0, 0, 1.15, 0.68, 1.38);
+      addM(hg.waveLock, 0, 0.052, 0.020, -0.28, 0, 0, 1.12, 0.62, 1.05);
+    } else if (st === 'long') {
+      addM(hg.capFull, 0, 0.003, 0);
+      addM(hg.longBack, 0, -0.026, -0.006);
+      addM(hg.puffM, -0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
+      addM(hg.puffM, 0, -0.056, -0.054, 0, 0, 0, 1.05, 0.92, 0.82);
+      addM(hg.puffM, 0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
+      addM(hg.sideCurtain, -0.052, -0.008, 0.008, 0, 0, 0.10);
+      addM(hg.sideCurtain, 0.052, -0.008, 0.008, 0, 0, -0.10);
+      addM(hg.waveLock, -0.024, 0.044, 0.036, 0.12, -0.22, 0.24, 0.90, 0.72, 0.85);
+      addM(hg.waveLock, 0.024, 0.044, 0.036, 0.12, 0.22, -0.24, 0.90, 0.72, 0.85);
+    } else if (st === 'mohawk') {
+      addM(hg.capLow, 0, 0.000, 0, 0, 0, 0, 0.985, 0.98, 0.985);
+      const crest = [
+        [0, 0.068, 0.030, 0.28], [0, 0.075, 0.010, 0.08],
+        [0, 0.074, -0.012, -0.12], [0, 0.064, -0.034, -0.35],
+        [0, 0.046, -0.052, -0.62]
+      ];
+      for (const cr of crest) addM(hg.mohawkPuff, cr[0], cr[1], cr[2], cr[3], 0, 0);
+    } else if (st === 'ponytail') {
+      addM(hg.capFull, 0, 0.002, 0);
+      addM(hg.backShell, 0, -0.004, -0.002);
+      addM(hg.hairTieGeo, 0, 0.012, -0.065, -0.28, 0, 0, 1, 1, 1, parts.hairTieMat);
+      addM(hg.ponytailTail, 0, -0.016, -0.082, 0, 0, 0);
+    } else {
+      // 'short' (クラシック短髪：丸みのある自然なボリューム＋柔らかな前髪＆襟足)
+      addM(hg.capFull, 0, 0.002, 0);
+      addM(hg.backShell, 0, -0.005, -0.002);
+      addM(hg.puffL, 0, 0.042, 0.006, 0, 0, 0, 1.18, 0.60, 1.24);
+      addM(hg.waveLock, 0.006, 0.044, 0.034, 0.10, 0.10, -0.08, 1.18, 0.66, 0.82);
+    }
+    g.userData.hairMeshes = meshes;
+    return g;
   }
 
   function createMiniPlayerMeshNode(THREE, parts, teamMats, opts = {}) {
@@ -1238,12 +1506,14 @@ const Stadium3DViewer = (() => {
     const initShortsMat = isGk ? teamMats.gkShorts : teamMats.fieldShorts;
     const initSleeveMat = isGk ? teamMats.gkSleeve : teamMats.fieldSleeve;
     const initSocksMat = isGk ? teamMats.gkSocks : teamMats.fieldSocks;
+    const initTrimMat = isGk ? teamMats.gkShorts : teamMats.fieldShorts;
     const initSkinMat = opts.skinMat;
     const initHairMat = opts.hairMat;
+    const initBootMat = opts.bootMat || parts.bootMat;
 
     const castShadow = Boolean(opts.castShadow);
     const shorts = new THREE.Mesh(parts.shortsGeo, initShortsMat);
-    shorts.scale.set(1.10, 1.0, 0.75);
+    shorts.scale.set(1.10, 1.0, 0.76);
     shorts.position.y = 0.146;
     shorts.castShadow = castShadow;
     rig.add(shorts);
@@ -1254,10 +1524,14 @@ const Stadium3DViewer = (() => {
     rig.add(upperBody);
 
     const torso = new THREE.Mesh(parts.torsoGeo, initBodyMat);
-    torso.scale.set(1.16, 1.0, 0.72);
+    torso.scale.set(1.16, 1.0, 0.74);
     torso.position.y = 0.074;
     torso.castShadow = castShadow;
     upperBody.add(torso);
+
+    const collar = new THREE.Mesh(parts.collarGeo, initTrimMat);
+    collar.position.y = 0.145;
+    upperBody.add(collar);
 
     let backNumMesh = null;
     let backNumMat = null;
@@ -1268,14 +1542,16 @@ const Stadium3DViewer = (() => {
         depthWrite: false
       });
       backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
-      backNumMesh.position.set(0, 0.078, -0.050);
+      backNumMesh.position.set(0, 0.078, -0.052);
       backNumMesh.rotation.y = Math.PI;
       backNumMesh.visible = Boolean(opts.backNumTex);
       upperBody.add(backNumMesh);
     }
 
     const shinMeshes = [];
+    const sockTrimMeshes = [];
     const thighMeshes = [];
+    const bootMeshes = [];
     const buildLegRig = (offsetX) => {
       const hip = new THREE.Group();
       hip.position.set(offsetX, 0.132, 0);
@@ -1291,9 +1567,20 @@ const Stadium3DViewer = (() => {
       shinMeshes.push(shin);
       knee.add(shin);
 
-      const boot = new THREE.Mesh(parts.bootGeo, parts.bootMat);
-      boot.position.set(0, -0.062, 0);
-      knee.add(boot);
+      const sockTrim = new THREE.Mesh(parts.sockTrimGeo, initTrimMat);
+      sockTrimMeshes.push(sockTrim);
+      knee.add(sockTrim);
+
+      const bootGroup = new THREE.Group();
+      bootGroup.position.set(0, -0.062, 0);
+      const bHeel = new THREE.Mesh(parts.bootHeelGeo, initBootMat);
+      const bToe = new THREE.Mesh(parts.bootToeGeo, initBootMat);
+      const bSole = new THREE.Mesh(parts.bootSoleGeo, parts.soleMat);
+      bootGroup.add(bHeel);
+      bootGroup.add(bToe);
+      bootGroup.add(bSole);
+      bootMeshes.push(bHeel, bToe);
+      knee.add(bootGroup);
 
       hip.add(knee);
       rig.add(hip);
@@ -1302,12 +1589,21 @@ const Stadium3DViewer = (() => {
     const leftLegRig = buildLegRig(-0.034);
     const rightLegRig = buildLegRig(0.034);
 
+    const shoulderMeshes = [];
+    const cuffMeshes = [];
+    const handMeshes = [];
     const buildArmRig = (offsetX, tiltZ, withArmband) => {
       const arm = new THREE.Group();
-      arm.position.set(offsetX, 0.132, 0);
+      arm.position.set(offsetX, 0.133, 0);
       arm.rotation.z = tiltZ;
+      const shoulder = new THREE.Mesh(parts.shoulderGeo, initSleeveMat);
+      shoulderMeshes.push(shoulder);
+      arm.add(shoulder);
       const sleeve = new THREE.Mesh(parts.sleeveGeo, initSleeveMat);
       arm.add(sleeve);
+      const cuff = new THREE.Mesh(parts.cuffGeo, initTrimMat);
+      cuffMeshes.push(cuff);
+      arm.add(cuff);
       if (withArmband) {
         const band = new THREE.Mesh(parts.armbandGeo, parts.armbandMat);
         arm.add(band);
@@ -1316,6 +1612,10 @@ const Stadium3DViewer = (() => {
       elbow.position.set(0, -0.052, 0);
       const foreArm = new THREE.Mesh(parts.foreArmGeo, isGk ? teamMats.gkSleeve : initSkinMat);
       elbow.add(foreArm);
+      const hand = new THREE.Mesh(parts.handGeo, initSkinMat);
+      hand.visible = !isGk;
+      handMeshes.push(hand);
+      elbow.add(hand);
       const glove = new THREE.Mesh(parts.gloveGeo, teamMats.gkGlove);
       glove.visible = isGk;
       elbow.add(glove);
@@ -1331,44 +1631,79 @@ const Stadium3DViewer = (() => {
     headGroup.rotation.order = 'YXZ';
     upperBody.add(headGroup);
 
+    const neck = new THREE.Mesh(parts.neckGeo, initSkinMat);
+    neck.position.y = 0.010;
+    headGroup.add(neck);
+
     const head = new THREE.Mesh(parts.headGeo, initSkinMat);
-    head.position.y = 0.054;
+    head.position.y = 0.058;
     head.castShadow = castShadow;
     headGroup.add(head);
 
-    if (parts.faceGeo && parts.faceMat) {
-      const faceMesh = new THREE.Mesh(parts.faceGeo, parts.faceMat);
-      faceMesh.position.y = 0.054;
-      headGroup.add(faceMesh);
+    const earL = new THREE.Mesh(parts.earGeo, initSkinMat);
+    earL.position.set(-0.058, 0.056, -0.002);
+    headGroup.add(earL);
+    const earR = new THREE.Mesh(parts.earGeo, initSkinMat);
+    earR.position.set(0.058, 0.056, -0.002);
+    headGroup.add(earR);
+
+    let faceMesh = null;
+    if (parts.faceGeo) {
+      const initFaceMat = opts.faceMat || parts.faceMat;
+      if (initFaceMat) {
+        faceMesh = new THREE.Mesh(parts.faceGeo, initFaceMat);
+        faceMesh.position.y = 0.058;
+        headGroup.add(faceMesh);
+      }
     }
 
-    const hairGroup = new THREE.Group();
-    hairGroup.position.y = 0.056;
-    const hairCap = new THREE.Mesh(parts.hairGeo, initHairMat);
-    hairGroup.add(hairCap);
-    const styleIdx = Math.abs(Number(opts.hairStyle || 0)) % 4;
-    let hairExtra = null;
-    if (styleIdx === 1 && parts.hairTopSpikeGeo) {
-      hairExtra = new THREE.Mesh(parts.hairTopSpikeGeo, initHairMat);
-      hairGroup.add(hairExtra);
-    } else if (styleIdx === 2 && parts.hairFringeGeo) {
-      hairExtra = new THREE.Mesh(parts.hairFringeGeo, initHairMat);
-      hairGroup.add(hairExtra);
-    } else if (styleIdx === 3 && parts.hairBackGeo) {
-      hairExtra = new THREE.Mesh(parts.hairBackGeo, initHairMat);
-      hairGroup.add(hairExtra);
-    }
-    hairGroup.visible = !opts.isBald;
-    headGroup.add(hairGroup);
-    const hair = {
-      get visible() { return hairGroup.visible; },
-      set visible(v) { hairGroup.visible = v; },
-      get material() { return hairCap.material; },
-      set material(m) {
-        hairCap.material = m;
-        if (hairExtra) hairExtra.material = m;
+    const headbandMesh = new THREE.Mesh(parts.headbandGeo, parts.headbandMat);
+    headbandMesh.position.set(0, 0.082, 0.002);
+    headbandMesh.rotation.x = Math.PI / 2 - 0.18;
+    headbandMesh.visible = (opts.accessories === 'band');
+    headGroup.add(headbandMesh);
+
+    const hairAnchor = new THREE.Group();
+    hairAnchor.position.y = 0.059;
+    headGroup.add(hairAnchor);
+
+    let curHairMat = initHairMat;
+    let curHairStyle = opts.isBald ? 'bald' : (typeof opts.hairStyle === 'string' ? opts.hairStyle : 'short');
+    let curHairSub = buildPlayerHairStyleGroup(THREE, parts, curHairStyle, curHairMat);
+    hairAnchor.add(curHairSub);
+    hairAnchor.visible = !opts.isBald && curHairStyle !== 'bald';
+
+    const setHairStyle = (nextStyle) => {
+      const st = String(nextStyle || 'short');
+      if (st === curHairStyle) return;
+      curHairStyle = st;
+      if (curHairSub && curHairSub.parent === hairAnchor) {
+        hairAnchor.remove(curHairSub);
       }
+      curHairSub = buildPlayerHairStyleGroup(THREE, parts, curHairStyle, curHairMat);
+      hairAnchor.add(curHairSub);
+      hairAnchor.visible = curHairStyle !== 'bald';
     };
+
+    const hair = {
+      get visible() { return hairAnchor.visible; },
+      set visible(v) { hairAnchor.visible = Boolean(v) && curHairStyle !== 'bald'; },
+      get material() { return curHairMat; },
+      set material(m) {
+        curHairMat = m;
+        const list = curHairSub && curHairSub.userData && curHairSub.userData.hairMeshes;
+        if (Array.isArray(list)) {
+          for (let k = 0; k < list.length; k++) list[k].material = m;
+        }
+      },
+      setStyle: setHairStyle
+    };
+
+    if (typeof opts.heightScale === 'number' && Number.isFinite(opts.heightScale)) {
+      const hs = Math.max(0.92, Math.min(1.08, opts.heightScale));
+      const bs = 1.0 + (hs - 1.0) * 0.55;
+      rig.scale.set(bs, hs, bs);
+    }
 
     let ring = null;
     let ringMat = null;
@@ -1404,15 +1739,23 @@ const Stadium3DViewer = (() => {
       upperBody,
       headGroup,
       torso,
+      collar,
       backNumMesh,
       backNumMat,
       shorts,
       head,
+      faceMesh,
+      headbandMesh,
       hairMesh: hair,
+      skinExtraMeshes: [neck, earL, earR],
       thighMeshes,
       shinMeshes,
-      sleeveMeshes: [leftArmRig.sleeve, rightArmRig.sleeve],
+      sockTrimMeshes,
+      bootMeshes,
+      sleeveMeshes: [leftArmRig.sleeve, rightArmRig.sleeve, ...shoulderMeshes],
+      cuffMeshes,
       foreArmMeshes: [leftArmRig.foreArm, rightArmRig.foreArm],
+      handMeshes,
       gloveMeshes: [leftArmRig.glove, rightArmRig.glove],
       leftLeg: leftLegRig.hip,
       rightLeg: rightLegRig.hip,
@@ -3186,6 +3529,15 @@ const Stadium3DViewer = (() => {
       }
       return hairMatCache.get(key);
     };
+    const bootMatCache = new Map();
+    const getSharedBootMat = (hex) => {
+      const key = parseSafeColor(hex, '#111827');
+      if (!bootMatCache.has(key)) {
+        bootMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.40, metalness: 0.20 }));
+      }
+      return bootMatCache.get(key);
+    };
+    const getSharedFaceMat = (facialHair, hairHex, browStyle) => getPlayerFaceMaterial(THREE, facialHair, hairHex, browStyle);
 
     const isLightHex = isLightHexColor;
     const backNumTexCache = new Map();
@@ -3234,7 +3586,7 @@ const Stadium3DViewer = (() => {
           isGk,
           skinMat: initSkinMat,
           hairMat: initHairMat,
-          hairStyle: (i + (side === 'away' ? 2 : 0)) % 4,
+          hairStyle: 'short',
           isBald: false,
           backNumTex: initNumTex,
           includeRing: true,
@@ -3502,6 +3854,8 @@ const Stadium3DViewer = (() => {
       awayNodes,
       getSharedSkinMat,
       getSharedHairMat,
+      getSharedBootMat,
+      getSharedFaceMat,
       getBackNumberTex,
       isLightHex,
       ballMesh,
@@ -3643,9 +3997,6 @@ const Stadium3DViewer = (() => {
     match3d.domLabelLayer = layer;
     match3d.domActiveLabel = makeChip(true);
     match3d.domAllyLabels = [];
-    for (let i = 0; i < 11; i++) {
-      match3d.domAllyLabels.push(makeChip(false));
-    }
     activeMountEl.appendChild(layer);
   }
 
@@ -4035,22 +4386,31 @@ const Stadium3DViewer = (() => {
           const tm = node.teamMats;
           if (node.torso) node.torso.material = isGk ? tm.gkBody : tm.fieldBody;
           if (node.shorts) node.shorts.material = isGk ? tm.gkShorts : tm.fieldShorts;
+          if (node.collar) node.collar.material = isGk ? tm.gkShorts : tm.fieldShorts;
+          if (node.cuffMeshes) node.cuffMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
+          if (node.sockTrimMeshes) node.sockTrimMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
           if (node.foreArmMeshes) {
             const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
             if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
           }
-          if (node.gloveMeshes) {
-            node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
-          }
+          if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.visible = !isGk; });
+          if (node.gloveMeshes) node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
           node.skinHex = item.skinColor;
           const sm = match3d.getSharedSkinMat(item.skinColor);
           if (node.head) node.head.material = sm;
+          if (node.skinExtraMeshes) node.skinExtraMeshes.forEach(m => { if (m) m.material = sm; });
+          if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.thighMeshes) node.thighMeshes.forEach(m => { if (m) m.material = sm; });
           if (!node.isGk && node.foreArmMeshes) node.foreArmMeshes.forEach(m => { if (m) m.material = sm; });
+        }
+        const nextHairStyle = item.isBald ? 'bald' : (typeof item.hairStyle === 'string' && item.hairStyle ? item.hairStyle : null);
+        if (nextHairStyle && node.hairStyleKey !== nextHairStyle && node.hairMesh && typeof node.hairMesh.setStyle === 'function') {
+          node.hairStyleKey = nextHairStyle;
+          node.hairMesh.setStyle(nextHairStyle);
         }
         if (item.hairColor && node.hairHex !== item.hairColor && match3d.getSharedHairMat) {
           node.hairHex = item.hairColor;
@@ -4058,6 +4418,30 @@ const Stadium3DViewer = (() => {
         }
         if (node.hairMesh && typeof item.isBald === 'boolean') {
           node.hairMesh.visible = !item.isBald;
+        }
+        if (node.faceMesh && match3d.getSharedFaceMat) {
+          const fh = item.facialHair || 'none';
+          const bs = item.browStyle || 'normal';
+          const fKey = `${fh}|${node.hairHex || '#1a1a1a'}|${bs}`;
+          if (node._faceMatKey !== fKey) {
+            node._faceMatKey = fKey;
+            const fMat = match3d.getSharedFaceMat(fh, node.hairHex || '#1a1a1a', bs);
+            if (fMat) node.faceMesh.material = fMat;
+          }
+        }
+        if (node.headbandMesh) {
+          node.headbandMesh.visible = (item.accessories === 'band');
+        }
+        if (item.bootColor && node.bootHex !== item.bootColor && match3d.getSharedBootMat && node.bootMeshes) {
+          node.bootHex = item.bootColor;
+          const bm = match3d.getSharedBootMat(item.bootColor);
+          node.bootMeshes.forEach(m => { if (m) m.material = bm; });
+        }
+        if (typeof item.heightScale === 'number' && Number.isFinite(item.heightScale) && node._heightScale !== item.heightScale && node.rig) {
+          node._heightScale = item.heightScale;
+          const hs = Math.max(0.92, Math.min(1.08, item.heightScale));
+          const bs = 1.0 + (hs - 1.0) * 0.55;
+          node.rig.scale.set(bs, hs, bs);
         }
         if (item.number != null) node.number = item.number;
         if (node.backNumMesh && node.backNumMat && match3d.getBackNumberTex && node.teamMats) {
@@ -4110,35 +4494,34 @@ const Stadium3DViewer = (() => {
         const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.5368));
         bzH = bzH * (1 + (barRatio - 1) * hBlend);
       }
-      match3d.ballCurX = bw.x;
-      match3d.ballCurZ = bw.z;
+      match3d.scriptBallX = bw.x;
+      match3d.scriptBallZ = bw.z;
       match3d.scriptBallHeight = bzH;
+      match3d.scriptBallTeleport = Boolean(fb.isTeleport);
       match3d.ballClearHolder = Boolean(fb.isShot && !fb.isGoal);
       match3d.ballIsDribble = fb.type === 'dribble';
       match3d.scriptBallHeld = Boolean(fb.isHeld);
       match3d.ballProgress = fb.isInFlight ? (typeof fb.u === 'number' ? fb.u : 0.5) : 1;
 
-      // ボール高さと接地影の明確な分離（浮き球ほど影を小さく薄くする）
-      match3d.ballMesh.position.set(bw.x, b.y + 0.052 + bzH, bw.z);
-      match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
-      const shadowScale = Math.max(0.32, 1.0 - bzH * 0.28);
-      match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
-      if (match3d.ballShadow.material) {
-        match3d.ballShadow.material.opacity = Math.max(0.14, 0.56 - bzH * 0.17);
-      }
-
       const bvx = (Number(fb.vx) || 0) * ((b.maxX - b.minX) / 100);
       const bvz = (Number(fb.vy) || 0) * ((b.maxZ - b.minZ) / 100);
       match3d.ballVx = bvx;
       match3d.ballVz = bvz;
-      const bSpin = Number(fb.spin) || 0;
-      if (Math.hypot(bvx, bvz) > 0.08) {
-        match3d.ballMesh.rotation.z -= bvx * 0.055;
-        match3d.ballMesh.rotation.x += bvz * 0.055;
-      }
-      if (Math.abs(bSpin) > 0.1) {
-        // カーブ・クロス時の高速横スピンを視覚化（模様の回転がはっきり見える）
-        match3d.ballMesh.rotation.y += bSpin * 0.28;
+      match3d.scriptBallSpin = Number(fb.spin) || 0;
+
+      // 初回フレームや長距離リセット時のみ即時反映（通常フレームの最終描画・連続ブレンドは tickMatch3dFrame へ一元化）
+      if (typeof match3d._visBallX !== 'number' || fb.isTeleport) {
+        match3d._visBallX = bw.x;
+        match3d._visBallY = b.y + 0.052 + bzH;
+        match3d._visBallZ = bw.z;
+        match3d._ballBlendOffX = 0;
+        match3d._ballBlendOffY = 0;
+        match3d._ballBlendOffZ = 0;
+        match3d._dribBall = null;
+        match3d.ballCurX = bw.x;
+        match3d.ballCurZ = bw.z;
+        match3d.ballMesh.position.set(bw.x, b.y + 0.052 + bzH, bw.z);
+        match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       }
 
       if (false && fb.showTrail && fb.trailFrom && fb.trailTo) {
@@ -4343,22 +4726,31 @@ const Stadium3DViewer = (() => {
           const tm = node.teamMats;
           if (node.torso) node.torso.material = isGk ? tm.gkBody : tm.fieldBody;
           if (node.shorts) node.shorts.material = isGk ? tm.gkShorts : tm.fieldShorts;
+          if (node.collar) node.collar.material = isGk ? tm.gkShorts : tm.fieldShorts;
+          if (node.cuffMeshes) node.cuffMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
+          if (node.sockTrimMeshes) node.sockTrimMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
           if (node.foreArmMeshes) {
             const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
             if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
           }
-          if (node.gloveMeshes) {
-            node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
-          }
+          if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.visible = !isGk; });
+          if (node.gloveMeshes) node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
           node.skinHex = item.skinColor;
           const sm = match3d.getSharedSkinMat(item.skinColor);
           if (node.head) node.head.material = sm;
+          if (node.skinExtraMeshes) node.skinExtraMeshes.forEach(m => { if (m) m.material = sm; });
+          if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.thighMeshes) node.thighMeshes.forEach(m => { if (m) m.material = sm; });
           if (!node.isGk && node.foreArmMeshes) node.foreArmMeshes.forEach(m => { if (m) m.material = sm; });
+        }
+        const nextHairStyle = item.isBald ? 'bald' : (typeof item.hairStyle === 'string' && item.hairStyle ? item.hairStyle : null);
+        if (nextHairStyle && node.hairStyleKey !== nextHairStyle && node.hairMesh && typeof node.hairMesh.setStyle === 'function') {
+          node.hairStyleKey = nextHairStyle;
+          node.hairMesh.setStyle(nextHairStyle);
         }
         if (item.hairColor && node.hairHex !== item.hairColor && match3d.getSharedHairMat) {
           node.hairHex = item.hairColor;
@@ -4366,6 +4758,30 @@ const Stadium3DViewer = (() => {
         }
         if (node.hairMesh && typeof item.isBald === 'boolean') {
           node.hairMesh.visible = !item.isBald;
+        }
+        if (node.faceMesh && match3d.getSharedFaceMat) {
+          const fh = item.facialHair || 'none';
+          const bs = item.browStyle || 'normal';
+          const fKey = `${fh}|${node.hairHex || '#1a1a1a'}|${bs}`;
+          if (node._faceMatKey !== fKey) {
+            node._faceMatKey = fKey;
+            const fMat = match3d.getSharedFaceMat(fh, node.hairHex || '#1a1a1a', bs);
+            if (fMat) node.faceMesh.material = fMat;
+          }
+        }
+        if (node.headbandMesh) {
+          node.headbandMesh.visible = (item.accessories === 'band');
+        }
+        if (item.bootColor && node.bootHex !== item.bootColor && match3d.getSharedBootMat && node.bootMeshes) {
+          node.bootHex = item.bootColor;
+          const bm = match3d.getSharedBootMat(item.bootColor);
+          node.bootMeshes.forEach(m => { if (m) m.material = bm; });
+        }
+        if (typeof item.heightScale === 'number' && Number.isFinite(item.heightScale) && node._heightScale !== item.heightScale && node.rig) {
+          node._heightScale = item.heightScale;
+          const hs = Math.max(0.92, Math.min(1.08, item.heightScale));
+          const bs = 1.0 + (hs - 1.0) * 0.55;
+          node.rig.scale.set(bs, hs, bs);
         }
         if (item.number != null) node.number = item.number;
         if (node.backNumMesh && node.backNumMat && match3d.getBackNumberTex && node.teamMats) {
@@ -4852,11 +5268,20 @@ const Stadium3DViewer = (() => {
             if (n.preferredFoot === 'Left') {
               n._kickUseLeftFoot = true;
             } else if (n.preferredFoot === 'Both') {
-              const bxRel = match3d.ballCurX - n.curX;
-              const bzRel = match3d.ballCurZ - n.curZ;
-              // +X_local = (cos(yaw), -sin(yaw)) はキャラ自身の左方向
-              const localLeft = Math.cos(n.yaw || 0) * bxRel - Math.sin(n.yaw || 0) * bzRel;
-              n._kickUseLeftFoot = Math.abs(localLeft) > 0.02 ? (localLeft > 0) : (((Number(n.number) || i) % 2) === 1);
+              const nearXEdge = Math.abs(n.curX) > ((b.maxX - b.minX) * 0.42);
+              const nearZEdge = Math.abs(n.curZ) > ((b.maxZ - b.minZ) * 0.40);
+              if (Math.abs(match3d.scriptBallSpin || 0) > 0.25) {
+                // 実際のカーブ回転符号に蹴り足を完全一致（spin>0=左足、spin<0=右足）
+                n._kickUseLeftFoot = (match3d.scriptBallSpin > 0);
+              } else if (nearXEdge && nearZEdge) {
+                // コーナー助走〜事前タメ中はインスイング側の足へ一致（右ゴール下＆左ゴール上=左足）
+                n._kickUseLeftFoot = (n.curX >= 0) ? (n.curZ > 0) : (n.curZ < 0);
+              } else {
+                const bxRel = match3d.ballCurX - n.curX;
+                const bzRel = match3d.ballCurZ - n.curZ;
+                const localLeft = Math.cos(n.yaw || 0) * bxRel - Math.sin(n.yaw || 0) * bzRel;
+                n._kickUseLeftFoot = Math.abs(localLeft) > 0.02 ? (localLeft > 0) : (((Number(n.number) || i) % 2) === 1);
+              }
             } else {
               n._kickUseLeftFoot = false;
             }
@@ -5752,10 +6177,21 @@ const Stadium3DViewer = (() => {
       updateList(match3d.homeNodes);
       updateList(match3d.awayNodes);
 
-      // 保持中（ドリブル・フェイント・トラップ・蹴りタメ・GKキャッチ）の独立慣性「タッチ＆チェイス」ボール物理
-      if (match3d.scriptActive && match3d.scriptBallHeld && !isGoalCelebration && match3d.ballMesh && match3d.ballShadow) {
-        const hNode = activeHolderNode || rawActiveNode;
-        if (hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw') {
+      // 3Dボール最終更新＋完全連続ワープ防止ブレンド（保持↔飛行・受取・GKキャッチの瞬間移動をゼロ化）
+      if (match3d.scriptActive && match3d.ballMesh && match3d.ballShadow) {
+        const hNode = (match3d.scriptBallHeld && !isGoalCelebration) ? (activeHolderNode || rawActiveNode) : null;
+        const useHeldBall = Boolean(hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw');
+        let tgtX = (typeof match3d.scriptBallX === 'number') ? match3d.scriptBallX : (match3d.ballCurX || 0);
+        let tgtZ = (typeof match3d.scriptBallZ === 'number') ? match3d.scriptBallZ : (match3d.ballCurZ || 0);
+        let tgtH = Math.max(0, Number(match3d.scriptBallHeight) || 0);
+        let tgtY = b.y + 0.052 + tgtH;
+        let rollVx = match3d.ballVx || 0;
+        let rollVz = match3d.ballVz || 0;
+        let rollSpin = match3d.scriptBallSpin || 0;
+        let shadowScale = Math.max(0.32, 1.0 - tgtH * 0.28);
+        let shadowOp = Math.max(0.14, 0.56 - tgtH * 0.17);
+
+        if (useHeldBall) {
           const hYaw = hNode.yaw || 0;
           const fwdX = Math.sin(hYaw), fwdZ = Math.cos(hYaw);
           const leftX = Math.cos(hYaw), leftZ = -Math.sin(hYaw);
@@ -5765,11 +6201,13 @@ const Stadium3DViewer = (() => {
           const footLat = isL ? 0.030 : -0.030; // +X_local=左足, -X_local=右足
 
           if (!match3d._dribBall || match3d._dribBall.holder !== hNode) {
-            const initDist = Math.hypot((match3d.ballCurX || baseX) - baseX, (match3d.ballCurZ || baseZ) - baseZ);
+            const curVisX = (typeof match3d._visBallX === 'number') ? match3d._visBallX : tgtX;
+            const curVisZ = (typeof match3d._visBallZ === 'number') ? match3d._visBallZ : tgtZ;
+            const initDist = Math.hypot(curVisX - baseX, curVisZ - baseZ);
             match3d._dribBall = {
               holder: hNode,
-              x: initDist < 0.75 ? match3d.ballCurX : (baseX + fwdX * 0.20 + leftX * footLat),
-              z: initDist < 0.75 ? match3d.ballCurZ : (baseZ + fwdZ * 0.20 + leftZ * footLat),
+              x: initDist < 1.8 ? curVisX : (baseX + fwdX * 0.20 + leftX * footLat),
+              z: initDist < 1.8 ? curVisZ : (baseZ + fwdZ * 0.20 + leftZ * footLat),
               vx: (hNode.vx || 0) * 0.65,
               vz: (hNode.vz || 0) * 0.65,
               touchCd: 0.14,
@@ -5783,14 +6221,14 @@ const Stadium3DViewer = (() => {
           if (hNode.isGk) {
             const gbx = baseX + fwdX * 0.115;
             const gbz = baseZ + fwdZ * 0.115;
-            const gby = b.y + (hNode.curHopY || 0) + 0.225;
-            db.x = gbx; db.z = gbz; db.vx = 0; db.vz = 0;
-            match3d.ballCurX = gbx;
-            match3d.ballCurZ = gbz;
-            match3d.ballMesh.position.set(gbx, gby, gbz);
-            match3d.ballShadow.position.set(gbx, b.y + 0.015, gbz);
-            match3d.ballShadow.scale.set(0.84, 0.84, 1);
-            if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = 0.42;
+            const gPull = 1 - Math.exp(-18.0 * safeDt);
+            db.x += (gbx - db.x) * gPull;
+            db.z += (gbz - db.z) * gPull;
+            db.vx = 0; db.vz = 0;
+            tgtX = db.x; tgtZ = db.z;
+            tgtY = b.y + (hNode.curHopY || 0) + 0.225;
+            rollVx = 0; rollVz = 0; rollSpin = 0;
+            shadowScale = 0.84; shadowOp = 0.42;
           } else {
             const pSpdW = Math.hypot(hNode.vx || 0, hNode.vz || 0);
             const hSpdMps = pSpdW * worldToMeters;
@@ -5799,31 +6237,30 @@ const Stadium3DViewer = (() => {
             const mvZ = pSpdW > 0.06 ? ((hNode.vz || 0) / pSpdW) : fwdZ;
 
             if (hAct === '__pre_kick__' || hAct === 'trap') {
-              // 蹴りタメ／トラップ時は足元の打ちやすい位置へ滑らかに収める
-              const tgtX = baseX + fwdX * 0.18 + leftX * footLat;
-              const tgtZ = baseZ + fwdZ * 0.18 + leftZ * footLat;
-              const pull = 1 - Math.exp(-16.0 * safeDt);
-              db.x += (tgtX - db.x) * pull;
-              db.z += (tgtZ - db.z) * pull;
+              const ptX = baseX + fwdX * 0.18 + leftX * footLat;
+              const ptZ = baseZ + fwdZ * 0.18 + leftZ * footLat;
+              const pull = 1 - Math.exp(-14.0 * safeDt);
+              db.x += (ptX - db.x) * pull;
+              db.z += (ptZ - db.z) * pull;
               db.vx *= Math.exp(-10.0 * safeDt);
               db.vz *= Math.exp(-10.0 * safeDt);
             } else if (hAct === 'double_touch') {
-              // ダブルタッチ：横シフトに合わせてボールが左右へスッと転がる
-              const tgtX = baseX + fwdX * 0.22 + leftX * ((hNode.curLatOff || 0) * 1.45);
-              const tgtZ = baseZ + fwdZ * 0.22 + leftZ * ((hNode.curLatOff || 0) * 1.45);
-              const pull = 1 - Math.exp(-15.0 * safeDt);
-              db.x += (tgtX - db.x) * pull;
-              db.z += (tgtZ - db.z) * pull;
-              db.vx = (tgtX - db.x) / Math.max(0.016, safeDt);
-              db.vz = (tgtZ - db.z) / Math.max(0.016, safeDt);
+              const ptX = baseX + fwdX * 0.22 + leftX * ((hNode.curLatOff || 0) * 1.45);
+              const ptZ = baseZ + fwdZ * 0.22 + leftZ * ((hNode.curLatOff || 0) * 1.45);
+              const pull = 1 - Math.exp(-14.0 * safeDt);
+              const ox = db.x, oz = db.z;
+              db.x += (ptX - db.x) * pull;
+              db.z += (ptZ - db.z) * pull;
+              db.vx = (db.x - ox) / Math.max(0.016, safeDt);
+              db.vz = (db.z - oz) / Math.max(0.016, safeDt);
             } else if (hAct === 'scissors') {
               const scEl = hNode._kickElapsed || 0;
               if (scEl < 0.30) {
-                const tgtX = baseX + fwdX * 0.19;
-                const tgtZ = baseZ + fwdZ * 0.19;
+                const ptX = baseX + fwdX * 0.19;
+                const ptZ = baseZ + fwdZ * 0.19;
                 const pull = 1 - Math.exp(-12.0 * safeDt);
-                db.x += (tgtX - db.x) * pull;
-                db.z += (tgtZ - db.z) * pull;
+                db.x += (ptX - db.x) * pull;
+                db.z += (ptZ - db.z) * pull;
                 db.vx *= Math.exp(-8.0 * safeDt);
                 db.vz *= Math.exp(-8.0 * safeDt);
               } else {
@@ -5834,12 +6271,12 @@ const Stadium3DViewer = (() => {
                   db.touchCd = 0.35;
                   db.bounceT = 0.22;
                 }
-                const drag = Math.exp(-3.0 * safeDt);
+                const drag = Math.exp(-2.6 * safeDt);
                 db.vx *= drag; db.vz *= drag;
                 db.x += db.vx * safeDt; db.z += db.vz * safeDt;
               }
             } else if (hSpdMps > 0.65) {
-              // 独立慣性ドリブル：芝摩擦で減速転がり → 選手が2〜3歩追いついたら利き足でポンッと前へ押し出す
+              // 独立慣性ドリブル（瞬間テレポート禁止：必ず連続転がり＋旋回追従で足元へ収める）
               const drag = Math.exp(-1.75 * safeDt);
               db.vx *= drag;
               db.vz *= drag;
@@ -5852,17 +6289,17 @@ const Stadium3DViewer = (() => {
               const ahead = dxB * mvX + dzB * mvZ;
               const sideErr = Math.abs(dxB * (-mvZ) + dzB * mvX);
 
-              const needTouch = (
-                (ahead < 0.195 && db.touchCd <= 0)
-                || ahead < 0.08
-                || sideErr > 0.30
-                || distB > 0.78
-              );
+              // 急旋回や離れすぎた場合も瞬間移動せず、滑らかな引き戻し＋タッチ加速で自然に足元へ運ぶ
+              if (sideErr > 0.22 || distB > 0.56 || ahead < 0.04) {
+                const guideX = baseX + mvX * 0.20 + leftX * footLat;
+                const guideZ = baseZ + mvZ * 0.20 + leftZ * footLat;
+                const corrRate = distB > 0.72 ? 16.0 : 10.5;
+                const corr = 1 - Math.exp(-corrRate * safeDt);
+                db.x += (guideX - db.x) * corr;
+                db.z += (guideZ - db.z) * corr;
+              }
+              const needTouch = (ahead < 0.195 && db.touchCd <= 0) || (ahead < 0.10 && db.touchCd <= 0.12);
               if (needTouch) {
-                if (distB > 0.68 || ahead < 0.06 || sideErr > 0.30) {
-                  db.x = baseX + mvX * 0.15 + leftX * footLat;
-                  db.z = baseZ + mvZ * 0.15 + leftZ * footLat;
-                }
                 const pushMult = 2.25 + normSp * 0.35;
                 const pushSpd = Math.max(1.20, Math.min(3.15, pSpdW * pushMult));
                 db.vx = mvX * pushSpd;
@@ -5872,38 +6309,84 @@ const Stadium3DViewer = (() => {
                 hNode._dribTouchTimer = 0.18;
               }
             } else {
-              // 静止保持時は摩擦で止まり、足元前方へ穏やかに収束
               const drag = Math.exp(-5.5 * safeDt);
               db.vx *= drag; db.vz *= drag;
               db.x += db.vx * safeDt; db.z += db.vz * safeDt;
-              const tgtX = baseX + fwdX * 0.18 + leftX * footLat;
-              const tgtZ = baseZ + fwdZ * 0.18 + leftZ * footLat;
-              const pull = 1 - Math.exp(-6.5 * safeDt);
-              db.x += (tgtX - db.x) * pull;
-              db.z += (tgtZ - db.z) * pull;
+              const ptX = baseX + fwdX * 0.18 + leftX * footLat;
+              const ptZ = baseZ + fwdZ * 0.18 + leftZ * footLat;
+              const pull = 1 - Math.exp(-7.5 * safeDt);
+              db.x += (ptX - db.x) * pull;
+              db.z += (ptZ - db.z) * pull;
             }
 
-            const btx = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, db.x));
-            const btz = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, db.z));
-            db.x = btx; db.z = btz;
-            const bounceY = db.bounceT > 0 ? Math.sin((db.bounceT / 0.20) * Math.PI) * (0.010 + normSp * 0.010) : 0;
-            match3d.ballCurX = btx;
-            match3d.ballCurZ = btz;
-            match3d.ballMesh.position.set(btx, b.y + 0.052 + bounceY, btz);
-            match3d.ballShadow.position.set(btx, b.y + 0.015, btz);
-            const shS = Math.max(0.75, 1.0 - bounceY * 2.5);
-            match3d.ballShadow.scale.set(shS, shS, 1);
-            if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = 0.56;
-            const bSpd = Math.hypot(db.vx || 0, db.vz || 0);
-            if (bSpd > 0.05) {
-              // ボール自身の転がり速度に応じた正確な回転（r = 0.052）
-              match3d.ballMesh.rotation.z -= (db.vx / 0.052) * safeDt * 0.72;
-              match3d.ballMesh.rotation.x += (db.vz / 0.052) * safeDt * 0.72;
-            }
+            db.x = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, db.x));
+            db.z = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, db.z));
+            const bounceY = db.bounceT > 0 ? Math.sin((db.bounceT / 0.22) * Math.PI) * (0.010 + normSp * 0.010) : 0;
+            tgtX = db.x; tgtZ = db.z;
+            tgtY = b.y + 0.052 + bounceY;
+            rollVx = db.vx || 0; rollVz = db.vz || 0; rollSpin = 0;
+            shadowScale = Math.max(0.75, 1.0 - bounceY * 2.5);
+            shadowOp = 0.56;
           }
+        } else if (match3d._dribBall) {
+          match3d._dribBall = null;
         }
-      } else if (match3d._dribBall) {
-        match3d._dribBall = null;
+
+        // 所有切替・受取・蹴り出し時の段差をゼロにする連続オフセット減衰（キックオフ等の大移動のみ即スナップ）
+        const prevTgtX = (typeof match3d._prevTgtBallX === 'number') ? match3d._prevTgtBallX : tgtX;
+        const prevTgtZ = (typeof match3d._prevTgtBallZ === 'number') ? match3d._prevTgtBallZ : tgtZ;
+        const curVisX = (typeof match3d._visBallX === 'number') ? match3d._visBallX : tgtX;
+        const curVisY = (typeof match3d._visBallY === 'number') ? match3d._visBallY : tgtY;
+        const curVisZ = (typeof match3d._visBallZ === 'number') ? match3d._visBallZ : tgtZ;
+        const tgtJump = Math.hypot(tgtX - prevTgtX, tgtZ - prevTgtZ);
+        const visGap = Math.hypot(tgtX - curVisX, tgtZ - curVisZ);
+        const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (useHeldBall && match3d._prevBallHolder !== hNode);
+
+        if (match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
+          match3d._ballBlendOffX = 0;
+          match3d._ballBlendOffY = 0;
+          match3d._ballBlendOffZ = 0;
+          match3d.scriptBallTeleport = false;
+        } else if (modeChanged || tgtJump > 0.28) {
+          match3d._ballBlendOffX = curVisX - tgtX;
+          match3d._ballBlendOffY = curVisY - tgtY;
+          match3d._ballBlendOffZ = curVisZ - tgtZ;
+        }
+
+        const offDecay = Math.exp(-20.0 * safeDt);
+        match3d._ballBlendOffX = (match3d._ballBlendOffX || 0) * offDecay;
+        match3d._ballBlendOffY = (match3d._ballBlendOffY || 0) * offDecay;
+        match3d._ballBlendOffZ = (match3d._ballBlendOffZ || 0) * offDecay;
+        if (Math.abs(match3d._ballBlendOffX) < 0.001) match3d._ballBlendOffX = 0;
+        if (Math.abs(match3d._ballBlendOffY) < 0.001) match3d._ballBlendOffY = 0;
+        if (Math.abs(match3d._ballBlendOffZ) < 0.001) match3d._ballBlendOffZ = 0;
+
+        const visX = tgtX + match3d._ballBlendOffX;
+        const visY = Math.max(b.y + 0.052, tgtY + match3d._ballBlendOffY);
+        const visZ = tgtZ + match3d._ballBlendOffZ;
+        match3d._visBallX = visX;
+        match3d._visBallY = visY;
+        match3d._visBallZ = visZ;
+        match3d._prevTgtBallX = tgtX;
+        match3d._prevTgtBallZ = tgtZ;
+        match3d._prevBallHeld = useHeldBall;
+        match3d._prevBallHolder = hNode || null;
+
+        match3d.ballCurX = visX;
+        match3d.ballCurZ = visZ;
+        match3d.ballMesh.position.set(visX, visY, visZ);
+        match3d.ballShadow.position.set(visX, b.y + 0.015, visZ);
+        match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
+        if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = shadowOp;
+
+        const rollSpd = Math.hypot(rollVx, rollVz);
+        if (rollSpd > 0.05) {
+          match3d.ballMesh.rotation.z -= (rollVx / 0.052) * safeDt * 0.72;
+          match3d.ballMesh.rotation.x += (rollVz / 0.052) * safeDt * 0.72;
+        }
+        if (Math.abs(rollSpin) > 0.1) {
+          match3d.ballMesh.rotation.y += rollSpin * safeDt * 14.0;
+        }
       }
     } else if (match3d.pkGkNode && match3d.pkDiveProgress < 1) {
       match3d.pkDiveProgress = Math.min(1, match3d.pkDiveProgress + dt / 0.34);
@@ -5989,19 +6472,7 @@ const Stadium3DViewer = (() => {
       domFrame.active = { x: plateNode.curX + (plateNode._celOffX || 0), y: plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.64), z: plateNode.curZ + (plateNode._celOffZ || 0), num: plateNode.number ? `#${plateNode.number}` : '', name: rawName.length > 11 ? rawName.slice(0, 11) : rawName, accent: tHex, opacity: isFadedPasser ? 0.65 : 0.98 };
     }
 
-    const pSide = match3d.playerSide === 'away' ? 'away' : 'home';
-    const allyNodes = pSide === 'away' ? match3d.awayNodes : match3d.homeNodes;
-    const allyHex = parseSafeColor(pSide === 'away' ? match3d.awayKitHex : match3d.homeKitHex, '#2ecc71');
-    const showAllies = !match3d.pkActive && !isGoalCelebration;
-    for (let i = 0; i < 11; i++) {
-      const nd = allyNodes && allyNodes[i];
-      if (!showAllies || !nd || !nd.group || !nd.group.visible || nd.sentOff || nd === activeLabeledNode || (!nd.name && !nd.number)) {
-        domFrame.allies.push(null);
-        continue;
-      }
-      const rawName = String(nd.name || '').trim();
-      domFrame.allies.push({ x: nd.curX + (nd._celOffX || 0), y: nd.group.position.y + 0.55, z: nd.curZ + (nd._celOffZ || 0), num: nd.number ? `${nd.number}` : '', name: rawName.length > 8 ? rawName.slice(0, 8) : rawName, accent: allyHex, opacity: 0.86 });
-    }
+    // 自チーム全員ラベルは表示せず、ボール保持者（および得点者）の1人だけを表示
 
     // パス受信時の足元波紋リング更新
     if (match3d.receivePulseMesh && match3d.receivePulseMat && match3d.receivePulseProgress < 1) {
@@ -7418,12 +7889,18 @@ const Stadium3DViewer = (() => {
     ];
 
     const addSquadPlayer = (idx, pData, x, z, isCaptain) => {
+      const trophyHairStyles = ['short', 'fade', 'spiky', 'sidepart', 'centerpart', 'perm', 'slickback', 'buzz', 'afro', 'long', 'ponytail'];
+      const tHairHex = (pData && pData.hairColor) || '#1a1a1a';
       const node = createMiniPlayerMeshNode(THREE, playerParts, teamMats, {
         isGk: Boolean(pData && pData.isGk),
         isCaptain,
         skinMat: getSkinMat(pData && pData.skinColor),
-        hairMat: getHairMat(pData && pData.hairColor),
-        hairStyle: idx % 4,
+        hairMat: getHairMat(tHairHex),
+        faceMat: getPlayerFaceMaterial(THREE, (pData && pData.facialHair) || 'none', tHairHex, (pData && pData.browStyle) || 'normal'),
+        bootMat: (pData && pData.bootColor) ? new THREE.MeshStandardMaterial({ color: new THREE.Color(parseSafeColor(pData.bootColor, '#111827')), roughness: 0.40, metalness: 0.20 }) : playerParts.bootMat,
+        hairStyle: (pData && pData.hairStyle) ? pData.hairStyle : trophyHairStyles[idx % trophyHairStyles.length],
+        accessories: (pData && pData.accessories) || 'none',
+        heightScale: (pData && typeof pData.heightScale === 'number') ? pData.heightScale : 1.0,
         isBald: Boolean(pData && pData.isBald),
         includeRing: false,
         includeContactShadow: true,
