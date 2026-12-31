@@ -945,6 +945,54 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'loan_recall_prompt': {
+        const playerName = ctx.playerName || '対象選手';
+        const destName = ctx.destName || 'レンタル先';
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、${destName} へ貸し出している ${playerName} 選手を呼び戻しますか？呼び戻し条項があるので、費用ゼロですぐに合流できますよ！`],
+            calm: [`${destName} へ期限付き移籍中の ${playerName} について、呼び戻し条項の行使確認です。費用はかからず即座にトップチームへ合流します。`],
+            polite: [`GM、${destName} へ貸し出しております ${playerName} 選手の呼び戻し確認でございます。条項に基づき無償で即座にチームへ復帰させることができます。`]
+          })
+        };
+      }
+
+      case 'loan_buy_option_prompt': {
+        const playerName = ctx.playerName || '対象選手';
+        const fromName = ctx.fromName || '所属元クラブ';
+        const feeText = ctx.feeText || '';
+        const isSeasonEnd = Boolean(ctx.isSeasonEnd);
+        const canAfford = ctx.canAfford !== false;
+        if (isSeasonEnd) {
+          return {
+            pages: pickByTone(sec, {
+              active: [canAfford
+                ? `GM、${playerName} 選手のレンタル期間が終了します！買取オプション（${feeText}）を行使して完全移籍にするか、所属元へ返却するか決めましょう！`
+                : `GM、${playerName} 選手のレンタル期間が終了しますが、現在は予算面の条件を満たしていないようです。詳細をご確認のうえ判断しましょう。`],
+              calm: [canAfford
+                ? `${playerName} のレンタル期間満了に伴う最終確認です。設定済みの買取オプション（${feeText}）を行使して完全移籍とするか、返却するかご選択ください。`
+                : `${playerName} のレンタル期間が満了します。現在は買取オプション（${feeText}）の実行条件を満たしていないため、詳細を確認のうえ返却をご判断ください。`],
+              polite: [canAfford
+                ? `GM、${playerName} 選手のレンタル期間が終了いたします。設定済みの買取オプション（${feeText}）を行使して完全移籍とするか、所属元へ返却するかをご判断くださいませ。`
+                : `GM、${playerName} 選手のレンタル期間が終了いたしますが、現在は予算面の条件により買取オプション（${feeText}）を行使できない状況でございます。詳細をご確認くださいませ。`]
+            })
+          };
+        }
+        return {
+          pages: pickByTone(sec, {
+            active: [canAfford
+              ? `GM、${fromName} からレンタル加入中の ${playerName} 選手ですね！設定されている買取オプション（${feeText}）を行使して完全移籍に切り替えますか？`
+              : `GM、${playerName} 選手の買取オプション（${feeText}）ですが、現在は予算条件が足りないみたいです。詳細を確認してみてください！`],
+            calm: [canAfford
+              ? `${fromName} からレンタル加入中の ${playerName} について、買取オプション（${feeText}）の行使確認です。条件を確認のうえ実行をご判断ください。`
+              : `${playerName} の買取オプション（${feeText}）は、現在の予算状況では行使できません。不足内容をご確認ください。`],
+            polite: [canAfford
+              ? `GM、${fromName} よりレンタル加入中の ${playerName} 選手について、設定済みの買取オプション（${feeText}）を行使して完全移籍へ切り替えますでしょうか。`
+              : `GM、${playerName} 選手の買取オプション（${feeText}）でございますが、現在は予算面の条件を満たしておりません。詳細をご確認のうえご検討くださいませ。`]
+          })
+        };
+      }
+
       default:
  return { pages: [ctx.fallbackSpeech || ''] };
     }
