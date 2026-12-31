@@ -3629,12 +3629,13 @@ const Stadium3DViewer = (() => {
       num.className = 's3d-lbl-num mono';
       const name = document.createElement('span');
       name.className = 's3d-lbl-name';
-      el.appendChild(bar);
-      el.appendChild(num);
-      el.appendChild(name);
+      const skill = document.createElement('span');
+      skill.className = 's3d-lbl-skill';
+      skill.style.display = 'none';
+      el.appendChild(bar); el.appendChild(num); el.appendChild(name); el.appendChild(skill);
       el.style.display = 'none';
       layer.appendChild(el);
-      return { el, bar, num, name, lastKey: '', visible: false };
+      return { el, bar, num, name, skill, lastKey: '', visible: false };
     };
     match3d.domLabelLayer = layer;
     match3d.domActiveLabel = makeChip(true);
@@ -3688,7 +3689,8 @@ const Stadium3DViewer = (() => {
       }
       const sx = (vec.x * 0.5 + 0.5) * width;
       const sy = (-vec.y * 0.5 + 0.5) * height;
-      const key = `${item.num}|${item.name}|${item.accent}|${item.opacity}`;
+      const skText = item.skill || '';
+      const key = `${item.num}|${item.name}|${skText}|${item.accent}|${item.opacity}`;
       if (chip.lastKey !== key) {
         chip.lastKey = key;
         chip.bar.style.backgroundColor = item.accent;
@@ -3696,6 +3698,7 @@ const Stadium3DViewer = (() => {
         chip.num.style.display = item.num ? '' : 'none';
         chip.name.textContent = item.name;
         chip.name.style.display = item.name ? '' : 'none';
+        if (chip.skill) { chip.skill.textContent = skText; chip.skill.style.display = skText ? '' : 'none'; }
         chip.el.style.opacity = String(item.opacity);
       }
       if (!chip.visible) {
@@ -4035,6 +4038,7 @@ const Stadium3DViewer = (() => {
         if (item.preferredFoot === 'Left' || item.preferredFoot === 'Right' || item.preferredFoot === 'Both') {
           node.preferredFoot = item.preferredFoot;
         }
+        if (Array.isArray(item.traits)) node.traits = item.traits;
 
         const wasActive = node.isActive;
         node.isActive = Boolean(item.isActive);
@@ -4754,6 +4758,7 @@ const Stadium3DViewer = (() => {
           let targetPitch = 0;
           let targetRoll = 0;
           let hopY = 0;
+          let targetLatOff = 0;
           let targetLeftLeg = 0;
           let targetRightLeg = 0;
           let targetLeftKnee = 0;
@@ -4785,6 +4790,17 @@ const Stadium3DViewer = (() => {
             n._lastAct = act;
             n._kickElapsed = 0;
             n._diveElapsed = 0;
+            if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+              const lrd0 = Math.cos(n.yaw || 0) * (match3d.ballCurX - n.curX) - Math.sin(n.yaw || 0) * (match3d.ballCurZ - n.curZ);
+              n._diveLockedDir = Math.abs(lrd0) > 0.04 ? (lrd0 > 0 ? -1 : 1) : (act === 'dive_l' ? 1 : -1);
+              n._diveDir = n._diveLockedDir;
+            }
+            const nTr = Array.isArray(n.traits) ? n.traits : [];
+            if (nTr.length > 0) {
+              const ACT_MAP = { double_touch:['ダブルタッチ'], scissors:['シザース突破'], cut_in:['カットインマスター'], acrobatic_volley:['アクロバティックシュート'], power_long:['ミドルシューター'], one_touch:['ワンタッチシュート'], through_pass:['スルーパス','チャンスメイカー'], pinpoint_cross:['ピンポイントクロス','高精度キッカー'], low_punt:['低弾道パントキック'], block_lunge:['ブロッカー'], intercept_stretch:['インターセプト'], gk_1v1_spread:['1対1の守護神'], dive_l:['守護神の反射神経'], dive_r:['守護神の反射神経'], jump_save:['守護神の反射神経'], curve_kick:['コントロールカーブ','高精度キッカー'], header:['空中戦の覇者','エアバトル'], slide_tackle:['スライディングタックル','鉄壁の対人守備'] };
+              const cand = ACT_MAP[act];
+              if (cand) { const hit = cand.find(t => nTr.includes(t)); if (hit) { n._skillFlashName = hit; n._skillFlashUntil = ts + 1650; } }
+            }
             if (n.preferredFoot === 'Left') {
               n._kickUseLeftFoot = true;
             } else if (n.preferredFoot === 'Both') {
@@ -4954,12 +4970,7 @@ const Stadium3DViewer = (() => {
             n._kickElapsed = 0;
             n._diveElapsed = (n._diveElapsed || 0) + safeDt;
             const dSec = n._diveElapsed;
-            const toBxDive = match3d.ballCurX - n.curX;
-            const toBzDive = match3d.ballCurZ - n.curZ;
-            const localRightDot = Math.cos(n.yaw) * toBxDive - Math.sin(n.yaw) * toBzDive;
-            const diveDir = Math.abs(localRightDot) > 0.04
-              ? (localRightDot > 0 ? -1 : 1)
-              : (act === 'dive_l' ? 1 : -1);
+            const diveDir = (n._diveLockedDir === 1 || n._diveLockedDir === -1) ? n._diveLockedDir : (act === 'dive_l' ? 1 : -1);
             n._diveDir = diveDir;
             const airPhase = Math.min(1, dSec / 0.48);
             const landPhase = Math.max(0, Math.min(1, (dSec - 0.42) / 0.28));
@@ -5378,8 +5389,9 @@ const Stadium3DViewer = (() => {
             const shift = dtP < 0.46 ? Math.sin((dtP / 0.46) * Math.PI) : -Math.sin(((dtP - 0.46) / 0.54) * Math.PI) * 1.15;
             const burst = dtP > 0.62 ? ((dtP - 0.62) / 0.38) : 0;
             targetPitch = 0.16 + burst * 0.12; targetTorsoPitch = 0.22 + burst * 0.10;
-            targetRoll = shift * 0.34; targetTorsoRoll = shift * 0.30; targetTorsoYaw = -shift * 0.42;
-            targetLeftLeg = shift * 0.74 - burst * 0.32; targetRightLeg = -shift * 0.74 + burst * 0.32;
+            targetRoll = shift * 0.44; targetTorsoRoll = shift * 0.38; targetTorsoYaw = -shift * 0.52;
+            targetLatOff = shift * 0.14;
+            targetLeftLeg = shift * 0.88 - burst * 0.36; targetRightLeg = -shift * 0.88 + burst * 0.36;
             targetLeftKnee = 0.68 + Math.max(0, shift) * 0.52; targetRightKnee = 0.68 + Math.max(0, -shift) * 0.52;
             targetLeftArm = -0.35 - shift * 0.55; targetRightArm = -0.35 + shift * 0.55;
             targetLeftArmZ = -0.74; targetRightArmZ = 0.74; targetLeftElbow = -1.12; targetRightElbow = -1.12;
@@ -5392,9 +5404,10 @@ const Stadium3DViewer = (() => {
             const stepWave = Math.sin(scP * Math.PI * 3.0);
             const burst = scP > 0.66 ? ((scP - 0.66) / 0.34) : 0;
             targetPitch = 0.12 + burst * 0.18; targetTorsoPitch = 0.18 + burst * 0.14;
-            targetRoll = stepWave * 0.28 * (1 - burst * 0.4); targetTorsoRoll = stepWave * 0.36 * (1 - burst * 0.4);
-            targetTorsoYaw = stepWave * 0.38;
-            targetLeftLeg = stepWave * 0.88; targetRightLeg = -stepWave * 0.88;
+            targetRoll = stepWave * 0.38 * (1 - burst * 0.4); targetTorsoRoll = stepWave * 0.44 * (1 - burst * 0.4);
+            targetTorsoYaw = stepWave * 0.48;
+            targetLatOff = stepWave * 0.10;
+            targetLeftLeg = stepWave * 1.02; targetRightLeg = -stepWave * 1.02;
             targetLeftKnee = 0.48 + Math.max(0, stepWave) * 0.88; targetRightKnee = 0.48 + Math.max(0, -stepWave) * 0.88;
             targetLeftArm = -0.25 - stepWave * 0.62; targetRightArm = -0.25 + stepWave * 0.62;
             targetLeftArmZ = -0.68; targetRightArmZ = 0.68; targetLeftElbow = -1.04; targetRightElbow = -1.04;
@@ -5736,7 +5749,9 @@ const Stadium3DViewer = (() => {
           } else {
             n.group.rotation.set(n.tiltX, 0, n.tiltZ);
           }
-          n.group.position.set(n.curX + (n._celOffX || 0), b.y + curHopY, n.curZ + (n._celOffZ || 0));
+          n.curLatOff = (n.curLatOff || 0) + (targetLatOff - (n.curLatOff || 0)) * limbEase;
+          const latX = Math.cos(n.yaw || 0) * n.curLatOff, latZ = -Math.sin(n.yaw || 0) * n.curLatOff;
+          n.group.position.set(n.curX + (n._celOffX || 0) + latX, b.y + curHopY, n.curZ + (n._celOffZ || 0) + latZ);
           if (n.ring && n.ring.position) {
             n.ring.position.y = 0.018 - curHopY;
           }
@@ -5850,15 +5865,8 @@ const Stadium3DViewer = (() => {
       const tHex = parseSafeColor(plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#2ecc71');
       const isFadedPasser = !activeHolderNode && !rawActiveNode && !celPlateNode;
       const rawName = String(plateNode.name || '').trim();
-      domFrame.active = {
-        x: plateNode.curX + (plateNode._celOffX || 0),
-        y: plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.64),
-        z: plateNode.curZ + (plateNode._celOffZ || 0),
-        num: plateNode.number ? `#${plateNode.number}` : '',
-        name: rawName.length > 11 ? rawName.slice(0, 11) : rawName,
-        accent: tHex,
-        opacity: isFadedPasser ? 0.65 : 0.98
-      };
+      const activeSk = (plateNode._skillFlashName && ts < (plateNode._skillFlashUntil || 0)) ? plateNode._skillFlashName : '';
+      domFrame.active = { x: plateNode.curX + (plateNode._celOffX || 0), y: plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.64), z: plateNode.curZ + (plateNode._celOffZ || 0), num: plateNode.number ? `#${plateNode.number}` : '', name: rawName.length > 11 ? rawName.slice(0, 11) : rawName, skill: activeSk, accent: tHex, opacity: isFadedPasser ? 0.65 : 0.98 };
     }
 
     const pSide = match3d.playerSide === 'away' ? 'away' : 'home';
@@ -5872,15 +5880,8 @@ const Stadium3DViewer = (() => {
         continue;
       }
       const rawName = String(nd.name || '').trim();
-      domFrame.allies.push({
-        x: nd.curX + (nd._celOffX || 0),
-        y: nd.group.position.y + 0.55,
-        z: nd.curZ + (nd._celOffZ || 0),
-        num: nd.number ? `${nd.number}` : '',
-        name: rawName.length > 8 ? rawName.slice(0, 8) : rawName,
-        accent: allyHex,
-        opacity: 0.86
-      });
+      const allySk = (nd._skillFlashName && ts < (nd._skillFlashUntil || 0)) ? nd._skillFlashName : '';
+      domFrame.allies.push({ x: nd.curX + (nd._celOffX || 0), y: nd.group.position.y + 0.55, z: nd.curZ + (nd._celOffZ || 0), num: nd.number ? `${nd.number}` : '', name: rawName.length > 8 ? rawName.slice(0, 8) : rawName, skill: allySk, accent: allyHex, opacity: allySk ? 0.98 : 0.86 });
     }
 
     // パス受信時の足元波紋リング更新

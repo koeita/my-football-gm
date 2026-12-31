@@ -116,6 +116,7 @@
         ovr,
         attrs,
         traits,
+        preferredFoot: p.preferredFoot || 'Right',
         skillMods: sm,
         skillAct: null,
         maxSpeed,
@@ -482,24 +483,24 @@
       const hasLongMod = (Number(sm.longShotBonus) || 0) > 0;
       const hasCrossMod = (Number(sm.crossBonus) || 0) > 0;
       if (shotMeta === 'header') {
-        p.act = 'header'; p.actAnimName = 'header'; p.actAnimTicks = 3;
+        p.act = 'header'; p.actAnimName = 'header'; p.actAnimTicks = 4;
       } else if (shotMeta === 'volley') {
         const vAct = hasAcro ? 'acrobatic_volley' : 'volley';
-        p.act = vAct; p.actAnimName = vAct; p.actAnimTicks = 3;
+        p.act = vAct; p.actAnimName = vAct; p.actAnimTicks = 4;
       } else if (shotMeta === 'chip') {
         p.act = 'chip'; p.actAnimName = 'chip'; p.actAnimTicks = 3;
       } else if (shotMeta === 'low_punt') {
-        p.act = 'low_punt'; p.actAnimName = 'low_punt'; p.actAnimTicks = 3;
+        p.act = 'low_punt'; p.actAnimName = 'low_punt'; p.actAnimTicks = 4;
       } else if (shotMeta === 'long_kick' || (kind === 'goal_kick_long')) {
-        p.act = 'long_kick'; p.actAnimName = 'long_kick'; p.actAnimTicks = 3;
+        p.act = 'long_kick'; p.actAnimName = 'long_kick'; p.actAnimTicks = 4;
       } else if (shotMeta === 'one_touch' || (shotMeta === 'rebound' && (Number(sm.oneTouchBonus) || 0) > 0)) {
-        p.act = 'one_touch'; p.actAnimName = 'one_touch'; p.actAnimTicks = 2;
+        p.act = 'one_touch'; p.actAnimName = 'one_touch'; p.actAnimTicks = 3;
       } else if (shotMeta === 'long' && (hasLongMod || (!isCurveForm && speed >= 28.5))) {
-        p.act = 'power_long'; p.actAnimName = 'power_long'; p.actAnimTicks = 3;
+        p.act = 'power_long'; p.actAnimName = 'power_long'; p.actAnimTicks = 4;
       } else if (!isShotKind && kind === 'through') {
-        p.act = 'through_pass'; p.actAnimName = 'through_pass'; p.actAnimTicks = 2;
+        p.act = 'through_pass'; p.actAnimName = 'through_pass'; p.actAnimTicks = 3;
       } else if (!isShotKind && (kind === 'cross' || kind === 'corner') && (hasCrossMod || isCurveForm)) {
-        p.act = 'pinpoint_cross'; p.actAnimName = 'pinpoint_cross'; p.actAnimTicks = 3;
+        p.act = 'pinpoint_cross'; p.actAnimName = 'pinpoint_cross'; p.actAnimTicks = 4;
       } else if (isCurveForm) {
         p.act = 'curve_kick'; p.actAnimName = 'curve_kick'; p.actAnimTicks = 3;
       } else {
@@ -900,7 +901,7 @@
           const fAct = Array.isArray(p.traits) && p.traits.includes('ダブルタッチ') ? 'double_touch' : (Array.isArray(p.traits) && p.traits.includes('シザース突破') ? 'scissors' : 'feint');
           p.actAnimName = fAct;
           p.skillAct = fAct;
-          p.actAnimTicks = 3;
+          p.actAnimTicks = 4;
           p.tackleProtect = 0.7 + feintSkill * 1.5;
           p.feintCooldown = Math.max(2.2, 3.2 - feintSkill * 6);
           if (inWideLane) p.cutInTicks = Math.max(p.cutInTicks, 10);
@@ -1124,12 +1125,21 @@
         // 助走位置（ボールより後ろ・外側に下がって蹴り出し方向を向かせる）
         let runupX = setPieceState.x;
         let runupY = setPieceState.y;
+        let ckUseLeftFoot = false;
         if (setPieceState.type === 'corner') {
           const ckTargetX = oppGx - dir * 9.0;
           const ckTargetY = PITCH_H / 2;
           const ckAng = Math.atan2(ckTargetY - setPieceState.y, ckTargetX - setPieceState.x);
-          runupX = clamp(setPieceState.x - Math.cos(ckAng) * 3.2, -2.8, PITCH_W + 2.8);
-          runupY = clamp(setPieceState.y - Math.sin(ckAng) * 3.2, -2.4, PITCH_H + 2.4);
+          const takerFoot = (taker && taker.preferredFoot) || 'Right';
+          const isTopCorner = setPieceState.y < PITCH_H / 2;
+          // 両足はインスイングになる側の足を選択（右ゴール上/左ゴール下=左足、右ゴール下/左ゴール上=右足）
+          const inswingIsLeft = spIsHome ? isTopCorner : !isTopCorner;
+          ckUseLeftFoot = takerFoot === 'Left' ? true : (takerFoot === 'Both' ? inswingIsLeft : false);
+          // 蹴る方向(ckAng)に対し、右利きは左斜め後ろ、左利きは右斜め後ろから助走
+          const latSign = ckUseLeftFoot ? 1 : -1;
+          const perpAng = ckAng + latSign * (Math.PI / 2);
+          runupX = clamp(setPieceState.x - Math.cos(ckAng) * 2.7 + Math.cos(perpAng) * 1.45, -3.2, PITCH_W + 3.2);
+          runupY = clamp(setPieceState.y - Math.sin(ckAng) * 2.7 + Math.sin(perpAng) * 1.45, -3.0, PITCH_H + 3.0);
         } else if (setPieceState.type === 'free_kick' || setPieceState.type === 'penalty') {
           const angToGoal = Math.atan2(PITCH_H / 2 - setPieceState.y, oppGx - setPieceState.x);
           runupX = clamp(setPieceState.x - Math.cos(angToGoal) * 3.2, 2, PITCH_W - 2);
@@ -1172,6 +1182,9 @@
                 // ボールを見据えて構える間（ため）
                 p.vx *= 0.35;
                 p.vy *= 0.35;
+                const lookAng = Math.atan2(setPieceState.y - p.y, setPieceState.x - p.x);
+                p.faceX = Math.cos(lookAng);
+                p.faceY = Math.sin(lookAng);
                 p.act = 'idle';
               } else {
                 // 助走してボールへ踏み込む
@@ -1330,9 +1343,9 @@
               const pd = dist2(setPieceState.x, setPieceState.y, targetX, targetY);
               const ckSpeed = clamp(18.5 + pd * 0.22, 20.0, 25.5);
               const ckLoft = calcAirLoftZ(pd, ckSpeed, 1.85 + rng() * 0.45);
-              const ckSpin = rng() < 0.68
-                ? ((setPieceState.y < PITCH_H / 2 ? -1 : 1) * (spIsHome ? 1 : -1) * (rng() < 0.65 ? 1 : -1) * (1.7 + rng() * 0.9))
-                : 0;
+              // 利き足に一致する物理的カーブ回転（右足=左へ巻く、左足=右へ巻く）
+              const footSpinSign = ckUseLeftFoot ? 1 : -1;
+              const ckSpin = rng() < 0.80 ? (footSpinSign * (1.75 + rng() * 0.95)) : 0;
               kickBallTo(taker, targetX, targetY, ckSpeed, ckLoft, 'corner', null, ckSpin);
               stats[spSide].passes += 1;
             } else if (setPieceState.type === 'penalty') {
@@ -1633,9 +1646,11 @@
                 const diveAct = use1v1Spread
                   ? 'gk_1v1_spread'
                   : ((hitZ >= 0.85 && dyGk < 1.6) ? 'jump_save' : (saveDirSign > 0 ? 'dive_r' : 'dive_l'));
-                defGk.saveAnimTicks = 4;
-                defGk.saveAnimAct = diveAct;
-                defGk.act = diveAct;
+                if (defGk.saveAnimTicks <= 0) {
+                  defGk.saveAnimTicks = 5;
+                  defGk.saveAnimAct = diveAct;
+                }
+                defGk.act = defGk.saveAnimAct || diveAct;
                 // GKが実際にボールの通過点へ飛び込んで手で触る
                 defGk.y = clamp(hitY, GOAL_Y_MIN - 1.2, GOAL_Y_MAX + 1.2);
                 defGk.tackleProtect = 0.9;
@@ -1717,7 +1732,7 @@
           const hitPart = hitCrossbarEdge && !hitPostEdge ? 'crossbar' : 'post';
           const reboundDirX = isRightGoal ? -1 : 1;
           const postSideY = ball.y < PITCH_H / 2 ? -1 : 1;
-          ball.x = isRightGoal ? (PITCH_W - 0.45) : 0.45;
+          ball.x = isRightGoal ? (PITCH_W - 0.08) : 0.08;
           ball.y = clamp(ball.y, GOAL_Y_MIN - 0.4, GOAL_Y_MAX + 0.4);
           ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.4, GOAL_H);
           ball.vx = reboundDirX * (9.0 + rng() * 5.5);
@@ -1803,9 +1818,11 @@
             const diveAct = use1v1Spread2
               ? 'gk_1v1_spread'
               : ((ball.z >= 0.85 && dyGk < 1.6) ? 'jump_save' : (saveDirSign > 0 ? 'dive_r' : 'dive_l'));
-            defGk.saveAnimTicks = 4;
-            defGk.saveAnimAct = diveAct;
-            defGk.act = diveAct;
+            if (defGk.saveAnimTicks <= 0) {
+              defGk.saveAnimTicks = 5;
+              defGk.saveAnimAct = diveAct;
+            }
+            defGk.act = defGk.saveAnimAct || diveAct;
             defGk.y = clamp(defGk.y + (ball.y - defGk.y) * 0.78, GOAL_Y_MIN + 0.25, GOAL_Y_MAX - 0.25);
 
             const parryToCorner = (dyGk > 1.55 || shotSpeed > 27.0) && rng() < 0.36;
@@ -2336,7 +2353,7 @@
                 stats[taker.side].interceptions += 1;
                 taker.act = 'intercept_stretch';
                 taker.actAnimName = 'intercept_stretch';
-                taker.actAnimTicks = 2;
+                taker.actAnimTicks = 3;
                 const ibAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
                 taker.faceX = Math.cos(ibAng);
                 taker.faceY = Math.sin(ibAng);
@@ -2537,6 +2554,7 @@
         hairColor: app ? app.hairColor : undefined,
         isBald: app ? Boolean(app.isBald) : false,
         preferredFoot: (app && app.preferredFoot) ? app.preferredFoot : 'Right',
+        traits: (app && Array.isArray(app.traits)) ? app.traits.slice() : [],
         x,
         y,
         vx: (x - px) / dt,
