@@ -15330,7 +15330,7 @@ function playSimPitchMatchOn3d(options = {}) {
         const rawBy = Math.max(-5, Math.min(105, (interpY / pitchH) * 100));
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-        reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
+        reusableVf.ball.z = Math.min(2.15, rawBz * 0.22);
         reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !isKickReleaseStep);
         reusableVf.ball.isTeleport = isBallTeleport;
         reusableVf.ball.touchId = curFrame.touchId || null;
