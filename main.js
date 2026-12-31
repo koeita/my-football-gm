@@ -47616,6 +47616,16 @@ function bindGmLineupProposalModalEvents() {
   const closeBtn = document.getElementById('btn-close-gm-prop-modal');
   if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
   modal.addEventListener('click', (e) => {
+    const profileTrig = e.target.closest('[data-prop-profile-id]');
+    if (profileTrig) {
+      e.preventDefault();
+      e.stopPropagation();
+      const pid = profileTrig.dataset.propProfileId;
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
+      return;
+    }
     if (e.target === modal) {
       const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
       if (pickerDrawer && !pickerDrawer.classList.contains('hidden')) {
@@ -48367,17 +48377,21 @@ function renderGmRotationProposalPreview() {
           <span class="gm-prop-rot-col-label is-in">入れる控え　IN</span>
         </div>
       `;
-      const rowsHtml = swaps.map(s => `
+      const rowsHtml = swaps.map(s => {
+        const outName = s.outPlayer.fullName || s.outPlayer.name || '';
+        const inName = s.inPlayer.fullName || s.inPlayer.name || '';
+        return `
         <div class="gm-prop-rot-pair">
-          <div class="gm-prop-rot-cell is-out">
+          <button type="button" class="gm-prop-rot-cell is-out is-clickable" data-prop-profile-id="${escapeCommHtml(s.outPlayer.id)}" title="${escapeCommHtml(outName)}のプロフィールを開く">
             ${buildGmLineupHeroPreviewHtml(s.outPlayer, s.slotPos, club)}
-          </div>
+          </button>
           <div class="gm-prop-rot-arrow mono" aria-hidden="true">→</div>
-          <div class="gm-prop-rot-cell is-in">
+          <button type="button" class="gm-prop-rot-cell is-in is-clickable" data-prop-profile-id="${escapeCommHtml(s.inPlayer.id)}" title="${escapeCommHtml(inName)}のプロフィールを開く">
             ${buildGmLineupHeroPreviewHtml(s.inPlayer, s.slotPos, club)}
-          </div>
+          </button>
         </div>
-      `).join('');
+      `;
+      }).join('');
       previewEl.innerHTML = headerHtml + rowsHtml;
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(previewEl);
     }
