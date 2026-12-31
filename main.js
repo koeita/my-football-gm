@@ -9955,6 +9955,375 @@ function toggleTransferListing(playerId) {
 }
 
 /**
+ * レンタル契約の買取オプション金額（千ポンド単位）を取得
+ */
+function getPlayerLoanBuyOptionFee(player) {
+  if (!player) return 0;
+  const fromTerms = player.loanTerms && Number(player.loanTerms.buyOptionFee);
+  if (Number.isFinite(fromTerms) && fromTerms > 0) return Math.round(fromTerms);
+  const fromStatus = player.loanStatus && Number(player.loanStatus.buyOptionFee);
+  if (Number.isFinite(fromStatus) && fromStatus > 0) return Math.round(fromStatus);
+  return 0;
+}
+
+/**
+ * レンタル放出中選手の呼び戻し（レンタルバック）可否判定
+ */
+function canRecallLoanOutPlayer(player, clubOverride = null) {
+  const club = clubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!player || !club || !(player.loanStatus && player.loanStatus.isLoanOut)) {
+    return { ok: false, reason: 'レンタル放出中ではありません', isWindowOpen: false, hasBuyOption: false, hasRecallClause: false };
+  }
+  const buyOptFee = getPlayerLoanBuyOptionFee(player);
+  const hasBuyOption = buyOptFee > 0;
+  const hasRecallClause = !hasBuyOption && Boolean(player.loanStatus.canRecall);
+  const isWindowOpen = typeof isTransferWindowCurrentlyOpen === 'function' ? isTransferWindowCurrentlyOpen() : false;
+  if (hasBuyOption) {
+    return { ok: false, reason: `買取OP（${formatMoney(buyOptFee)}）付レンタルのため呼び戻し不可`, isWindowOpen, hasBuyOption: true, hasRecallClause: false };
+  }
+  if (!hasRecallClause) {
+    return { ok: false, reason: '呼び戻し条項が付帯していません', isWindowOpen, hasBuyOption: false, hasRecallClause: false };
+  }
+  if (!isWindowOpen) {
+    return { ok: false, reason: '移籍期間中（7-8月・1月）のみ呼び戻し可能', isWindowOpen: false, hasBuyOption: false, hasRecallClause: true };
+  }
+  const activeCount = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)).length;
+  if (activeCount >= MAX_SQUAD_SIZE) {
+    return { ok: false, reason: `トップチーム登録人数が上限（${MAX_SQUAD_SIZE}名）に達しています`, isWindowOpen: true, hasBuyOption: false, hasRecallClause: true };
+  }
+  return { ok: true, reason: '', isWindowOpen: true, hasBuyOption: false, hasRecallClause: true };
+}
+
+/**
+ * レンタル加入中選手の買取オプション行使可否判定
+ */
+function canExerciseLoanBuyOption(player, clubOverride = null) {
+  const club = clubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!player || !club || !(player.loanStatus && player.loanStatus.isLoan)) {
+    return { ok: false, fee: 0, reason: 'レンタル加入中ではありません', canAfford: false, isTimingOk: false };
+  }
+  const fee = getPlayerLoanBuyOptionFee(player);
+  if (fee <= 0) {
+    return { ok: false, fee: 0, reason: '買取オプションは設定されていません', canAfford: false, isTimingOk: false };
+  }
+  const isWindowOpen = typeof isTransferWindowCurrentlyOpen === 'function' ? isTransferWindowCurrentlyOpen() : false;
+  const isSeasonEnd = Boolean(gameState && gameState.isSeasonOver);
+  const isTimingOk = isWindowOpen || isSeasonEnd;
+  if (!isTimingOk) {
+    return { ok: false, fee, reason: '移籍期間中またはシーズン終了後に行使可能', canAfford: true, isTimingOk: false };
+  }
+  let canAfford = (club.funds || 0) >= fee;
+  let budgetReason = '';
+  if (typeof checkTransferBudgetAvailability === 'function') {
+    const check = checkTransferBudgetAvailability(club, fee);
+    canAfford = Boolean(check && check.ok);
+    if (!canAfford && check && check.reason) budgetReason = check.reason;
+  }
+  if (!canAfford) {
+    return { ok: false, fee, reason: budgetReason || `移籍予算が不足しています（必要額: ${formatMoney(fee)}）`, canAfford: false, isTimingOk: true };
+  }
+  return { ok: true, fee, reason: '', canAfford: true, isTimingOk: true };
+}
+
+/**
+ * レンタル放出中選手の呼び戻し（無料・即復帰）実行
+ */
+function applyRecallLoanOut(player, club) {
+  if (!player || !club || !(player.loanStatus && player.loanStatus.isLoanOut)) return false;
+  const destName = player.loanStatus.toClubName || 'レンタル先';
+  const startIdx = Number(player.loanStatus.loanStartDayIndex) || 0;
+  const curIdx = Number(gameState && gameState.currentDayIndex) || 0;
+  const elapsedDays = Math.max(0, curIdx - startIdx);
+  if (elapsedDays >= 28 && !player._loanOutRecalledSeason) {
+    const frac = clamp(elapsedDays / 270, 0.12, 0.75);
+    const pos = player.primaryPosition || player.pos || 'CM';
+    const partialApps = Math.max(1, Math.round(randInt(16, 28) * frac));
+    const gRate = (pos === 'CF' || pos === 'ST') ? 0.34 : (['LW', 'RW', 'WG'].includes(pos) ? 0.22 : (pos === 'AM' ? 0.18 : (pos === 'GK' ? 0 : 0.08)));
+    const aRate = pos === 'GK' ? 0 : (['AM', 'LW', 'RW', 'LM', 'RM'].includes(pos) ? 0.14 : 0.07);
+    const partialGoals = pos === 'GK' ? 0 : Math.round(partialApps * gRate);
+    const partialAssists = pos === 'GK' ? 0 : Math.round(partialApps * aRate);
+    if (!player.careerStats) player.careerStats = { appearances: 0, goals: 0, assists: 0 };
+    player.careerStats.appearances = (player.careerStats.appearances || 0) + partialApps;
+    player.careerStats.goals = (player.careerStats.goals || 0) + partialGoals;
+    player.careerStats.assists = (player.careerStats.assists || 0) + partialAssists;
+    player._loanOutRecalledSeason = gameState.season || 1;
+  }
+
+  player.loanStatus = null;
+  player.isLoanListed = false;
+  player.isStarter = false;
+  player.isBench = false;
+  player.assignedPos = null;
+  player.slotIndex = null;
+  if (typeof ensureClubSquadNumbers === 'function') ensureClubSquadNumbers(club);
+  if (typeof ensureValidSquadAndStarters === 'function') ensureValidSquadAndStarters(club);
+
+  addDailyLog(`【レンタルバック】${destName} へ期限付き移籍中だった #${player.squadNumber || '-'} ${player.name} を呼び戻し条項により無料でチームへ復帰させました。`);
+  if (typeof showToast === 'function') {
+    showToast(`${player.name} を ${destName} から呼び戻しました`, 'success');
+  }
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof scheduleAutoSave === 'function') scheduleAutoSave(500);
+  return true;
+}
+
+/**
+ * レンタルバック確認モーダルを開く
+ */
+function openRecallLoanOutModal(playerId, opts = {}) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club) return false;
+  const player = (club.players || []).find(p => p && p.id === playerId);
+  if (!player) return false;
+  const check = canRecallLoanOutPlayer(player, club);
+  if (!check.ok) {
+    if (typeof showToast === 'function') showToast(check.reason || '呼び戻しを実行できません', 'warning');
+    return false;
+  }
+  const destName = (player.loanStatus && player.loanStatus.toClubName) || 'レンタル先';
+  const playerCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+    ? buildConsultationPlayerRowHtml('呼び戻し対象', player, club)
+    : '';
+  const detailHtml = `
+    ${playerCardHtml}
+    <div class="gm-modal-flat-rows">
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">現在の貸出先</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(destName)}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">条項・費用</span>
+        <span class="gm-modal-flat-val accent-green mono">呼び戻し条項付（無料・即復帰）</span>
+      </div>
+    </div>
+  `;
+  if (typeof showSecretaryModal === 'function') {
+    showSecretaryModal({
+      category: 'レンタルバック確認',
+      title: `${player.name} を呼び戻しますか？`,
+      description: `${destName} へ貸し出している ${player.name} の呼び戻し条項を行使し、即座にトップチームへ合流させます。費用はかかりません。`,
+      detailHtml,
+      skipDialogueStep: true,
+      actions: [
+        {
+          label: '無料で呼び戻す',
+          className: 'btn btn-primary',
+          onClick: () => {
+            applyRecallLoanOut(player, club);
+            if (typeof opts.onDone === 'function') opts.onDone(true);
+          }
+        },
+        {
+          label: 'キャンセル',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            if (typeof opts.onDone === 'function') opts.onDone(false);
+          }
+        }
+      ]
+    });
+  } else {
+    applyRecallLoanOut(player, club);
+    if (typeof opts.onDone === 'function') opts.onDone(true);
+  }
+  return true;
+}
+
+/**
+ * レンタル加入中選手の買取オプション行使処理
+ */
+function applyLoanBuyOptionExercise(player, club) {
+  if (!player || !club || !(player.loanStatus && player.loanStatus.isLoan)) return false;
+  const check = canExerciseLoanBuyOption(player, club);
+  if (!check.ok) {
+    if (typeof showToast === 'function') showToast(check.reason || '買取オプションを行使できません', 'warning');
+    return false;
+  }
+  const fee = check.fee;
+  const fromId = (player.loanStatus && player.loanStatus.fromClubId) || (player.loanTerms && player.loanTerms.parentClubId) || null;
+  const fromName = (player.loanStatus && player.loanStatus.fromClubName) || '所属元クラブ';
+  const baseWage = (player.loanTerms && player.loanTerms.originalWage)
+    || (player.loanStatus && player.loanStatus.originalWage)
+    || player.wage
+    || 20;
+  const newWage = Math.max(getMinWeeklyWageForDivision(), Math.round(baseWage));
+  const newYears = (player.age || 24) >= 31 ? 2 : 3;
+
+  club.funds = Math.round((club.funds || 0) - fee);
+  club.transferBudget = Math.max(0, Math.round((club.transferBudget || 0) - fee));
+  if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
+  if (typeof ensureMonthlyLedger === 'function') {
+    ensureMonthlyLedger().transferOutFee += fee;
+  }
+  if (typeof recordGmTransferSale === 'function' && fee > 0) {
+    recordGmTransferSale(fee);
+  }
+  if (fromId) {
+    const parentClub = typeof getClubById === 'function' ? getClubById(fromId) : null;
+    if (parentClub && !parentClub.isPlayer) {
+      parentClub.funds = Math.round((parentClub.funds || 0) + fee);
+    }
+  }
+
+  player.wage = newWage;
+  player.salary = newWage * 52;
+  player.contractYears = newYears;
+  player.loanStatus = null;
+  player.loanTerms = null;
+  player.isLoanListed = false;
+  player.transferListed = false;
+  player.isFreeAgent = false;
+  player.clubId = club.id;
+  delete player._buyOptionDeclinedSeason;
+
+  addDailyLog(`【買取OP行使・完全移籍】${fromName} からレンタル加入中だった #${player.squadNumber || '-'} ${player.name} の買取オプション（${formatMoney(fee)}）を行使し、${newYears}年契約（${formatWage(newWage)}）で完全移籍獲得しました！`);
+  if (typeof pushClubJournalEntry === 'function') {
+    pushClubJournalEntry({
+      category: 'transfer',
+      headline: `${player.name}、買取OP行使で完全移籍加入`,
+      lead: `${fromName}から移籍金 ${formatMoney(fee)} で完全獲得`,
+      body: `${club.name}はレンタル加入していた${player.name}（${player.age}歳）の買取オプションを行使し、${newYears}年契約で完全移籍に移行したことを発表した。`
+    });
+  }
+  if (typeof showToast === 'function') {
+    showToast(`${player.name} を ${formatMoney(fee)} で完全移籍獲得しました`, 'success');
+  }
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof scheduleAutoSave === 'function') scheduleAutoSave(500);
+  return true;
+}
+
+/**
+ * レンタル加入中選手の買取オプション行使モーダルを開く
+ */
+function openExerciseLoanBuyOptionModal(playerId, opts = {}) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club) return false;
+  const player = (club.players || []).find(p => p && p.id === playerId);
+  if (!player) return false;
+  const fee = getPlayerLoanBuyOptionFee(player);
+  if (fee <= 0 || !(player.loanStatus && player.loanStatus.isLoan)) {
+    if (typeof showToast === 'function') showToast('買取オプションが設定されていません', 'warning');
+    return false;
+  }
+  const check = canExerciseLoanBuyOption(player, club);
+  if (!check.isTimingOk && !opts.isSeasonEnd) {
+    if (typeof showToast === 'function') showToast(check.reason, 'warning');
+    return false;
+  }
+
+  const fromName = (player.loanStatus && player.loanStatus.fromClubName) || '所属元クラブ';
+  const baseWage = (player.loanTerms && player.loanTerms.originalWage)
+    || (player.loanStatus && player.loanStatus.originalWage)
+    || player.wage
+    || 20;
+  const newWage = Math.max(getMinWeeklyWageForDivision(), Math.round(baseWage));
+  const newYears = (player.age || 24) >= 31 ? 2 : 3;
+  const safeBgt = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(club) : (club.transferBudget ?? club.funds ?? 0);
+  const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(player) : fee;
+  const playerCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+    ? buildConsultationPlayerRowHtml('買取OP対象選手', player, club)
+    : '';
+  const detailHtml = `
+    ${playerCardHtml}
+    <div class="gm-modal-flat-rows">
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">保有元クラブ</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(fromName)}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">買取オプション額</span>
+        <span class="gm-modal-flat-val accent-gold mono">${formatMoney(fee)}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">現在の市場価値</span>
+        <span class="gm-modal-flat-val mono">${formatMoney(marketVal)}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">移行後の契約条件</span>
+        <span class="gm-modal-flat-val mono">${formatWage(newWage)} / ${newYears}年</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">現在の移籍予算</span>
+        <span class="gm-modal-flat-val mono ${check.canAfford ? 'accent-green' : 'accent-red'}">${formatMoney(safeBgt)}</span>
+      </div>
+    </div>
+    ${!check.canAfford ? `<div class="gm-modal-flat-note accent-red" style="margin-top:8px;font-size:12px;">${escapeCommHtml(check.reason)}</div>` : ''}
+  `;
+
+  const actions = [];
+  if (check.canAfford) {
+    actions.push({
+      label: `買取OPを行使する（${formatMoney(fee)}）`,
+      className: 'btn btn-primary',
+      onClick: () => {
+        const ok = applyLoanBuyOptionExercise(player, club);
+        if (typeof opts.onDone === 'function') opts.onDone(ok ? 'exercised' : 'cancelled');
+      }
+    });
+  }
+  actions.push({
+    label: opts.isSeasonEnd ? '行使せず所属元へ返却する' : 'あとで判断する',
+    className: 'btn btn-secondary',
+    onClick: () => {
+      if (opts.isSeasonEnd) {
+        player._buyOptionDeclinedSeason = gameState.season || 1;
+      }
+      if (typeof opts.onDone === 'function') opts.onDone('declined');
+    }
+  });
+
+  if (typeof showSecretaryModal === 'function') {
+    showSecretaryModal({
+      category: opts.isSeasonEnd ? 'シーズン末：買取オプション最終判断' : '買取オプション行使',
+      title: `${player.name} の買取オプション`,
+      description: opts.isSeasonEnd
+        ? `${player.name} のレンタル期間が終了します。設定済みの買取オプション（${formatMoney(fee)}）を行使して完全移籍とするか、所属元へ返却するかを選択してください。`
+        : `${fromName} からレンタル加入中の ${player.name} について、設定済みの買取オプション（${formatMoney(fee)}）を行使して完全移籍に切り替えますか？`,
+      detailHtml,
+      skipDialogueStep: true,
+      actions
+    });
+  }
+  return true;
+}
+
+/**
+ * シーズン終了時：買取オプション付きレンタル加入選手を順次判断するモーダル
+ */
+function openEndOfSeasonBuyOptionModal(players, onComplete) {
+  const queue = Array.isArray(players) ? players.filter(Boolean) : [];
+  if (queue.length === 0) {
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
+  const next = queue.shift();
+  openExerciseLoanBuyOptionModal(next.id, {
+    isSeasonEnd: true,
+    onDone: () => {
+      openEndOfSeasonBuyOptionModal(queue, onComplete);
+    }
+  });
+}
+
+/**
+ * 受信レンタル打診の呼び戻し条項トグル切替（買取OPなし・pending時のみ）
+ */
+function toggleIncomingLoanOfferRecallClause(offerId) {
+  if (!Array.isArray(gameState.incomingOffers)) return false;
+  const offer = gameState.incomingOffers.find(o => o && o.id === offerId);
+  if (!offer || !offer.isLoanOffer || (offer.status || 'pending') !== 'pending') return false;
+  if (Number(offer.buyOptionFee) > 0) {
+    if (typeof showToast === 'function') showToast('買取OP付レンタルには呼び戻し条項を付けられません', 'warning');
+    return false;
+  }
+  offer.canRecall = !Boolean(offer.canRecall);
+  if (typeof renderIncomingOffers === 'function') renderIncomingOffers();
+  if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
+  return true;
+}
+
+/**
  * 移籍ウィンドウ期間中のレンタル打診オファー発生処理
  */
 function triggerLoanListingOffers(force = false, opts = {}) {
@@ -10084,6 +10453,11 @@ function triggerLoanListingOffers(force = false, opts = {}) {
   }
 
   const avatarSnap = typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null;
+  const targetMarketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 1000;
+  const shouldAttachBuyOption = (target.contractYears || 1) >= 2 && targetMarketVal >= 500 && Math.random() < 0.35;
+  const buyOptionFee = shouldAttachBuyOption
+    ? Math.max(500, Math.round((targetMarketVal * (0.95 + Math.random() * 0.30)) / 100) * 100)
+    : null;
 
   const loanOffer = {
     id: `loan_in_${Date.now()}_${target.id}_${Math.floor(Math.random() * 1000)}`,
@@ -10105,19 +10479,22 @@ function triggerLoanListingOffers(force = false, opts = {}) {
     status: 'pending',
     isLoanOffer: true,
     loanCoveragePercent: 100, // 相手クラブが給与100%負担
+    buyOptionFee,
+    canRecall: !buyOptionFee,
     createdDayIndex: gameState.currentDayIndex,
     playerAvatarSnapshot: avatarSnap
   };
 
   gameState.incomingOffers.unshift(loanOffer);
   stopAdvancingCalendar();
-  addDailyLog(`【レンタル打診】${buyerName} からレンタル放出リストの ${target.pos} #${target.squadNumber || '-'} ${target.name} に対し、1年間の期限付き移籍（給与100%相手負担）の打診が届きました！`);
+  const loanClauseNote = buyOptionFee ? `・買取OP ${formatMoney(buyOptionFee)}（呼戻不可）` : '・呼び戻し条項選択可';
+  addDailyLog(`【レンタル打診】${buyerName} からレンタル放出リストの ${target.pos} #${target.squadNumber || '-'} ${target.name} に対し、1年間の期限付き移籍（給与100%相手負担${loanClauseNote}）の打診が届きました！`);
   if (typeof addInboxMessage === 'function') {
     addInboxMessage({
       senderType: 'board',
       senderName: '強化・移籍部門',
       title: `レンタル打診着信：${target.name}（${buyerName}）`,
-      body: `${buyerName}から${target.pos} ${target.name}に対し、1年間の期限付き移籍（給与100%相手負担）の打診が届きました。回答期限は5日間です。`,
+      body: `${buyerName}から${target.pos} ${target.name}に対し、1年間の期限付き移籍（給与100%相手負担${loanClauseNote}）の打診が届きました。回答期限は5日間です。`,
       actionType: 'goto-market-offers',
       actionLabel: 'オファーを確認',
       actionPayload: 'incoming'
@@ -11143,19 +11520,44 @@ function renderNegotiationModal() {
       </div>
 
       <div class="neg-control-group">
+        ${(() => {
+          const optMarketVal = Math.max(500, calculatePlayerMarketValue(target));
+          const optBaseFee = Math.max(optMarketVal, Math.round((calculateTransferFee(target) * 0.9) / 100) * 100);
+          const optMinFee = Math.max(300, Math.round((optBaseFee * 0.6) / 100) * 100);
+          const optMaxFee = Math.max(optMinFee + 500, Math.round((optBaseFee * 1.8) / 100) * 100);
+          const optStep = optBaseFee >= 15000 ? 500 : (optBaseFee >= 5000 ? 200 : 100);
+          const hasBuyOpt = Boolean(session.buyOptionFee && session.buyOptionFee > 0);
+          const curBuyOpt = hasBuyOpt ? clamp(Math.round(session.buyOptionFee / optStep) * optStep, optMinFee, optMaxFee) : optBaseFee;
+          const optRatio = curBuyOpt / Math.max(100, optBaseFee);
+          const optAssessText = optRatio < 0.85 ? '割安（拒否リスク高）' : (optRatio >= 1.15 ? '好条件（負担率緩和）' : '適正水準');
+          const optAssessCls = optRatio < 0.85 ? 'accent-red' : (optRatio >= 1.15 ? 'accent-green' : 'text-muted');
+          return `
         <div class="neg-clauses-grid">
           <div class="neg-clause-item">
             <span>期間</span>
             <span class="mono neg-static-val">1シーズン</span>
           </div>
-          <label class="neg-clause-item">
+          <div class="neg-clause-item">
             <span>買取オプション</span>
-            <select id="neg-buy-option-select" class="role-select" ${session.completed ? 'disabled' : ''}>
-              <option value="0" ${!session.buyOptionFee ? 'selected' : ''}>なし</option>
-              <option value="${Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100)}" ${session.buyOptionFee ? 'selected' : ''}>${formatMoney(Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100))}</option>
-            </select>
-          </label>
+            <div class="neg-buyopt-toggle-group" id="neg-buy-option-toggle-group" data-default-fee="${optBaseFee}">
+              <button type="button" class="btn-neg-year ${!hasBuyOpt ? 'active' : ''}" data-buyopt-mode="off" ${session.completed ? 'disabled' : ''}>なし</button>
+              <button type="button" class="btn-neg-year ${hasBuyOpt ? 'active' : ''}" data-buyopt-mode="on" ${session.completed ? 'disabled' : ''}>あり</button>
+            </div>
+          </div>
         </div>
+        ${hasBuyOpt ? `
+        <div class="neg-buyopt-slider-wrap">
+          <div class="neg-control-header">
+            <span class="neg-control-label">買取OP額 <span id="neg-buy-option-assess" class="${optAssessCls}" style="margin-left:6px;font-weight:700;">${optAssessText}</span></span>
+            <span class="neg-control-val mono accent-gold" id="neg-buy-option-display">${formatMoney(curBuyOpt)}</span>
+          </div>
+          <div class="neg-slider-row">
+            <input type="range" id="neg-buy-option-slider" class="neg-slider" min="${optMinFee}" max="${optMaxFee}" step="${optStep}" value="${curBuyOpt}" data-base-fee="${optBaseFee}" ${session.completed ? 'disabled' : ''}>
+            <span class="mono text-muted" style="font-size: 11px; white-space: nowrap;">目安 ${formatMoney(optBaseFee)}</span>
+          </div>
+        </div>
+        ` : ''}`;
+        })()}
       </div>
     `;
   } else if (session.dealType === 'pre_contract') {
@@ -12303,8 +12705,23 @@ function submitNegotiationOffer() {
           ? '現在レギュラー先発陣として不可欠な戦力のため、レンタル放出は認められません。'
           : '契約最終年（残り1年以下）の選手のため、フリー流出防止の観点からレンタルは不可（完全移籍のみ）です。');
     } else {
-      const requiredCoverage = session.demandedLoanCoverage || 85;
-      willAgree = session.loanCoveragePercent >= requiredCoverage;
+      let requiredCoverage = session.demandedLoanCoverage || 85;
+      const optFee = Number(session.buyOptionFee) || 0;
+      if (optFee > 0) {
+        const optRefFee = Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100);
+        const minAcceptOpt = Math.round((optRefFee * 0.85) / 100) * 100;
+        if (optFee < minAcceptOpt) {
+          willAgree = false;
+          rejectionReason = `提示された買取オプション額（${formatMoney(optFee)}）が市場評価に対して低すぎるため交渉に応じられません。`;
+        } else {
+          if (optFee >= Math.round(optRefFee * 1.15)) {
+            requiredCoverage = Math.max(50, requiredCoverage - 10);
+          }
+          willAgree = session.loanCoveragePercent >= requiredCoverage;
+        }
+      } else {
+        willAgree = session.loanCoveragePercent >= requiredCoverage;
+      }
     }
   } else {
     // 完全移籍 (BUY)：ステップ1はクラブ間（移籍金）の合意のみを判定（分割払い時は売手リスク分を上乗せ）
@@ -13316,6 +13733,7 @@ function completeOutgoingTransferSigning(offerId) {
       isFromEuroClub: Boolean(sellerClub && sellerClub.isEuroVirtual),
       returnYear: (gameState.season || 1) + 1,
       wageCoverage: coveragePercent,
+      buyOptionFee: offer.buyOptionFee || null,
       originalWage: weeklyWage,
       originalContractYears: origYears
     };
@@ -14800,11 +15218,16 @@ function finalizeIncomingOfferTransfer(offer) {
 
   // レンタル打診（レンタル）の場合
   if (offer.isLoanOffer) {
+    const outBuyOptFee = Number(offer.buyOptionFee) > 0 ? Math.round(Number(offer.buyOptionFee)) : null;
+    const outCanRecall = outBuyOptFee ? false : Boolean(offer.canRecall);
     target.loanStatus = {
       isLoanOut: true,
       toClubId: offer.buyerClubId || null,
       toClubName: offer.buyerClubName,
-      returnYear: (gameState.season || 1) + 1
+      returnYear: (gameState.season || 1) + 1,
+      buyOptionFee: outBuyOptFee,
+      canRecall: outCanRecall,
+      loanStartDayIndex: gameState.currentDayIndex || 0
     };
     target.isStarter = false;
     target.isBench = false;
@@ -14817,11 +15240,15 @@ function finalizeIncomingOfferTransfer(offer) {
     cancelOtherIncomingOffersForPlayer(target.id, offer.id, { clearModalOffers: false });
     ensureValidSquadAndStarters(playerClub);
 
-    addDailyLog(`【個人合意・レンタル成立】#${target.squadNumber || '-'} ${target.name} が ${offer.buyerClubName} への1年間期限付き移籍（レンタル放出）に合意しました！給与は全額相手負担です。`);
+    const outClauseStr = outBuyOptFee
+      ? `（買取OP ${formatMoney(outBuyOptFee)} / 呼戻不可）`
+      : (outCanRecall ? '（呼び戻し条項付）' : '（呼び戻し条項なし）');
+    addDailyLog(`【個人合意・レンタル成立】#${target.squadNumber || '-'} ${target.name} が ${offer.buyerClubName} への1年間期限付き移籍${outClauseStr}に合意しました！給与は全額相手負担です。`);
     if (typeof generateEventSnsReactions === 'function') {
       generateEventSnsReactions('player_loan_out', { club: playerClub, player: target, buyerName: offer.buyerClubName });
     }
-    const playedLoanOutCin = triggerPlayerDepartureCinematic(playerClub, target, 'LOAN DEPARTURE', `${offer.buyerClubName} へ期限付き移籍`, '期間', '1年レンタル', '');
+    const cinDetailVal = outBuyOptFee ? `1年 / 買取OP ${formatMoney(outBuyOptFee)}` : (outCanRecall ? '1年（呼戻可）' : '1年レンタル');
+    const playedLoanOutCin = triggerPlayerDepartureCinematic(playerClub, target, 'LOAN DEPARTURE', `${offer.buyerClubName} へ期限付き移籍`, '条件', cinDetailVal, '');
     // deal sfx removed
     updateMarketBadges();
     renderAll();
@@ -16666,6 +17093,23 @@ function startNextSeason() {
 
   const playerClub = getPlayerClub();
 
+  // 買取オプション付きのレンタル加入選手が残っている場合、返却前に最終判断モーダルを開く
+  const pendingBuyOptionPlayers = (playerClub && Array.isArray(playerClub.players))
+    ? playerClub.players.filter(p =>
+        p &&
+        p.loanStatus &&
+        p.loanStatus.isLoan &&
+        getPlayerLoanBuyOptionFee(p) > 0 &&
+        p._buyOptionDeclinedSeason !== (gameState.season || 1)
+      )
+    : [];
+  if (pendingBuyOptionPlayers.length > 0 && typeof openEndOfSeasonBuyOptionModal === 'function') {
+    openEndOfSeasonBuyOptionModal(pendingBuyOptionPlayers, () => {
+      startNextSeason();
+    });
+    return;
+  }
+
   const finishedSeasonNumForOut = gameState.season || 1;
   const finishedBaseYearForOut = 2025 + finishedSeasonNumForOut;
   const finishedYearStrForOut = `${finishedBaseYearForOut}-${String((finishedBaseYearForOut + 1) % 100).padStart(2, '0')}`;
@@ -16770,10 +17214,13 @@ function startNextSeason() {
     });
   }
 
-  // 2. レンタル放出（レンタル）選手の成長復帰・実績反映
+  // 2. レンタル放出（レンタル）選手の成長復帰・実績反映（買取OP付きは相手クラブの行使判定を実施）
+  const loanedOutSoldIds = new Set();
   playerClub.players.forEach(p => {
     if (p.loanStatus && p.loanStatus.isLoanOut) {
+      const destClubId = p.loanStatus.toClubId || null;
       const destClubName = p.loanStatus.toClubName || 'レンタル先';
+      const outBuyOptFee = getPlayerLoanBuyOptionFee(p);
       const seasonAge = Math.max(15, (p.age || 18) - 1);
       if (!Array.isArray(p.seasonHistory)) {
         const savedAge = p.age;
@@ -16781,6 +17228,7 @@ function startNextSeason() {
         ensurePlayerHistoryAndCareer(p, playerClub.name);
         p.age = savedAge;
       }
+      let loanRatingNum = 6.7;
       if (!p.seasonHistory.some(r => r && r.seasonYear === finishedYearStrForOut)) {
         const ovr = getPlayerOverallRating(p);
         const pos = p.primaryPosition || p.pos || 'CM';
@@ -16790,7 +17238,8 @@ function startNextSeason() {
         const aRate = pos === 'GK' ? 0 : (['AM', 'LW', 'RW', 'LM', 'RM'].includes(pos) ? 0.16 : 0.08);
         const loanGoals = pos === 'GK' ? 0 : Math.round(loanApps * gRate);
         const loanAssists = pos === 'GK' ? 0 : Math.round(loanApps * aRate);
-        const loanRating = clamp(6.45 + (ovr - 65) * 0.035, 6.2, 7.9).toFixed(2);
+        loanRatingNum = clamp(6.45 + (ovr - 65) * 0.035, 6.2, 7.9);
+        const loanRating = loanRatingNum.toFixed(2);
         const loanMom = typeof estimateHistoricalSeasonMomCount === 'function'
           ? estimateHistoricalSeasonMomCount(loanApps, loanGoals, loanAssists, loanRating, ovr, seasonAge * 41 + loanApps)
           : 0;
@@ -16813,14 +17262,61 @@ function startNextSeason() {
           ovr
         });
       }
+
+      if (outBuyOptFee > 0) {
+        const curMarketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : outBuyOptFee;
+        const valRatio = curMarketVal / Math.max(100, outBuyOptFee);
+        let exerciseProb = 0.35;
+        if (valRatio >= 1.15) exerciseProb += 0.35;
+        else if (valRatio >= 0.95) exerciseProb += 0.15;
+        else if (valRatio < 0.78) exerciseProb -= 0.25;
+        if (loanRatingNum >= 7.0) exerciseProb += 0.15;
+        if ((p.age || 24) <= 23) exerciseProb += 0.08;
+        const destClub = destClubId && typeof getClubById === 'function' ? getClubById(destClubId) : null;
+        if (destClub && !destClub.isPlayer && (destClub.funds || 0) < outBuyOptFee * 0.85) {
+          exerciseProb = 0;
+        }
+        if (Math.random() < clamp(exerciseProb, 0, 0.90)) {
+          loanedOutSoldIds.add(p.id);
+          p.loanStatus = null;
+          p.isLoanListed = false;
+          p.transferListed = false;
+          if (typeof completeIncomingSaleToBuyer === 'function') {
+            completeIncomingSaleToBuyer(playerClub, p, destClubId, outBuyOptFee, 1.0);
+          } else {
+            const sp = typeof applyPlayerSaleBudgetProceeds === 'function'
+              ? applyPlayerSaleBudgetProceeds(playerClub, outBuyOptFee)
+              : { netFee: outBuyOptFee, addedTransferBudget: outBuyOptFee };
+            if (typeof ensureMonthlyLedger === 'function') {
+              ensureMonthlyLedger().transferInFee += sp.netFee || outBuyOptFee;
+            }
+          }
+          addDailyLog(`【買取OP行使・売却成立】${destClubName} が #${p.squadNumber || '-'} ${p.name} の買取オプションを行使し、移籍金 ${formatMoney(outBuyOptFee)} で完全移籍が成立しました。`);
+          if (typeof addInboxMessage === 'function') {
+            addInboxMessage({
+              senderType: 'board',
+              senderName: '強化・移籍部門',
+              title: `買取OP行使により完全移籍成立：${p.name}`,
+              body: `${destClubName}がレンタル放出中だった${p.name}の買取オプション（${formatMoney(outBuyOptFee)}）を行使し、完全移籍が成立しました。移籍金がクラブ資金に反映されています。`
+            });
+          }
+          return;
+        }
+        addDailyLog(`【買取OP見送り・復帰】${destClubName} は #${p.squadNumber || '-'} ${p.name} の買取オプション（${formatMoney(outBuyOptFee)}）を行使せず、チームへ復帰しました。`);
+      } else {
+        addDailyLog(`【レンタルから頼もしく復帰】#${p.squadNumber || '-'} ${p.name} が ${destClubName} での1年間のレンタル期間を終え、実力を高めてチームへ合流しました！`);
+      }
+
       if ((p.contractYears || 0) <= 0) {
         p.contractYears = 1;
       }
-      addDailyLog(`【レンタルから頼もしく復帰】#${p.squadNumber || '-'} ${p.name} が ${destClubName} での1年間のレンタル期間を終え、実力を高めてチームへ合流しました！`);
       p.loanStatus = null;
       p.isLoanListed = false;
     }
   });
+  if (loanedOutSoldIds.size > 0) {
+    playerClub.players = playerClub.players.filter(p => p && !loanedOutSoldIds.has(p.id));
+  }
 
   // 3. 事前合意（ボスマン）流出選手の退団
   const departingPlayers = playerClub.players.filter(p => p.preContractDeparture);
@@ -22209,7 +22705,20 @@ function renderRoster() {
     const moralePct = Math.max(0, Math.min(100, Number(pMoraleSt.val) || 0));
     const moraleCellHtml = `<span class="roster-cond-cell is-bar-only" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})" aria-label="士気 ${pMoraleSt.val}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, moralePct)}%;background:${pMoraleSt.color};"></span></span></span>`;
     const formCellHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p) : '';
-    const loanInBadge = p.loanStatus?.isLoan ? '<span class="roster-status-inline is-loan-in">レンタル加入</span>' : '';
+    const loanInFromName = (p.loanStatus && p.loanStatus.fromClubName) ? String(p.loanStatus.fromClubName) : '他クラブ';
+    let loanInBadge = '';
+    if (isLoanIn) {
+      const fromClubId = (p.loanStatus && p.loanStatus.fromClubId) || (p.loanTerms && p.loanTerms.parentClubId);
+      const fromClubObj = (fromClubId && typeof getClubById === 'function' ? getClubById(fromClubId) : null)
+        || (fromClubId && typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(fromClubId) : null)
+        || loanInFromName;
+      const loanInEmblemHtml = typeof getClubEmblemSvg === 'function'
+        ? getClubEmblemSvg(fromClubObj, 13, 'loan-in-emblem')
+        : '';
+      const inOptFee = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
+      const inOptTitle = inOptFee > 0 ? ` / 買取OP ${formatMoney(inOptFee)}` : '';
+      loanInBadge = `<span class="roster-status-inline is-loan-in" title="レンタル加入（${escapeCommHtml(loanInFromName)}${inOptTitle}）" aria-label="レンタル加入（${escapeCommHtml(loanInFromName)}）"><span class="loan-in-arrow mono" aria-hidden="true">←</span>${loanInEmblemHtml}<span class="loan-in-dest">${escapeCommHtml(loanInFromName)}</span></span>`;
+    }
     const loanOutDestName = (p.loanStatus && p.loanStatus.toClubName) ? String(p.loanStatus.toClubName) : '他クラブ';
     let loanOutBadge = '';
     if (isLoanOut) {
@@ -22220,7 +22729,9 @@ function renderRoster() {
       const loanOutEmblemHtml = typeof getClubEmblemSvg === 'function'
         ? getClubEmblemSvg(destClubObj, 13, 'loan-out-emblem')
         : '';
-      loanOutBadge = `<span class="roster-status-inline is-loan-out" title="レンタル中（${escapeCommHtml(loanOutDestName)}）" aria-label="レンタル中（${escapeCommHtml(loanOutDestName)}）"><span class="loan-out-arrow mono" aria-hidden="true">→</span>${loanOutEmblemHtml}<span class="loan-out-dest">${escapeCommHtml(loanOutDestName)}</span></span>`;
+      const outOptFee = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
+      const outClauseTip = outOptFee > 0 ? ` / 買取OP ${formatMoney(outOptFee)}` : (p.loanStatus && p.loanStatus.canRecall ? ' / 呼戻可' : '');
+      loanOutBadge = `<span class="roster-status-inline is-loan-out" title="レンタル中（${escapeCommHtml(loanOutDestName)}${outClauseTip}）" aria-label="レンタル中（${escapeCommHtml(loanOutDestName)}）"><span class="loan-out-arrow mono" aria-hidden="true">→</span>${loanOutEmblemHtml}<span class="loan-out-dest">${escapeCommHtml(loanOutDestName)}</span></span>`;
     }
     const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
       ? buildPlayerRetirementOrListingLabelHtml(p, { includeListing: false })
@@ -22260,8 +22771,8 @@ function renderRoster() {
     const rosterRegRule = (rosterCountryCfg && rosterCountryCfg.registrationRule) || 'hg';
     const maxNonEuTip = (rosterCountryCfg && rosterCountryCfg.maxForeignSlots) || 3;
     const isU21Exempt = typeof isPlayerU21Exempt === 'function' && isPlayerU21Exempt(p);
-    // レンタル放出中（登録枠対象外）および21歳以下（U21枠免除）はHG/EU外ラベルを出さない
-    const hgTag = (isLoanOut || rosterRegRule === 'open' || isU21Exempt)
+    // レンタル中（放出・加入）および21歳以下（U21枠免除）は一覧メタ行でHG/EU外ラベルを出さずレンタル表記を優先
+    const hgTag = (isLoanOut || isLoanIn || rosterRegRule === 'open' || isU21Exempt)
       ? ''
       : (rosterRegRule === 'non_eu'
         ? ((typeof isPlayerEuEligible === 'function' && !isPlayerEuEligible(p))
@@ -22279,9 +22790,9 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanInBadge}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
+            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
         <td class="col-num sq-col-age" style="white-space:nowrap;">${p.age}歳</td>
@@ -22299,6 +22810,26 @@ function renderRoster() {
           <span class="text-muted" style="font-size:10px;">(${formatMoney(p.salary)})</span>
         </td>
         <td class="col-action">
+          ${(() => {
+            if (isLoanOut) {
+              const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, playerClub) : { ok: false, hasRecallClause: false, hasBuyOption: false, reason: '' };
+              const outOpt = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
+              if (outOpt > 0) {
+                return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-note mono accent-gold">買取OP ${formatMoney(outOpt)}</span><span class="roster-loan-action-sub">呼戻不可</span></div>`;
+              }
+              if (rc.hasRecallClause) {
+                return `<div class="action-btn-group action-btn-grid is-loan-actions"><button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-sm btn-loan-recall" data-player-id="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}">呼び戻し</button></div>`;
+              }
+              return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-sub">呼戻条項なし</span></div>`;
+            }
+            if (isLoanIn) {
+              const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, playerClub) : { ok: false, fee: 0, isTimingOk: false, reason: '' };
+              if (bo.fee > 0) {
+                return `<div class="action-btn-group action-btn-grid is-loan-actions"><button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-sm btn-loan-buy-option" data-player-id="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? `買取オプション（${formatMoney(bo.fee)}）を行使して完全移籍` : bo.reason)}">買取OP ${formatMoney(bo.fee)}</button></div>`;
+              }
+              return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-sub">レンタル中</span></div>`;
+            }
+            return `
           <div class="action-btn-group action-btn-grid">
             <div class="action-slot slot-extend">${extendBtnHtml}</div>
             <div class="action-slot slot-transfer">${transferListingBtnHtml}</div>
@@ -22308,7 +22839,8 @@ function renderRoster() {
                 ${releaseBtnLabel}
               </button>
             </div>
-          </div>
+          </div>`;
+          })()}
         </td>
       </tr>
       `;
@@ -22326,9 +22858,9 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}${loanInBadge}${loanOutBadge}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
+            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
         <td class="col-num sq-col-ovr">${ovrDisplay}</td>
@@ -23060,11 +23592,38 @@ function renderIncomingOffers() {
             <span class="offer-finance-label">${offer.isLoanOffer ? '取引種別' : '提示移籍金'}</span>
             <span class="offer-finance-val ${offer.isLoanOffer ? 'accent-green' : 'accent-gold'} mono">${offer.isLoanOffer ? '1年レンタル' : formatMoney(offer.offerFee)}</span>
           </div>
+          ${offer.isLoanOffer && Number(offer.buyOptionFee) > 0 ? `
+          <div class="offer-finance-block">
+            <span class="offer-finance-label">買取OP</span>
+            <span class="offer-finance-val accent-gold mono">${formatMoney(offer.buyOptionFee)}</span>
+          </div>
+          ` : ''}
           <div class="offer-finance-block">
             <span class="offer-finance-label">${offer.isLoanOffer ? '給与負担' : '選手週給'}</span>
-            <span class="offer-finance-val mono ${offer.isLoanOffer ? 'accent-green' : ''}">${offer.isLoanOffer ? '相手100%全額負担' : `${getCurrencySymbol()}${(offer.wage || 0).toLocaleString()}k/週`}</span>
+            <span class="offer-finance-val mono ${offer.isLoanOffer ? 'accent-green' : ''}">${offer.isLoanOffer ? '相手100%' : `${getCurrencySymbol()}${(offer.wage || 0).toLocaleString()}k/週`}</span>
           </div>
         </div>
+
+        ${offer.isLoanOffer ? (() => {
+          const hasOpt = Number(offer.buyOptionFee) > 0;
+          const isPendingLoan = (offer.status || 'pending') === 'pending';
+          if (hasOpt) {
+            return `<div class="offer-loan-clause-row"><span class="offer-loan-clause-label">呼び戻し条項</span><span class="offer-loan-clause-val text-muted">不可（買取OP付レンタル）</span></div>`;
+          }
+          if (isPendingLoan) {
+            const isOn = Boolean(offer.canRecall);
+            return `
+              <div class="offer-loan-clause-row">
+                <span class="offer-loan-clause-label">呼び戻し条項（移籍期間中に無料復帰）</span>
+                <button type="button" class="offer-recall-toggle-btn ${isOn ? 'is-on' : ''}" data-offer-toggle-recall="${offer.id}" role="switch" aria-checked="${isOn ? 'true' : 'false'}">
+                  <span class="offer-recall-switch-track"><span class="offer-recall-switch-thumb"></span></span>
+                  <span class="offer-recall-switch-text">${isOn ? 'あり' : 'なし'}</span>
+                </button>
+              </div>
+            `;
+          }
+          return `<div class="offer-loan-clause-row"><span class="offer-loan-clause-label">呼び戻し条項</span><span class="offer-loan-clause-val ${offer.canRecall ? 'accent-green' : 'text-muted'}">${offer.canRecall ? 'あり（無料復帰可）' : 'なし'}</span></div>`;
+        })() : ''}
 
         ${buildOfferHistoryLineHtml(offer, false)}
 
@@ -29772,8 +30331,37 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         ${isInShortlist(p.id) ? 'ターゲット登録済' : 'ターゲットに追加'}
       </button>
     </div>`;
-  })() : (isMyClubPlayer && !isCandidate && !(p.loanStatus && p.loanStatus.isLoan) ? (() => {
+  })() : (isMyClubPlayer && !isCandidate ? (() => {
+    const isInOnLoan = Boolean(p.loanStatus && p.loanStatus.isLoan);
     const isOutOnLoan = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
+    if (isInOnLoan) {
+      const fromName = (p.loanStatus && p.loanStatus.fromClubName) || '他クラブ';
+      const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, playerClub) : { ok: false, fee: 0, isTimingOk: false, reason: '' };
+      const buyOptBtnHtml = bo.fee > 0
+        ? `<button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-sm mono" data-profile-loan-buyopt="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? '買取オプションを行使して完全移籍獲得' : bo.reason)}" style="flex: 1; font-weight: 700; padding: 8px 10px;">買取OP行使（${formatMoney(bo.fee)}）</button>`
+        : '';
+      return `
+      <div class="profile-loan-bar">
+        <span class="profile-loan-bar-meta"><span class="accent-cyan" style="font-weight:700;">レンタル加入中</span>　元所属: ${escapeCommHtml(fromName)}${bo.fee > 0 ? `　買取OP <strong class="accent-gold mono">${formatMoney(bo.fee)}</strong>` : '　買取OPなし'}</span>
+      </div>
+      ${buyOptBtnHtml ? `<div class="profile-ability-actions" style="flex-wrap: wrap;">${buyOptBtnHtml}</div>` : ''}`;
+    }
+    if (isOutOnLoan) {
+      const destName = (p.loanStatus && p.loanStatus.toClubName) || '他クラブ';
+      const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, playerClub) : { ok: false, hasRecallClause: false, hasBuyOption: false, reason: '' };
+      const outOpt = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
+      const clauseSummary = outOpt > 0
+        ? `買取OP <strong class="accent-gold mono">${formatMoney(outOpt)}</strong>（呼戻不可）`
+        : (rc.hasRecallClause ? '<span class="accent-green">呼び戻し条項付（無料）</span>' : '<span class="text-muted">呼び戻し条項なし</span>');
+      const recallBtnHtml = rc.hasRecallClause
+        ? `<button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-sm mono" data-profile-loan-recall="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}" style="flex: 1; font-weight: 700; padding: 8px 10px;">レンタルバック（無料呼び戻し）</button>`
+        : '';
+      return `
+      <div class="profile-loan-bar">
+        <span class="profile-loan-bar-meta"><span class="accent-gold" style="font-weight:700;">レンタル放出中</span>　貸出先: ${escapeCommHtml(destName)}　${clauseSummary}</span>
+      </div>
+      ${recallBtnHtml ? `<div class="profile-ability-actions" style="flex-wrap: wrap;">${recallBtnHtml}</div>` : ''}`;
+    }
     const listBtnLabel = p.transferListed ? '放出リスト解除' : '売却放出リスト';
     const loanEligible = !p.isRetired && !isOutOnLoan;
     const loanBtnLabel = p.isLoanListed ? 'レンタル解除' : 'レンタルリスト';
@@ -30097,6 +30685,28 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         if (typeof toggleLoanListing === 'function') {
           toggleLoanListing(pid);
           openPlayerProfileModal(pid);
+        }
+      });
+    }
+    const btnProfileLoanRecall = bodyEl.querySelector('[data-profile-loan-recall]');
+    if (btnProfileLoanRecall) {
+      btnProfileLoanRecall.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileLoanRecall.dataset.profileLoanRecall;
+        closePlayerProfileModal({ clearSuspended: true });
+        if (typeof openRecallLoanOutModal === 'function') {
+          openRecallLoanOutModal(pid);
+        }
+      });
+    }
+    const btnProfileLoanBuyOpt = bodyEl.querySelector('[data-profile-loan-buyopt]');
+    if (btnProfileLoanBuyOpt) {
+      btnProfileLoanBuyOpt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileLoanBuyOpt.dataset.profileLoanBuyopt;
+        closePlayerProfileModal({ clearSuspended: true });
+        if (typeof openExerciseLoanBuyOptionModal === 'function') {
+          openExerciseLoanBuyOptionModal(pid);
         }
       });
     }
@@ -34922,7 +35532,7 @@ function initGame() {
 
   const rosterTbodyEl = document.getElementById('roster-tbody');
   if (rosterTbodyEl) {
-    const ROSTER_ACTION_BTN_SELECTOR = 'button.btn-starter-toggle, button.btn-loan-listing, button.btn-transfer-listing, button.btn-extend-contract, button.btn-demote-youth, button.btn-release-player';
+    const ROSTER_ACTION_BTN_SELECTOR = 'button.btn-starter-toggle, button.btn-loan-listing, button.btn-transfer-listing, button.btn-extend-contract, button.btn-demote-youth, button.btn-release-player, button.btn-loan-recall, button.btn-loan-buy-option';
     let pendingActionPress = null;
 
     const triggerRosterActionButton = (btn) => {
@@ -34949,6 +35559,16 @@ function initGame() {
         handled = true;
       } else if (btn.classList.contains('btn-release-player')) {
         releaseRosterPlayer(pid);
+        handled = true;
+      } else if (btn.classList.contains('btn-loan-recall')) {
+        if (typeof openRecallLoanOutModal === 'function') {
+          openRecallLoanOutModal(pid);
+        }
+        handled = true;
+      } else if (btn.classList.contains('btn-loan-buy-option')) {
+        if (typeof openExerciseLoanBuyOptionModal === 'function') {
+          openExerciseLoanBuyOptionModal(pid);
+        }
         handled = true;
       }
       if (handled && typeof btn.blur === 'function') {
@@ -35196,6 +35816,18 @@ function initGame() {
     if (profileBtn && !e.target.closest('button:not(.player-name-link):not(.offer-player-avatar-wrap):not([data-profile-id])')) {
       e.stopPropagation();
       openPlayerProfileModal(profileBtn.dataset.profileId);
+      return;
+    }
+
+    // 受信レンタル打診：呼び戻し条項トグル
+    const recallToggleBtn = e.target.closest('[data-offer-toggle-recall]');
+    if (recallToggleBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const offerId = recallToggleBtn.getAttribute('data-offer-toggle-recall') || recallToggleBtn.dataset.offerToggleRecall;
+      if (typeof toggleIncomingLoanOfferRecallClause === 'function') {
+        toggleIncomingLoanOfferRecallClause(offerId);
+      }
       return;
     }
 
@@ -36078,6 +36710,19 @@ function initGame() {
         const bv = parseInt(e.target.value, 10) || 0;
         session.buyOptionFee = bv > 0 ? bv : null;
       }
+      if (e.target.id === 'neg-buy-option-slider') {
+        const bv = parseInt(e.target.value, 10) || 0;
+        session.buyOptionFee = bv > 0 ? bv : null;
+        const disp = document.getElementById('neg-buy-option-display');
+        if (disp) disp.textContent = formatMoney(bv);
+        const assessEl = document.getElementById('neg-buy-option-assess');
+        const baseFee = parseInt(e.target.dataset.baseFee, 10) || bv || 1000;
+        if (assessEl) {
+          const ratio = bv / Math.max(100, baseFee);
+          assessEl.textContent = ratio < 0.85 ? '割安（拒否リスク高）' : (ratio >= 1.15 ? '好条件（負担率緩和）' : '適正水準');
+          assessEl.className = ratio < 0.85 ? 'accent-red' : (ratio >= 1.15 ? 'accent-green' : 'text-muted');
+        }
+      }
       if (e.target.id === 'neg-loan-slider') {
         session.loanCoveragePercent = parseInt(e.target.value, 10) || 100;
       }
@@ -36089,6 +36734,16 @@ function initGame() {
     negModalBody.addEventListener('change', onNegModalControlUpdate);
 
     negModalBody.addEventListener('click', (e) => {
+      const buyOptBtn = e.target.closest('[data-buyopt-mode]');
+      if (buyOptBtn) {
+        const session = gameState.negotiationSession;
+        if (!session || session.completed) return;
+        const grp = buyOptBtn.closest('#neg-buy-option-toggle-group');
+        const defFee = grp ? (parseInt(grp.dataset.defaultFee, 10) || 1000) : 1000;
+        session.buyOptionFee = buyOptBtn.dataset.buyoptMode === 'on' ? (session.buyOptionFee || defFee) : null;
+        renderNegotiationModal();
+        return;
+      }
       const yrBtn = e.target.closest('.btn-neg-year');
       if (yrBtn && yrBtn.dataset.negYear) {
         const session = gameState.negotiationSession;
