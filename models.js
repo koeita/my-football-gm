@@ -932,6 +932,12 @@ function markPlayerJustJoinedWindow(player) {
   player.joinedWindowSeason = w.season;
 }
 
+function isPlayerJustJoinedWindow(player) {
+  if (!player || typeof player.joinedWindowSeq !== 'number') return false;
+  const w = getCurrentTransferWindowInfo();
+  return player.joinedWindowSeq === w.seq;
+}
+
 function markPlayerContractRenewed(player, untilSeqOverride = null) {
   if (!player) return;
   const w = getCurrentTransferWindowInfo();
@@ -4246,6 +4252,17 @@ function shouldExcludeIntlDutyForLineup(options = {}) {
 /**
  * 中3日以内（前回試合から4日以内、または次回試合まで3日以内）の過密日程かを判定する
  */
+function calculateTeamRating(club) {
+  if (!club) return 70;
+  const plist = Array.isArray(club.players) ? club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)) : [];
+  if (plist.length === 0) return Math.round(Number(club.ovr || club.basePower || 70));
+  const starters = plist.filter(p => p.isStarter);
+  const pool = starters.length >= 11
+    ? starters.slice(0, 11)
+    : [...plist].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
+  return Math.round(pool.reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.max(1, pool.length));
+}
+
 function isScheduleCongestedForTurnover(club = null, options = {}) {
   if (options && typeof options.isCongested === 'boolean') return options.isCongested;
   if (typeof gameState === 'undefined' || !gameState || !Array.isArray(gameState.calendar) || gameState.currentDayIndex == null) return false;

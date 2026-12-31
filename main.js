@@ -271,6 +271,10 @@ const gameState = {
   calendarVersion: 2,
   nationalTournamentHistory: [],
   pendingBoardCrisis: false,
+  pendingBoardCrisisReason: null,
+  youthAwakeningSeason: null,
+  lastExitRequestDayIndex: null,
+  expiredMarketPool: [],
   pendingDeadlineOffer: false,
   deadlineDayState: null,
   windowTransferRecap: { signings: [], departures: [] },
@@ -9027,7 +9031,7 @@ function processSeasonEnd(isSkipped = false, options = null) {
   if (!isSkipped && playerRank === 1 && !alreadyClinchedLeagueTitle && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
     gameState.leagueTitleClinchedSeason = gameState.season;
     const leagueTrophyType = wasDiv === 'd2' ? 'league_d2' : ((wasDiv === 'd3' || wasDiv === 'd4') ? 'league_d34' : 'league_d1');
-    const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClub) : null) || (playerClub && playerClub.stadium && playerClub.stadium.id) || 'modern_bowl';
+    const trophyStadiumId = (typeof getEffectivePlanningStadiumId === 'function' ? getEffectivePlanningStadiumId(playerClub) : null) || (playerClub && playerClub.commercial && playerClub.commercial.stadiumId) || (playerClub && playerClub.stadium && playerClub.stadium.id) || 'modern_bowl';
     playedVictoryCin = CinematicOverlay.enqueue({
       type: 'trophy_championship',
       tier: 'major',
@@ -11109,7 +11113,7 @@ function getClubAccentColor(clubOrId, fallback = '#2ecc71') {
   const mapConf = (!hasCustom && clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
     ? CLUB_EMBLEM_MAP[clubId]
     : null;
-  const embConf = (club && club.emblem) || mapConf || (typeof getClubEmblemConfig === 'function' ? getClubEmblemConfig(club || clubId) : null);
+  const embConf = (club && club.emblem) || mapConf || null;
   const rawPrimary = (hasCustom && ((embConf && embConf.primaryColor) || (club && club.primaryColor)))
     || (club && (club.primaryColor || club.color))
     || (embConf && embConf.primaryColor)
@@ -13432,8 +13436,8 @@ function completeOutgoingTransferSigning(offerId) {
 
   const dealType = offer.dealType || 'buy';
   if (dealType === 'buy' && !offer.personalTermsAgreed) {
-    if (typeof openPersonalTermsNegotiation === 'function') {
-      openPersonalTermsNegotiation(offer.id);
+    if (typeof openPersonalTermsNegotiationModal === 'function') {
+      openPersonalTermsNegotiationModal(offer.id);
     } else if (typeof showToast === 'function') {
       showToast('先に選手との個人条件交渉を完了してください。', 'warning');
     }
@@ -24952,7 +24956,7 @@ function renderYouthScoutingPanel() {
       row.addEventListener('click', (e) => {
         if (e.target.closest('button') && !e.target.closest('.clickable-player-name')) return;
         const pid = row.dataset.profileId;
-        if (pid && typeof openPlayerProfile === 'function') openPlayerProfile(pid);
+        if (pid && typeof openPlayerProfileModal === 'function') openPlayerProfileModal(pid);
       });
     });
   }
@@ -31435,7 +31439,8 @@ function _pickBestElevenForSlots(players, formationObj) {
     for (const p of players) {
       if (!p || used.has(p.id)) continue;
       const ovr = getPlayerOverallRating(p);
-      const fit = typeof getPositionFitFactor === 'function' ? getPositionFitFactor(p, slot.pos) : ((p.primaryPosition || p.pos) === slot.pos ? 1.0 : 0.8);
+      const fitInfo = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slot.pos) : null;
+      const fit = (fitInfo && typeof fitInfo.factor === 'number') ? fitInfo.factor : ((p.primaryPosition || p.pos) === slot.pos ? 1.0 : 0.8);
       const isGkSlot = slot.pos === 'GK';
       const isGkPlayer = (p.primaryPosition || p.pos) === 'GK';
       if (isGkSlot && !isGkPlayer) continue;
@@ -34269,6 +34274,10 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.calendarVersion = 2;
   gameState.nationalTournamentHistory = [];
   gameState.pendingBoardCrisis = false;
+  gameState.pendingBoardCrisisReason = null;
+  gameState.youthAwakeningSeason = null;
+  gameState.lastExitRequestDayIndex = null;
+  gameState.expiredMarketPool = [];
   gameState.pendingDeadlineOffer = false;
   gameState.deadlineDayState = null;
   gameState.windowTransferRecap = { signings: [], departures: [] };
@@ -41604,12 +41613,13 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
         rawOppPlayers = listed;
       }
     }
-    // 4) それでも11人未満のカップ戦相手は試合用ロスター補完で生成（ensureClubHasPlayers 経由）
-    if (rawOppPlayers.length < 11 && typeof ensureClubHasPlayers === 'function') {
+    // 4) それでも11人未満のカップ戦相手は試合用ロスター補完で生成
+    if (rawOppPlayers.length < 11 && typeof ensureClubStartersForMatch === 'function') {
       const tempClone = { ...oppClub, id: resolvedOppId, players: rawOppPlayers.slice() };
-      ensureClubHasPlayers(tempClone);
-      if (Array.isArray(tempClone.players) && tempClone.players.length > rawOppPlayers.length) {
-        rawOppPlayers = tempClone.players.filter(p => p && !p.isRetired);
+      const filledStarters = ensureClubStartersForMatch(tempClone);
+      const resolvedList = (Array.isArray(tempClone.players) && tempClone.players.length >= 11) ? tempClone.players : (Array.isArray(filledStarters) ? filledStarters : []);
+      if (resolvedList.length > rawOppPlayers.length) {
+        rawOppPlayers = resolvedList.filter(p => p && !p.isRetired);
       }
     }
   }
@@ -44391,8 +44401,8 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
 
   const showRescueBriefingModal = () => {
     if (isOffseasonRestart) {
-      if (gameState.isSeasonOver && typeof startNewSeason === 'function') {
-        startNewSeason();
+      if (gameState.isSeasonOver && typeof startNextSeason === 'function') {
+        startNextSeason();
       }
       renderAll();
       return;
@@ -44581,8 +44591,8 @@ function buildEnrichedNewsParagraphs(item) {
   }
 
   let player = null;
-  if (item.playerId && typeof findPlayerWithClub === 'function') {
-    const resolved = findPlayerWithClub(item.playerId);
+  if (item.playerId && typeof findPlayerWithContextById === 'function') {
+    const resolved = findPlayerWithContextById(item.playerId);
     if (resolved && resolved.player) {
       player = resolved.player;
       if (!item.clubId && resolved.club) club = resolved.club;
@@ -45328,11 +45338,13 @@ function resolveNextMatchTurnoverContext(club) {
   let isHighStakes = false;
   let ovrAdvantage = 0;
 
-  if (typeof getNextUpcomingMatchInfo === 'function') {
-    const nextInfo = getNextUpcomingMatchInfo();
+  if (typeof findNextScheduledPlayerMatch === 'function') {
+    const nextScheduled = findNextScheduledPlayerMatch();
+    const nextInfo = nextScheduled && nextScheduled.matchInfo ? nextScheduled.matchInfo : null;
+    const nextDay = nextScheduled && nextScheduled.day ? nextScheduled.day : null;
     if (nextInfo) {
-      compType = nextInfo.compType || nextInfo.type || 'league';
-      roundKey = String(nextInfo.roundKey || '').toUpperCase();
+      compType = nextInfo.compKey || (nextDay && nextDay.cupCompType) || nextInfo.type || 'league';
+      roundKey = String((nextDay && nextDay.cupRoundKey) || nextInfo.roundKey || '').toUpperCase();
       oppClub = nextInfo.oppClub || null;
       const isFinalOrSf = roundKey === 'FINAL' || roundKey === 'SF';
       isHighStakes = isFinalOrSf || (compType === 'championsCup' && (roundKey === 'QF' || isFinalOrSf));
@@ -61531,12 +61543,12 @@ function bindGmJobOfferModalEvents() {
       if (offerCount > 0 && typeof addDailyLog === 'function') {
         addDailyLog(`【現クラブ続投】他クラブからのGM就任オファー（${offerCount}件）をすべて辞退し、${curClub ? curClub.name : '現クラブ'}での続投を決定しました。`);
       }
-      if (offerCount > 0 && typeof addOfficeMessage === 'function') {
-        addOfficeMessage({
-          sender: 'クラブ理事会',
-          subject: `${curClub ? curClub.name : '現クラブ'}での続投を確認`,
-          body: `他クラブからのGM招聘オファー（${offerCount}件）をすべて辞退し、来季も当クラブの指揮を執る決断に感謝いたします。引き続き新シーズンの準備を進めてください。`,
-          priority: 'normal'
+      if (offerCount > 0 && typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'board',
+          senderName: 'クラブ理事会',
+          title: `${curClub ? curClub.name : '現クラブ'}での続投を確認`,
+          body: `他クラブからのGM招聘オファー（${offerCount}件）をすべて辞退し、来季も当クラブの指揮を執る決断に感謝いたします。引き続き新シーズンの準備を進めてください。`
         });
       }
       if (typeof showToast === 'function') {
@@ -67378,12 +67390,12 @@ function processPendingJobApplications(isSeasonEnd = false) {
       if (typeof addDailyLog === 'function') {
         addDailyLog(`【応募見送り】${app.clubName} 理事会は現体制維持を決め、GM応募は見送りとなりました。`);
       }
-      if (typeof addOfficeMessage === 'function') {
-        addOfficeMessage({
-          sender: `${app.clubName} 理事会`,
-          subject: `GM就任志願の審査結果（見送り）`,
-          body: `ご応募ありがとうございました。慎重に検討した結果、今回は別候補・現体制を優先する判断となりました。今後のご活躍を祈念いたします。`,
-          priority: 'normal'
+      if (typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'board',
+          senderName: `${app.clubName} 理事会`,
+          title: `GM就任志願の審査結果（見送り）`,
+          body: `ご応募ありがとうございました。慎重に検討した結果、今回は別候補・現体制を優先する判断となりました。今後のご活躍を祈念いたします。`
         });
       }
       continue;
@@ -67395,12 +67407,12 @@ function processPendingJobApplications(isSeasonEnd = false) {
       if (typeof addDailyLog === 'function') {
         addDailyLog(`【審査通過・正式オファー】${app.clubName}（${app.divisionLabel}）から正式なGM就任オファーが届きました。`);
       }
-      if (typeof addOfficeMessage === 'function') {
-        addOfficeMessage({
-          sender: `${app.clubName} 理事会`,
-          subject: `【正式オファー】${app.clubName} GM就任のご案内`,
-          body: `ご応募いただいたGM職について理事会で承認されました。GM就任オファー一覧より条件をご確認のうえ、受諾または辞退をご回答ください。`,
-          priority: 'high'
+      if (typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'board',
+          senderName: `${app.clubName} 理事会`,
+          title: `【正式オファー】${app.clubName} GM就任のご案内`,
+          body: `ご応募いただいたGM職について理事会で承認されました。GM就任オファー一覧より条件をご確認のうえ、受諾または辞退をご回答ください。`
         });
       }
     } else {
@@ -67409,12 +67421,12 @@ function processPendingJobApplications(isSeasonEnd = false) {
       if (typeof addDailyLog === 'function') {
         addDailyLog(`【来季オファー内定】${app.clubName}（${app.divisionLabel}）が就任志願を承認。シーズン終了後に正式オファーが届きます。`);
       }
-      if (typeof addOfficeMessage === 'function') {
-        addOfficeMessage({
-          sender: `${app.clubName} 理事会`,
-          subject: `${app.clubName} より来季GMオファー内定のご連絡`,
-          body: `ご応募ありがとうございます。理事会で高く評価され、今シーズン終了後に正式なGM就任オファーを提示する方針が固まりました。今季終了後にオファー一覧をご確認ください。`,
-          priority: 'high'
+      if (typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'board',
+          senderName: `${app.clubName} 理事会`,
+          title: `${app.clubName} より来季GMオファー内定のご連絡`,
+          body: `ご応募ありがとうございます。理事会で高く評価され、今シーズン終了後に正式なGM就任オファーを提示する方針が固まりました。今季終了後にオファー一覧をご確認ください。`
         });
       }
     }
