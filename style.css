@@ -24311,6 +24311,12 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   border-bottom: none;
 }
 
+.gm-modal-flat-note {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .gm-modal-flat-label {
   flex: 0 1 auto;
   min-width: 104px;
@@ -27826,7 +27832,7 @@ button.hof-record-name {
 .commercial-setup-text {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--text-main);
 }
 
 .commercial-locked-bar {
@@ -27857,7 +27863,7 @@ button.hof-record-name {
   padding: 5px 10px;
   background: #24282c;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--text-primary);
+  color: var(--text-main);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -27876,7 +27882,7 @@ button.hof-record-name {
 .commercial-hero-nav-title {
   font-size: 12px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
   text-align: center;
   min-width: 0;
   overflow: hidden;
@@ -27915,7 +27921,7 @@ button.hof-record-name {
 .commercial-summary-val {
   font-size: 14px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -28105,7 +28111,7 @@ button.hof-record-name {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
 }
 
 .commercial-inline-kv-list {
@@ -28141,7 +28147,7 @@ button.hof-record-name {
 
 .commercial-kv-val {
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -28193,7 +28199,7 @@ button.hof-record-name {
 .commercial-row-name {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -28377,7 +28383,7 @@ button.hof-record-name {
   padding: 0;
   background: #24282c;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--text-primary);
+  color: var(--text-main);
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
@@ -28406,7 +28412,7 @@ button.hof-record-name {
   text-align: center;
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text-main);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -28477,7 +28483,7 @@ button.hof-record-name {
 .commercial-ticket-voice-body {
   font-size: 12.5px;
   line-height: 1.45;
-  color: var(--text-primary);
+  color: var(--text-main);
 }
 
 .commercial-price-range {
@@ -28551,7 +28557,7 @@ button.hof-record-name {
 .commercial-ticket-price {
   font-size: 14px;
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--text-main);
 }
 
 .commercial-ticket-fill {
@@ -33648,6 +33654,12 @@ button.hof-record-name {
 
 .offer-recall-toggle-btn.is-on {
   color: var(--accent-green);
+}
+
+.offer-recall-switch-text {
+  min-width: 24px;
+  text-align: left;
+  line-height: 1;
 }
 
 .offer-recall-switch-track {

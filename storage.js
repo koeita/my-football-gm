@@ -1393,6 +1393,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         youthCandidates: gameState.youthCandidates,
         activeYouthScouts: gameState.activeYouthScouts || [],
         youthScoutReports: gameState.youthScoutReports || [],
+        expiredMarketPool: Array.isArray(gameState.expiredMarketPool) ? gameState.expiredMarketPool : [],
+        youthAwakeningSeason: typeof gameState.youthAwakeningSeason === 'number' ? gameState.youthAwakeningSeason : null,
         freeManagers: gameState.freeManagers || [],
         freeCoaches: gameState.freeCoaches || null,
         facilities: gameState.facilities,
@@ -1447,6 +1449,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         calendarVersion: gameState.calendarVersion || 1,
         nationalTournamentHistory: Array.isArray(gameState.nationalTournamentHistory) ? gameState.nationalTournamentHistory.slice(0, 60) : [],
         pendingBoardCrisis: Boolean(gameState.pendingBoardCrisis),
+        pendingBoardCrisisReason: gameState.pendingBoardCrisisReason || null,
         pendingDeadlineOffer: Boolean(gameState.pendingDeadlineOffer),
         lastDeadlineDayIndex: typeof gameState.lastDeadlineDayIndex === 'number' ? gameState.lastDeadlineDayIndex : null,
         deadlineDayState: gameState.deadlineDayState || null,
@@ -1486,6 +1489,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
     totalPlayerWins: Number(gameState.totalPlayerWins || 0),
         lastConsultationMatchCount: Number(gameState.lastConsultationMatchCount || 0),
         consultationSeq: Number(gameState.consultationSeq || 0),
+        lastExitRequestDayIndex: typeof gameState.lastExitRequestDayIndex === 'number' ? gameState.lastExitRequestDayIndex : null,
         // 直近10シーズンはフル詳細を保持、11年目以降は軽量サマリー化して最大100年分を永続保存
         seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory)
           ? gameState.seasonAwardsHistory.slice(0, 100).map((entry, idx) => {
@@ -2197,6 +2201,8 @@ function resetGameStateForLoad() {
     youthCandidates: [],
     activeYouthScouts: [],
     youthScoutReports: [],
+    expiredMarketPool: [],
+    youthAwakeningSeason: null,
     facilities: { stadium: 1, training: 1, scouting: 1 },
     facilitiesVersion: 2,
     facilityCondition: { stadium: 100, training: 100, scouting: 100 },
@@ -2267,6 +2273,7 @@ function resetGameStateForLoad() {
     calendarVersion: 2,
     nationalTournamentHistory: [],
     pendingBoardCrisis: false,
+    pendingBoardCrisisReason: null,
     pendingDeadlineOffer: false,
     lastDeadlineDayIndex: null,
     deadlineDayState: null,
@@ -2303,6 +2310,7 @@ function resetGameStateForLoad() {
     totalPlayerWins: 0,
     lastConsultationMatchCount: 0,
     consultationSeq: 0,
+    lastExitRequestDayIndex: null,
     recentConsultedPlayerIds: [],
     lastConflictCoachCategory: null,
     pendingRetirementConsultations: [],
@@ -2867,6 +2875,8 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.sellOnRights)) gameState.sellOnRights = [];
     if (!Array.isArray(gameState.activeYouthScouts)) gameState.activeYouthScouts = [];
     if (!Array.isArray(gameState.youthScoutReports)) gameState.youthScoutReports = [];
+    if (!Array.isArray(gameState.expiredMarketPool)) gameState.expiredMarketPool = [];
+    if (typeof gameState.youthAwakeningSeason !== 'number') gameState.youthAwakeningSeason = null;
     (gameState.freeManagers || []).forEach(m => { if (typeof ensureManagerRankAndStats === 'function') ensureManagerRankAndStats(m); });
     if (gameState.intlBreakState === undefined) gameState.intlBreakState = null;
     if (typeof gameState.calendarVersion !== 'number') {
@@ -2877,6 +2887,7 @@ function loadGameFromStorage(targetSlot = null) {
       gameState.nationalTournamentHistory = [];
     }
     gameState.pendingBoardCrisis = Boolean(gameState.pendingBoardCrisis);
+    if (gameState.pendingBoardCrisisReason === undefined) gameState.pendingBoardCrisisReason = null;
     gameState.pendingDeadlineOffer = Boolean(gameState.pendingDeadlineOffer);
     if (gameState.deadlineDayState === undefined) gameState.deadlineDayState = null;
     if (!gameState.windowTransferRecap || typeof gameState.windowTransferRecap !== 'object') {
@@ -3005,6 +3016,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (typeof gameState.totalPlayerWins !== 'number') gameState.totalPlayerWins = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
     if (typeof gameState.consultationSeq !== 'number') gameState.consultationSeq = 0;
+    if (typeof gameState.lastExitRequestDayIndex !== 'number') gameState.lastExitRequestDayIndex = null;
     if (typeof syncAllSubtabsDOM === 'function') {
       syncAllSubtabsDOM();
     }
