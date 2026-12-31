@@ -1536,6 +1536,7 @@ function advanceDeadlineHour(skipRender = false) {
         }
       });
     }
+    gameState.pendingMegaOffer = null;
     gameState.deadlineDayState = null;
     if (typeof resetAllNegotiationFailedFlags === 'function') resetAllNegotiationFailedFlags();
     addDailyLog('【移籍市場閉幕】24:00を迎え、今ウィンドウの移籍市場が終了しました。');
@@ -1590,7 +1591,7 @@ function advanceDeadlineHour(skipRender = false) {
   const is21hWarningTick = Boolean(ds.hour === 21 && !ds.warned21);
   const noOfferYetLate = ds.hour >= 18 && !(ds.offersReceivedCount > 0);
   const incomingProb = noOfferYetLate ? 0.55 : (ds.hour >= 20 ? 0.35 : 0.22);
-  if (!is21hWarningTick && !gameState.pendingMegaOffer && !isFastForwardingSeason && Math.random() < incomingProb) {
+  if (!is21hWarningTick && !isFastForwardingSeason && Math.random() < incomingProb) {
     const offerFired = typeof triggerIncomingTransferOffer === 'function'
       ? triggerIncomingTransferOffer(true, { silentModal: true, collectEvents: hourlyIncomingEvents })
       : false;
@@ -2017,17 +2018,6 @@ function blockIfMandatoryDutiesPending() {
   if (blockIfPreseasonCommercialOrSponsorRequired()) {
     return true;
   }
-  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-  if (gameState.pendingMegaOffer && playerClub) {
-    const offer = gameState.pendingMegaOffer;
-    const stillHere = (playerClub.players || []).some(p => p && p.id === offer.playerId);
-    if (stillHere) {
-      if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
-      if (typeof openMegaOfferModal === 'function') openMegaOfferModal();
-      return true;
-    }
-    gameState.pendingMegaOffer = null;
-  }
   if (gameState.pendingBoardCrisis && !gameState.isGameOver) {
     if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
     if (typeof openBoardCrisisModal === 'function') openBoardCrisisModal();
@@ -2434,7 +2424,7 @@ function advanceCalendarDay(skipRender = false, opts = null) {
       eventTriggered = true;
     }
   }
-  if (nextDay.windowOpen && !gameState.pendingMegaOffer) {
+  if (nextDay.windowOpen) {
     const offerFired = triggerIncomingTransferOffer(false, { silentModal: true, collectEvents: dailyIncomingEvents });
     const loanFired = triggerLoanListingOffers(false, { silentModal: true, collectEvents: dailyIncomingEvents });
     const preContractFired = triggerPreContractDepartures();
@@ -4723,7 +4713,11 @@ function syncPendingMegaOfferToIncomingOffers() {
     return;
   }
 
-  const target = (playerClub.players || []).find(p => p.id === offer.playerId);
+  const sameSelfMegaClub = Boolean(
+    (offer.megaClubId && playerClub.id && offer.megaClubId === playerClub.id) ||
+    (offer.megaClubName && (offer.megaClubName === playerClub.name || (playerClub.displayShortName && offer.megaClubName === playerClub.displayShortName)))
+  );
+  const target = sameSelfMegaClub ? null : (playerClub.players || []).find(p => p.id === offer.playerId);
   if (!target) {
     for (const inc of gameState.incomingOffers) {
       if (inc && inc.isMegaOfferEvent && (inc.status === 'pending' || inc.status === 'negotiating' || inc.status === 'cpu_revised' || inc.status === 'counter_agreed' || inc.status === 'personal_terms')) {
@@ -4757,7 +4751,7 @@ function syncPendingMegaOfferToIncomingOffers() {
       id: linkedId,
       isMegaClub: true,
       isMegaOfferEvent: true,
-      buyerClubId: null,
+      buyerClubId: offer.megaClubId || null,
       buyerClubName: offer.megaClubName,
       buyerClubCountry: offer.megaClubCountry || '欧州',
       playerId: target.id,
@@ -4834,12 +4828,37 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
     if (targetOvr < 74 && !((target.age || 25) <= 21 && targetOvr >= 70)) return;
   }
 
-  const megaClubPool = (Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0)
-    ? gameState.europeanMegaClubs
-    : ((typeof EUROPEAN_MEGA_CLUBS !== 'undefined' && Array.isArray(EUROPEAN_MEGA_CLUBS)) ? EUROPEAN_MEGA_CLUBS : []);
+  const activeCC = typeof getActiveCountry === 'function' ? String(getActiveCountry() || 'ENG').toUpperCase() : 'ENG';
+  const activeCountryJa = typeof formatForeignClubCountryLabel === 'function' ? formatForeignClubCountryLabel(activeCC) : '';
+  const isSelfOrSameCountryClub = (c) => {
+    if (!c) return true;
+    if (c.id && playerClub.id && c.id === playerClub.id) return true;
+    if (c.name && (c.name === playerClub.name || (playerClub.displayShortName && c.name === playerClub.displayShortName))) return true;
+    const cCountry = String(c.country || '').trim();
+    if (cCountry && (cCountry.toUpperCase() === activeCC || (activeCountryJa && cCountry === activeCountryJa))) return true;
+    if (typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(playerClub.name, c.name)) return true;
+    return false;
+  };
+  let megaClubPool = [];
+  if (typeof getEuropeanMajorClubDefinitions === 'function') {
+    const euroAll = getEuropeanMajorClubDefinitions().filter(c => !isSelfOrSameCountryClub(c));
+    megaClubPool = euroAll.filter(c => (Number(c.basePower) || 65) >= 71);
+    if (megaClubPool.length === 0) megaClubPool = euroAll.filter(c => (Number(c.basePower) || 65) >= 68);
+    if (megaClubPool.length === 0) megaClubPool = euroAll;
+  }
+  if (megaClubPool.length === 0) {
+    const fallbackMega = (Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0)
+      ? gameState.europeanMegaClubs
+      : ((typeof EUROPEAN_MEGA_CLUBS !== 'undefined' && Array.isArray(EUROPEAN_MEGA_CLUBS)) ? EUROPEAN_MEGA_CLUBS : []);
+    megaClubPool = fallbackMega.filter(c => !isSelfOrSameCountryClub(c));
+  }
   if (megaClubPool.length === 0) return;
-  const megaClubObj = megaClubPool[randInt(0, megaClubPool.length - 1)];
-  if (!megaClubObj) return;
+  const rawMegaClub = megaClubPool[randInt(0, megaClubPool.length - 1)];
+  if (!rawMegaClub) return;
+  const megaClubObj = {
+    ...rawMegaClub,
+    country: typeof formatForeignClubCountryLabel === 'function' ? formatForeignClubCountryLabel(rawMegaClub.country) : (rawMegaClub.country || '欧州')
+  };
   const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
   const baseValue = Math.max(marketVal || 0, 600);
   // 市場価値の1.18倍〜1.34倍の大型オファー（上限£200M・下限£1,000K）
@@ -10591,11 +10610,12 @@ function triggerPreContractDepartures() {
   const target = eligible[randInt(0, eligible.length - 1)];
   let pickedDest = null;
   if (typeof getEuropeanMajorClubDefinitions === 'function') {
-    const eliteEuro = getEuropeanMajorClubDefinitions().filter(c => (c.basePower || 65) >= 71);
+    const eliteEuro = getEuropeanMajorClubDefinitions().filter(c => c && c.id !== playerClub.id && c.name !== playerClub.name && (c.basePower || 65) >= 71);
     if (eliteEuro.length > 0) pickedDest = eliteEuro[randInt(0, eliteEuro.length - 1)];
   }
   if (!pickedDest && Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0) {
-    pickedDest = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
+    const safeMega = gameState.europeanMegaClubs.filter(c => c && c.id !== playerClub.id && c.name !== playerClub.name);
+    if (safeMega.length > 0) pickedDest = safeMega[randInt(0, safeMega.length - 1)];
   }
   const foreignClubName = pickedDest ? pickedDest.name : 'マドリード W';
   const foreignClubId = pickedDest ? pickedDest.id : 'es01';
@@ -14368,7 +14388,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     } else {
       return null;
     }
-  } else if (!activeBuyerNames.has('マドリード W')) {
+  } else if (!activeBuyerNames.has('マドリード W') && playerClub.name !== 'マドリード W') {
     buyerClubId = 'es01';
     buyerClubName = 'マドリード W';
     buyerClubCountry = 'スペイン';
@@ -15053,14 +15073,12 @@ function updateIncomingOffersExpiry(opts = {}) {
         active.push(offer);
         continue;
       }
-      if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
-        offer.daysLeft = Math.max(offer.daysLeft || 7, 7);
-        active.push(offer);
-        continue;
-      }
       offer.daysLeft -= 1;
       if (offer.daysLeft <= 0) {
         stampOfferClosed(offer, 'expired');
+        if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && (gameState.pendingMegaOffer.linkedOfferId === offer.id || gameState.pendingMegaOffer.playerId === offer.playerId)) {
+          gameState.pendingMegaOffer = null;
+        }
         expired.push(offer);
         active.push(offer); // 履歴として残す
       } else {
@@ -18913,7 +18931,6 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
       (gameState.pendingInitialStaffSetup ? 1 : 0) +
       (hasPendingManagerRenewalDecision(playerClub) ? 1 : 0) +
       (hasPendingCoachRenewalDecision(playerClub) ? 1 : 0) +
-      (gameState.pendingMegaOffer ? 1 : 0) +
       (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0) +
       unconfirmedAtDeadline;
     officeBadge.classList.remove('hidden', 'badge-alert', 'badge-matchday');
@@ -25175,22 +25192,21 @@ function renderGmDuties() {
 
   const duties = [];
   const isMarketWindowOpen = !gameState.isSeasonOver && (typeof isTransferWindowCurrentlyOpen === 'function' ? isTransferWindowCurrentlyOpen() : false);
-  if (!isMarketWindowOpen && gameState.isSeasonOver && gameState.pendingMegaOffer) {
+  if (!isMarketWindowOpen && gameState.pendingMegaOffer) {
     gameState.pendingMegaOffer = null;
   }
   if (typeof syncPendingMegaOfferToIncomingOffers === 'function') syncPendingMegaOfferToIncomingOffers();
 
-  // 0. 海外メガクラブからの強奪オファー（移籍市場オープン中・シーズン中のみ最優先CRITICALタスクとして表示）
+  // 0. 海外メガクラブからの大型オファー（移籍市場オープン中のみ表示・日程進行は妨げない）
   if (gameState.pendingMegaOffer && isMarketWindowOpen) {
     const offer = gameState.pendingMegaOffer;
     const targetExists = playerClub.players.some(p => p.id === offer.playerId);
     if (targetExists) {
       duties.push({
-        level: 'critical',
+        level: 'warning',
         badge: '重要',
         title: `${offer.megaClubName}から公式オファー`,
         desc: `#${offer.squadNumber} ${offer.playerName}（OVR ${offer.ovr}）に対し移籍金 ${formatMoney(offer.offerAmount)} の提示`,
-        warningText: '対応するまで日程を進行できません',
         action: 'open-mega-offer'
       });
     } else {
