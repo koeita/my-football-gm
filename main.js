@@ -260,6 +260,8 @@ const gameState = {
     wageMin: null,
     wageMax: null,
     statusFilter: 'ALL',
+    traits: [],
+    traitMatchMode: 'ALL',
     sortKey: 'ovr-desc',
     searchQuery: ''
   },
@@ -7820,21 +7822,49 @@ function openProfileTraitPopover(traitBtn, traitName) {
     document.body.appendChild(pop);
   }
 
-  const desc = typeof getPlayerTraitDescription === 'function'
-    ? getPlayerTraitDescription(traitName)
-    : '試合でのパフォーマンスに影響します。';
-  const safeTitle = typeof escapeCommHtml === 'function' ? escapeCommHtml(traitName) : traitName;
-  const safeDesc = typeof escapeCommHtml === 'function' ? escapeCommHtml(desc) : desc;
+  const meta = typeof getPlayerTraitMeta === 'function' ? getPlayerTraitMeta(traitName) : null;
+  const desc = (meta && meta.description) || (typeof getPlayerTraitDescription === 'function' ? getPlayerTraitDescription(traitName) : '試合でのパフォーマンスに影響します。');
+  const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s || ''));
+  const safeTitle = esc(traitName);
+  const safeDesc = esc(desc);
+  const catLabel = (meta && meta.categoryMeta && meta.categoryMeta.label) ? esc(meta.categoryMeta.label) : '';
+  const catCls = (meta && meta.categoryMeta && meta.categoryMeta.accentClass) ? meta.categoryMeta.accentClass : '';
+  const condText = (meta && meta.condition) ? esc(meta.condition) : '';
+  const effectSummary = (meta && meta.effectSummary) ? esc(meta.effectSummary) : '';
+  const badges = typeof getPlayerTraitEffectBadges === 'function' ? getPlayerTraitEffectBadges(traitName) : [];
+  const badgesHtml = badges.length > 0
+    ? `<div class="trait-popover-effects">${badges.map(b => `<span class="trait-effect-chip mono">${esc(b)}</span>`).join('')}</div>`
+    : '';
+  const summaryHtml = effectSummary ? `<p class="trait-popover-summary">${effectSummary}</p>` : '';
+  const condHtml = condText ? `<div class="trait-popover-cond">発動条件：${condText}</div>` : '';
 
   pop.innerHTML = `
     <span class="trait-popover-arrow" aria-hidden="true"></span>
     <div class="trait-popover-header">
-      <strong class="trait-popover-title">${safeTitle}</strong>
+      <div class="trait-popover-title-group">
+        <strong class="trait-popover-title">${safeTitle}</strong>
+        ${catLabel ? `<span class="trait-cat-pill ${catCls}">${catLabel}</span>` : ''}
+      </div>
       <button type="button" class="trait-popover-close mono" aria-label="閉じる">✕</button>
     </div>
+    ${condHtml}
+    ${badgesHtml}
+    ${summaryHtml}
     <p class="trait-popover-desc">${safeDesc}</p>
+    <div class="trait-popover-footer">
+      <button type="button" class="trait-popover-link-btn" data-open-trait-encyclopedia="${esc(meta && meta.category ? meta.category : 'ALL')}">全特徴図鑑（38種）を見る ›</button>
+    </div>
   `;
 
+  const encLinkBtn = pop.querySelector('[data-open-trait-encyclopedia]');
+  if (encLinkBtn) {
+    encLinkBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const cat = encLinkBtn.dataset.openTraitEncyclopedia || 'ALL';
+      closeProfileTraitPopover();
+      if (typeof openTraitEncyclopediaPopup === 'function') openTraitEncyclopediaPopup(cat);
+    });
+  }
   const closeBtn = pop.querySelector('.trait-popover-close');
   if (closeBtn) {
     closeBtn.addEventListener('click', (ev) => {
@@ -8517,6 +8547,128 @@ function showGlossaryListPopup() {
       renderGlossaryListBody();
     });
   }
+}
+
+function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
+  if (typeof getAllPlayerTraitCatalogList !== 'function' || typeof showInfoPopup !== 'function') return;
+  const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s || ''));
+  const allList = getAllPlayerTraitCatalogList('ALL');
+  const catDefs = (typeof PLAYER_TRAIT_CATEGORIES === 'object' && PLAYER_TRAIT_CATEGORIES) ? Object.values(PLAYER_TRAIT_CATEGORIES) : [];
+  const validCats = new Set(['ALL', ...catDefs.map(c => c.key)]);
+  let activeCat = validCats.has(initialCategory) ? initialCategory : 'ALL';
+  let searchQuery = '';
+  const countByCat = (k) => k === 'ALL' ? allList.length : allList.filter(t => t.category === k).length;
+  const tabs = [{ key: 'ALL', label: `すべて (${allList.length})` }, ...catDefs.map(c => ({ key: c.key, label: `${c.label} (${countByCat(c.key)})` }))];
+  const tabsHtml = tabs.map(t => `<button type="button" class="glossary-cat-tab ${activeCat === t.key ? 'active' : ''}" data-trait-enc-cat="${t.key}" role="tab" aria-selected="${activeCat === t.key ? 'true' : 'false'}">${esc(t.label)}</button>`).join('');
+  const bodyHtml = `
+    <div class="glossary-toolbar">
+      <div class="glossary-search-wrap">
+        <input type="search" id="trait-enc-search-input" class="glossary-search-input" placeholder="特徴名・効果・条件を検索（例: 走力, PK, 途中出場）" autocomplete="off">
+      </div>
+      <div class="glossary-cat-tabs" id="trait-enc-cat-tabs" role="tablist" aria-label="特徴カテゴリ">${tabsHtml}</div>
+    </div>
+    <div class="trait-enc-list" id="trait-enc-list"></div>
+  `;
+  showInfoPopup({ title: `選手特徴（スキル）図鑑（全${allList.length}種）`, tag: '', bodyHtml });
+  const tagEl = document.getElementById('info-popup-tag');
+  if (tagEl) tagEl.textContent = '';
+  const renderList = () => {
+    const listEl = document.getElementById('trait-enc-list');
+    if (!listEl) return;
+    const q = searchQuery.trim().toLowerCase();
+    const rows = allList.filter(item => {
+      if (activeCat !== 'ALL' && item.category !== activeCat) return false;
+      if (!q) return true;
+      return `${item.name} ${item.condition || ''} ${item.effectSummary || ''} ${item.description || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q);
+    });
+    if (rows.length === 0) {
+      listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">該当する特徴が見つかりません。</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map(item => {
+      const catCls = (item.categoryMeta && item.categoryMeta.accentClass) || '';
+      const catLabel = (item.categoryMeta && item.categoryMeta.label) || '';
+      return `<div class="trait-enc-card ${catCls}"><div class="trait-enc-card-head"><strong class="trait-enc-card-name">${esc(item.name)}</strong>${catLabel ? `<span class="trait-cat-pill ${catCls}">${esc(catLabel)}</span>` : ''}</div>${item.condition ? `<div class="trait-enc-card-cond">発動条件：${esc(item.condition)}</div>` : ''}${item.effectSummary ? `<div class="trait-enc-card-effect">${esc(item.effectSummary)}</div>` : ''}<p class="trait-enc-card-desc">${esc(item.description)}</p></div>`;
+    }).join('');
+  };
+  renderList();
+  const tabsWrap = document.getElementById('trait-enc-cat-tabs');
+  if (tabsWrap) {
+    tabsWrap.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-trait-enc-cat]');
+      if (!btn) return;
+      activeCat = btn.dataset.traitEncCat || 'ALL';
+      tabsWrap.querySelectorAll('[data-trait-enc-cat]').forEach(b => { const on = b.dataset.traitEncCat === activeCat; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      renderList();
+    });
+  }
+  const sInput = document.getElementById('trait-enc-search-input');
+  if (sInput) sInput.addEventListener('input', (ev) => { searchQuery = ev.target.value || ''; renderList(); });
+}
+
+function openMarketTraitFilterPicker() {
+  if (typeof getAllPlayerTraitCatalogList !== 'function' || typeof showInfoPopup !== 'function') return;
+  if (!gameState || !gameState.marketFilter) return;
+  const mf = gameState.marketFilter;
+  if (!Array.isArray(mf.traits)) mf.traits = [];
+  if (mf.traitMatchMode !== 'ANY' && mf.traitMatchMode !== 'ALL') mf.traitMatchMode = 'ALL';
+  const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s || ''));
+  const allList = getAllPlayerTraitCatalogList('ALL');
+  const catDefs = (typeof PLAYER_TRAIT_CATEGORIES === 'object' && PLAYER_TRAIT_CATEGORIES) ? Object.values(PLAYER_TRAIT_CATEGORIES) : [];
+  let activeCat = 'ALL', searchQuery = '';
+  const selectedSet = new Set(mf.traits);
+  let matchMode = mf.traitMatchMode;
+  const tabs = [{ key: 'ALL', label: `すべて (${allList.length})` }, ...catDefs.map(c => ({ key: c.key, label: c.label }))];
+  const tabsHtml = tabs.map(t => `<button type="button" class="glossary-cat-tab ${activeCat === t.key ? 'active' : ''}" data-mtf-cat="${t.key}">${esc(t.label)}</button>`).join('');
+  const bodyHtml = `
+    <div class="market-trait-picker-bar">
+      <div class="market-trait-mode-group" id="mtf-mode-group" role="group" aria-label="一致条件">
+        <button type="button" class="market-trait-mode-btn ${matchMode === 'ALL' ? 'active' : ''}" data-mtf-mode="ALL">すべて含む (AND)</button>
+        <button type="button" class="market-trait-mode-btn ${matchMode === 'ANY' ? 'active' : ''}" data-mtf-mode="ANY">いずれか含む (OR)</button>
+      </div>
+      <button type="button" id="btn-mtf-clear" class="btn btn-secondary btn-sm">選択解除</button>
+    </div>
+    <div class="glossary-toolbar">
+      <div class="glossary-search-wrap"><input type="search" id="mtf-search-input" class="glossary-search-input" placeholder="特徴名・効果で絞り込み..." autocomplete="off"></div>
+      <div class="glossary-cat-tabs" id="mtf-cat-tabs">${tabsHtml}</div>
+    </div>
+    <div class="market-trait-picker-grid" id="mtf-grid"></div>
+    <div class="market-trait-picker-footer">
+      <span class="mono" id="mtf-selected-summary" style="font-size:12px;color:var(--text-muted);"></span>
+      <button type="button" id="btn-mtf-apply" class="btn btn-primary btn-sm">この条件で適用</button>
+    </div>
+  `;
+  showInfoPopup({ title: '特徴フィルタ（複数選択可）', tag: '', bodyHtml });
+  const tagEl = document.getElementById('info-popup-tag');
+  if (tagEl) tagEl.textContent = '';
+  const syncToStateAndRender = () => { mf.traits = Array.from(selectedSet); mf.traitMatchMode = matchMode; mf.displayLimit = 120; if (typeof renderMarket === 'function') renderMarket(); };
+  const renderGrid = () => {
+    const gridEl = document.getElementById('mtf-grid');
+    const sumEl = document.getElementById('mtf-selected-summary');
+    if (sumEl) sumEl.textContent = selectedSet.size > 0 ? `${selectedSet.size}件選択中 (${matchMode === 'ALL' ? 'AND' : 'OR'})` : '未選択（全選手を表示）';
+    if (!gridEl) return;
+    const q = searchQuery.trim().toLowerCase();
+    const rows = allList.filter(item => (activeCat === 'ALL' || item.category === activeCat) && (!q || `${item.name} ${item.effectSummary || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q)));
+    gridEl.innerHTML = rows.map(item => {
+      const isSel = selectedSet.has(item.name);
+      const catCls = (item.categoryMeta && item.categoryMeta.accentClass) || '';
+      const catLbl = (item.categoryMeta && item.categoryMeta.label) || '';
+      return `<button type="button" class="market-trait-chip-btn ${catCls} ${isSel ? 'is-selected' : ''}" data-mtf-trait="${esc(item.name)}" aria-pressed="${isSel ? 'true' : 'false'}"><span>${esc(item.name)}</span><span class="market-trait-chip-sub">${esc(catLbl)}</span></button>`;
+    }).join('');
+  };
+  renderGrid();
+  const gridEl = document.getElementById('mtf-grid');
+  if (gridEl) gridEl.addEventListener('click', (ev) => { const btn = ev.target.closest('[data-mtf-trait]'); if (!btn) return; const t = btn.dataset.mtfTrait; if (selectedSet.has(t)) selectedSet.delete(t); else selectedSet.add(t); renderGrid(); syncToStateAndRender(); });
+  const tabsWrap = document.getElementById('mtf-cat-tabs');
+  if (tabsWrap) tabsWrap.addEventListener('click', (ev) => { const btn = ev.target.closest('[data-mtf-cat]'); if (!btn) return; activeCat = btn.dataset.mtfCat || 'ALL'; tabsWrap.querySelectorAll('[data-mtf-cat]').forEach(b => b.classList.toggle('active', b.dataset.mtfCat === activeCat)); renderGrid(); });
+  const modeWrap = document.getElementById('mtf-mode-group');
+  if (modeWrap) modeWrap.addEventListener('click', (ev) => { const btn = ev.target.closest('[data-mtf-mode]'); if (!btn) return; matchMode = btn.dataset.mtfMode === 'ANY' ? 'ANY' : 'ALL'; modeWrap.querySelectorAll('[data-mtf-mode]').forEach(b => b.classList.toggle('active', b.dataset.mtfMode === matchMode)); renderGrid(); syncToStateAndRender(); });
+  const sInput = document.getElementById('mtf-search-input');
+  if (sInput) sInput.addEventListener('input', (ev) => { searchQuery = ev.target.value || ''; renderGrid(); });
+  const clearBtn = document.getElementById('btn-mtf-clear');
+  if (clearBtn) clearBtn.addEventListener('click', () => { selectedSet.clear(); renderGrid(); syncToStateAndRender(); });
+  const applyBtn = document.getElementById('btn-mtf-apply');
+  if (applyBtn) applyBtn.addEventListener('click', () => { syncToStateAndRender(); if (typeof closeInfoPopup === 'function') closeInfoPopup(); });
 }
 
 
@@ -23873,6 +24025,20 @@ function updateMarketFilterToggleLabel() {
   if (parseOptionalMarketNum(mf.wageMin) !== null || parseOptionalMarketNum(mf.wageMax) !== null) activeCount++;
   if (mf.nationality && mf.nationality !== 'ALL') activeCount++;
   if (mf.statusFilter && mf.statusFilter !== 'ALL') activeCount++;
+  const selectedTraits = Array.isArray(mf.traits) ? mf.traits.filter(Boolean) : [];
+  if (selectedTraits.length > 0) activeCount += selectedTraits.length;
+  const traitsPickerBtn = document.getElementById('btn-market-filter-traits');
+  if (traitsPickerBtn) {
+    if (selectedTraits.length === 0) {
+      traitsPickerBtn.textContent = '指定なし';
+    } else if (selectedTraits.length === 1) {
+      traitsPickerBtn.textContent = selectedTraits[0];
+    } else {
+      const modeTag = mf.traitMatchMode === 'ANY' ? 'OR' : 'AND';
+      traitsPickerBtn.textContent = `${selectedTraits.length}件 (${modeTag})`;
+    }
+    traitsPickerBtn.classList.toggle('has-active', selectedTraits.length > 0);
+  }
   const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
   if (sortKey !== 'ovr-desc') activeCount++;
 
@@ -23946,6 +24112,13 @@ function renderMarketActiveFilters() {
   if (mf.statusFilter && mf.statusFilter !== 'ALL') {
     items.push({ key: 'statusFilter', label: '状態', val: getSelectedOptionShortLabel('market-filter-status', mf.statusFilter) });
   }
+  const activeTraits = Array.isArray(mf.traits) ? mf.traits.filter(Boolean) : [];
+  if (activeTraits.length > 0) {
+    const modeTag = activeTraits.length >= 2 ? (mf.traitMatchMode === 'ANY' ? 'OR' : 'AND') : '';
+    activeTraits.forEach((trName, idx) => {
+      items.push({ key: 'traitItem', traitName: trName, label: idx === 0 && modeTag ? `特徴(${modeTag})` : '特徴', val: trName });
+    });
+  }
   const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
   if (sortKey !== 'ovr-desc') {
     items.push({ key: 'sortKey', label: '並び順', val: getSelectedOptionShortLabel('market-filter-sort', sortKey) });
@@ -23960,7 +24133,7 @@ function renderMarketActiveFilters() {
   const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   container.innerHTML = `<span class="market-active-filters-heading">適用中</span>` +
     items.map(it => `
-      <button type="button" class="market-active-filter-item" data-clear-market-filter="${it.key}" title="${esc(it.label)}の絞込を解除">
+      <button type="button" class="market-active-filter-item" data-clear-market-filter="${it.key}" ${it.traitName ? `data-clear-market-trait="${esc(it.traitName)}"` : ''} title="${esc(it.label)}の絞込を解除">
         <span class="maf-label">${esc(it.label)}</span>
         <span class="maf-val">${esc(it.val)}</span>
         <span class="maf-x mono" aria-hidden="true">✕</span>
@@ -24285,6 +24458,14 @@ function renderMarket() {
         const askFee = p.isFreeAgent ? 0 : (typeof calculateTransferFee === 'function' ? calculateTransferFee(p) : 0);
         if (askFee > marketBudgetSummary.transferBudget || askFee > Math.max(0, playerClub.funds || 0)) return false;
       }
+    }
+    if (Array.isArray(mf.traits) && mf.traits.length > 0) {
+      const pTraits = Array.isArray(p.traits) ? p.traits : [];
+      const isOrMode = mf.traitMatchMode === 'ANY';
+      const matchedTraits = isOrMode
+        ? mf.traits.some(tr => pTraits.includes(tr))
+        : mf.traits.every(tr => pTraits.includes(tr));
+      if (!matchedTraits) return false;
     }
     if (mf.searchQuery && mf.searchQuery.trim().length > 0) {
       const query = mf.searchQuery.trim().toLowerCase();
@@ -30501,7 +30682,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
             <span class="profile-inline-label">特徴</span>
             <div class="profile-traits-content">
               <div class="profile-traits-wrap">
-                ${traits.map(t => `<button type="button" class="profile-trait-tag is-active-trait" data-trait-name="${t}" aria-expanded="false">${t}</button>`).join('')}
+                ${traits.map(t => { const tm = typeof getPlayerTraitMeta === 'function' ? getPlayerTraitMeta(t) : null; const catCls = (tm && tm.categoryMeta && tm.categoryMeta.accentClass) ? tm.categoryMeta.accentClass : ''; return `<button type="button" class="profile-trait-tag is-active-trait ${catCls}" data-trait-name="${t}" aria-expanded="false">${t}</button>`; }).join('')}
               </div>
             </div>
           </div>
@@ -34282,6 +34463,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     position: 'ALL',
     ageRange: 'ALL',
     statusFilter: 'ALL',
+    traits: [],
+    traitMatchMode: 'ALL',
     sortKey: 'ovr-desc',
     searchQuery: ''
   };
@@ -36239,11 +36422,24 @@ function initGame() {
         gameState.marketFilter.nationality = 'ALL';
       } else if (key === 'statusFilter') {
         gameState.marketFilter.statusFilter = 'ALL';
+      } else if (key === 'traitItem') {
+        const trName = btn.dataset.clearMarketTrait || '';
+        if (Array.isArray(gameState.marketFilter.traits)) {
+          gameState.marketFilter.traits = gameState.marketFilter.traits.filter(t => t !== trName);
+        }
+      } else if (key === 'traits') {
+        gameState.marketFilter.traits = [];
       } else if (key === 'sortKey') {
         gameState.marketFilter.sortKey = 'ovr-desc';
         gameState.marketFilter.sort = 'ovr-desc';
       }
       resetMarketAndRender();
+    });
+  }
+  const btnMarketFilterTraits = document.getElementById('btn-market-filter-traits');
+  if (btnMarketFilterTraits) {
+    btnMarketFilterTraits.addEventListener('click', () => {
+      if (typeof openMarketTraitFilterPicker === 'function') openMarketTraitFilterPicker();
     });
   }
   if (btnMarketFilterReset) {
@@ -36265,6 +36461,8 @@ function initGame() {
         wageMax: null,
         nationality: 'ALL',
         statusFilter: 'ALL',
+        traits: [],
+        traitMatchMode: 'ALL',
         sortKey: 'ovr-desc',
         sort: 'ovr-desc',
         searchQuery: '',
@@ -36981,6 +37179,14 @@ function initGame() {
     btnOpenGlossaryModal.addEventListener('click', () => {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       showGlossaryListPopup();
+    });
+  }
+  const btnOpenTraitEncModal = document.getElementById('btn-open-trait-encyclopedia-modal');
+  if (btnOpenTraitEncModal && !btnOpenTraitEncModal.dataset.settingsInfoBound) {
+    btnOpenTraitEncModal.dataset.settingsInfoBound = '1';
+    btnOpenTraitEncModal.addEventListener('click', () => {
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof openTraitEncyclopediaPopup === 'function') openTraitEncyclopediaPopup('ALL');
     });
   }
   const btnOpenTabTour = document.getElementById('btn-open-tab-tour');
