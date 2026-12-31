@@ -1484,7 +1484,7 @@ function renderDeadlineDayBanner() {
     btnEl.disabled = Boolean(gameState.isSimulating || isTodayMatchDayPending() || gameState.isAdvancingCalendar);
     const spanEl = btnEl.querySelector('span');
     if (spanEl) {
-      spanEl.textContent = hour >= closeHour ? '+1時間進める (閉幕)' : '+1時間進める';
+      spanEl.textContent = hour >= closeHour ? '1時間進める (閉幕)' : '1時間進める';
     }
   }
 }
@@ -2709,6 +2709,12 @@ function startAdvancingToNextMatch() {
     } else {
       playCurrentMatchday();
     }
+    return;
+  }
+
+  // 移籍市場最終日（デッドラインデー）中は連続進行せず1時間進める
+  if (typeof isDeadlineDayHourlyActive === 'function' && isDeadlineDayHourlyActive()) {
+    advanceCalendarDay(false);
     return;
   }
 
@@ -19200,7 +19206,7 @@ function renderHeader() {
     btnAdvanceDay.classList.toggle('is-deadline-hourly', isDeadlineHourly);
     const advLabel = btnAdvanceDay.querySelector('span');
     if (advLabel) {
-      advLabel.textContent = isDeadlineHourly ? '+1時間進める' : '+1日進める';
+      advLabel.textContent = isDeadlineHourly ? '1時間進める' : '1日進める';
     }
     btnAdvanceDay.title = isDeadlineHourly ? 'デッドラインデーを1時間進める' : 'カレンダーを1日進める';
   }
@@ -19208,13 +19214,16 @@ function renderHeader() {
   const isPlayerSeasonDone = typeof isPlayerSeasonMatchesCompleted === 'function' && isPlayerSeasonMatchesCompleted();
   if (btnAdvanceToMatch) {
     btnAdvanceToMatch.disabled = isBusy || isMatchPending || isAdvancing;
+    btnAdvanceToMatch.classList.toggle('is-deadline-hourly', isDeadlineHourly);
     const advMatchLabel = btnAdvanceToMatch.querySelector('span');
     if (advMatchLabel) {
-      advMatchLabel.textContent = isPlayerSeasonDone ? 'シーズン終了へ' : '次戦へ進める';
+      advMatchLabel.textContent = isDeadlineHourly ? '1時間進める' : (isPlayerSeasonDone ? 'シーズン終了へ' : '次戦へ進める');
     }
-    btnAdvanceToMatch.title = isPlayerSeasonDone
-      ? 'シーズン終了日（6/30）へ進み、総括会見と年間総括レポートを表示'
-      : '次の試合日または重要イベントまで日程を進める';
+    btnAdvanceToMatch.title = isDeadlineHourly
+      ? '移籍市場最終日を1時間進める'
+      : (isPlayerSeasonDone
+        ? 'シーズン終了日（6/30）へ進み、総括会見と年間総括レポートを表示'
+        : '次の試合日または重要イベントまで日程を進める');
   }
   if (btnHeaderKickoff) btnHeaderKickoff.disabled = isBusy || isAdvancing;
   if (btnPlayMatch) btnPlayMatch.disabled = isBusy || isAdvancing;

@@ -18571,12 +18571,14 @@ body {
   cursor: not-allowed;
 }
 
-.btn-office-primary-cta.is-matchday {
+.btn-office-primary-cta.is-matchday,
+.btn-office-primary-cta.is-deadline-hourly {
   background: #f59e0b;
   color: #161002;
 }
 
-.btn-office-primary-cta.is-matchday:hover:not(:disabled) {
+.btn-office-primary-cta.is-matchday:hover:not(:disabled),
+.btn-office-primary-cta.is-deadline-hourly:hover:not(:disabled) {
   background: #fbbf24;
 }
 
@@ -44930,7 +44932,7 @@ body:not(.main-menu-active) .tab-view {
   color: #e2e8f0 !important;
 }
 
-/* 4. ホーム画面「+1日進める」「日付指定スキップ」 */
+/* 4. ホーム画面「1日進める」「日付指定スキップ」 */
 .btn-office-footer-util {
   background: transparent !important;
   border: none !important;
