@@ -7823,20 +7823,20 @@ function openProfileTraitPopover(traitBtn, traitName) {
   }
 
   const meta = typeof getPlayerTraitMeta === 'function' ? getPlayerTraitMeta(traitName) : null;
-  const desc = (meta && meta.description) || (typeof getPlayerTraitDescription === 'function' ? getPlayerTraitDescription(traitName) : '試合でのパフォーマンスに影響します。');
+  const desc = (meta && meta.description) || (typeof getPlayerTraitDescription === 'function' ? getPlayerTraitDescription(traitName) : '試合でのパフォーマンスに影響する。');
   const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s || ''));
   const safeTitle = esc(traitName);
   const safeDesc = esc(desc);
   const catLabel = (meta && meta.categoryMeta && meta.categoryMeta.label) ? esc(meta.categoryMeta.label) : '';
   const catCls = (meta && meta.categoryMeta && meta.categoryMeta.accentClass) ? meta.categoryMeta.accentClass : '';
   const condText = (meta && meta.condition) ? esc(meta.condition) : '';
-  const effectSummary = (meta && meta.effectSummary) ? esc(meta.effectSummary) : '';
-  const badges = typeof getPlayerTraitEffectBadges === 'function' ? getPlayerTraitEffectBadges(traitName) : [];
-  const badgesHtml = badges.length > 0
-    ? `<div class="trait-popover-effects">${badges.map(b => `<span class="trait-effect-chip mono">${esc(b)}</span>`).join('')}</div>`
+  const effectParts = (meta && meta.effectSummary)
+    ? String(meta.effectSummary).split('/').map(s => s.trim()).filter(Boolean)
+    : [];
+  const effectListHtml = effectParts.length > 0
+    ? `<div class="trait-popover-effect-list">${effectParts.map(pt => `<div class="trait-popover-effect-item">${esc(pt)}</div>`).join('')}</div>`
     : '';
-  const summaryHtml = effectSummary ? `<p class="trait-popover-summary">${effectSummary}</p>` : '';
-  const condHtml = condText ? `<div class="trait-popover-cond">発動条件：${condText}</div>` : '';
+  const condHtml = condText ? `<div class="trait-popover-cond">条件：${condText}</div>` : '';
 
   pop.innerHTML = `
     <span class="trait-popover-arrow" aria-hidden="true"></span>
@@ -7848,8 +7848,7 @@ function openProfileTraitPopover(traitBtn, traitName) {
       <button type="button" class="trait-popover-close mono" aria-label="閉じる">✕</button>
     </div>
     ${condHtml}
-    ${badgesHtml}
-    ${summaryHtml}
+    ${effectListHtml}
     <p class="trait-popover-desc">${safeDesc}</p>
     <div class="trait-popover-footer">
       <button type="button" class="trait-popover-link-btn" data-open-trait-encyclopedia="${esc(meta && meta.category ? meta.category : 'ALL')}">全特徴図鑑（38種）を見る ›</button>
@@ -8567,6 +8566,7 @@ function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
       </div>
       <div class="glossary-cat-tabs" id="trait-enc-cat-tabs" role="tablist" aria-label="特徴カテゴリ">${tabsHtml}</div>
     </div>
+    <div class="trait-enc-count mono" id="trait-enc-count"></div>
     <div class="trait-enc-list" id="trait-enc-list"></div>
   `;
   showInfoPopup({ title: `選手特徴（スキル）図鑑（全${allList.length}種）`, tag: '', bodyHtml });
@@ -8581,14 +8581,18 @@ function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
       if (!q) return true;
       return `${item.name} ${item.condition || ''} ${item.effectSummary || ''} ${item.description || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q);
     });
+    const countEl = document.getElementById('trait-enc-count');
+    if (countEl) countEl.textContent = `表示中 ${rows.length} / ${allList.length}種`;
     if (rows.length === 0) {
-      listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">該当する特徴が見つかりません。</div>';
+      listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">該当する特徴がない。</div>';
       return;
     }
     listEl.innerHTML = rows.map(item => {
       const catCls = (item.categoryMeta && item.categoryMeta.accentClass) || '';
       const catLabel = (item.categoryMeta && item.categoryMeta.label) || '';
-      return `<div class="trait-enc-card ${catCls}"><div class="trait-enc-card-head"><strong class="trait-enc-card-name">${esc(item.name)}</strong>${catLabel ? `<span class="trait-cat-pill ${catCls}">${esc(catLabel)}</span>` : ''}</div>${item.condition ? `<div class="trait-enc-card-cond">発動条件：${esc(item.condition)}</div>` : ''}${item.effectSummary ? `<div class="trait-enc-card-effect">${esc(item.effectSummary)}</div>` : ''}<p class="trait-enc-card-desc">${esc(item.description)}</p></div>`;
+      const effLines = item.effectSummary ? String(item.effectSummary).split('/').map(s => s.trim()).filter(Boolean) : [];
+      const effHtml = effLines.length > 0 ? `<div class="trait-enc-effect-lines">${effLines.map(ln => `<div class="trait-enc-effect-line">${esc(ln)}</div>`).join('')}</div>` : '';
+      return `<div class="trait-enc-card ${catCls}"><div class="trait-enc-card-head"><strong class="trait-enc-card-name">${esc(item.name)}</strong>${catLabel ? `<span class="trait-cat-pill ${catCls}">${esc(catLabel)}</span>` : ''}</div>${item.condition ? `<div class="trait-enc-card-cond">条件：${esc(item.condition)}</div>` : ''}${effHtml}<p class="trait-enc-card-desc">${esc(item.description)}</p></div>`;
     }).join('');
   };
   renderList();

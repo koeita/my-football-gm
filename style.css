@@ -43128,8 +43128,8 @@ body::-webkit-scrollbar,
   background: #171b20 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   color: #e2e8f0;
-  height: min(80dvh, 560px) !important;
-  max-height: min(80dvh, 560px) !important;
+  height: min(90dvh, 660px) !important;
+  max-height: min(90dvh, 660px) !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -43169,7 +43169,7 @@ body::-webkit-scrollbar,
   letter-spacing: 0.02em;
 }
 #settings-modal-overlay .settings-modal-body {
-  padding: 10px 16px 12px !important;
+  padding: 6px 16px 8px !important;
   gap: 0 !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -43180,7 +43180,7 @@ body::-webkit-scrollbar,
   flex-direction: column;
 }
 #settings-modal-overlay .settings-nav-item {
-  min-height: 46px;
+  min-height: 42px;
 }
 #settings-modal-overlay .settings-nav-summary {
   font-family: inherit;
@@ -43328,7 +43328,7 @@ body::-webkit-scrollbar,
 /* クラブ情報コンパクトヘッダー（フラット・枠線なし） */
 #settings-modal-overlay .settings-mobile-header-summary:not(.hidden) {
   display: block;
-  padding: 2px 0 12px;
+  padding: 2px 0 8px;
   margin-bottom: 2px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -43475,7 +43475,7 @@ body::-webkit-scrollbar,
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   border-radius: 0 !important;
-  padding: 11px 2px !important;
+  padding: 9px 2px !important;
   min-width: 0;
 }
 #settings-modal-overlay .settings-row:last-child {
@@ -55379,4 +55379,109 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Phase 4 UIブラッシュアップ */
+@media (max-height: 700px) {
+  #settings-modal-overlay .settings-modal-card {
+    height: min(93dvh, 610px) !important;
+    max-height: min(93dvh, 610px) !important;
+  }
+  #settings-modal-overlay .settings-nav-item {
+    min-height: 39px;
+  }
+  #settings-modal-overlay .settings-row {
+    padding: 7px 2px !important;
+  }
+}
+
+.market-trait-picker-btn::after {
+  content: '›';
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-muted);
+  margin-left: auto;
+  padding-left: 6px;
+  flex-shrink: 0;
+}
+.market-trait-picker-btn.has-active::after {
+  color: var(--accent-green);
+}
+@media (max-width: 768px) {
+  .market-filter-bar .filter-group.filter-group-traits {
+    grid-column: 1 / -1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .market-filter-bar .filter-group.filter-group-traits .filter-label {
+    width: 56px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .market-filter-bar .filter-group.filter-group-traits .market-trait-picker-btn {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+.trait-popover-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 7px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(46, 204, 113, 0.09);
+  border: 1px solid rgba(46, 204, 113, 0.24);
+}
+.trait-popover-effect-item {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a7f3d0;
+  line-height: 1.38;
+}
+
+.trait-enc-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 2px 0 6px;
+}
+.trait-enc-effect-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 6px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: rgba(46, 204, 113, 0.08);
+}
+.trait-enc-effect-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #a7f3d0;
+  line-height: 1.38;
+}
+
+.market-trait-picker-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.market-trait-chip-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+.market-trait-picker-footer {
+  position: sticky;
+  bottom: 0;
+  background: #1c2128;
+  margin: 0 -16px -14px;
+  padding: 10px 16px calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 10px));
+  z-index: 3;
 }

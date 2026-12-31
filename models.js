@@ -2225,33 +2225,33 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'shooting',
     condition: '常時',
     effectSummary: '決定力 +5 / シュート決定率UP',
-    description: 'ゴール前での高いシュート精度により、決定力を大きく引き上げ枠内決定率を高めます。',
+    description: 'ゴール前での高いシュート精度により、決定力を大きく引き上げて枠内決定率を高める。',
     statBuffs: { finishing: 5 },
     matchMods: { shotAccuracyBonus: 0.04 }
   },
   'ラインブレイカー': {
     category: 'shooting',
-    condition: 'FW・AM配置時（カウンター時強化）',
-    effectSummary: '決定力 +3 / 走力 +4（カウンター時 走力さらに +3）',
-    description: 'DFラインの背後へ抜け出す動きに優れ、前線での得点機会とカウンター時の脅威を高めます。',
+    condition: 'FW・AM配置時（戦術「カウンター」選択時はさらに強化）',
+    effectSummary: '決定力 +3・走力 +4 / 戦術「カウンター」選択時: 走力さらに +3・決定力 +1',
+    description: 'DFラインの背後へ抜け出す動きに優れ、前線での得点機会を増やす。チーム戦術に「カウンター」を選択すると裏抜けの威力がさらに高まる。',
     slotBuffs: { FW: { finishing: 3, pace: 4 }, AM: { finishing: 3, pace: 4 } },
     tacticBuffs: { counter: { pace: 3, finishing: 1 } },
     matchMods: { breakawayBonus: 0.05 }
   },
   '空中戦の覇者': {
     category: 'shooting',
-    condition: 'FW・CB・GK配置時（ワイド時強化）',
-    effectSummary: 'FW: 決定力 +4（ワイド時さらに +2） / CB: 守備 +4 / GK: 守備 +3 / 空中戦強化',
-    description: 'ハイボールやクロスに対する競り合いに強く、前線のヘディング得点力と最終ライン・GKの空中対応力を高めます。',
+    condition: 'FW・CB・GK配置時（戦術「ワイドアタック」選択時はFW強化）',
+    effectSummary: 'FW: 決定力 +4（戦術「ワイドアタック」選択時はさらに +2） / CB: 守備 +4 / GK: 守備 +3 / 空中戦強化',
+    description: 'ハイボールやクロスに対する競り合いに強く、前線のヘディング得点力と最終ライン・GKの空中対応力を高める。',
     slotBuffs: { FW: { finishing: 4 }, CB: { defending: 4 }, GK: { defending: 3 } },
     tacticBuffs: { wingplay: { finishing: 2 } },
     matchMods: { headerBonus: 0.14 }
   },
   'スピードスター': {
     category: 'dribbling',
-    condition: '常時（カウンター・ワイド時強化）',
-    effectSummary: '走力 +5 / ドリブル +2（カウンター・ワイド時 走力さらに +3）',
-    description: '爆発的な加速力と突破力で、試合中の走行スピードとカウンター・サイド攻撃の脅威を引き上げます。',
+    condition: '常時（戦術「カウンター」「ワイドアタック」選択時はさらに強化）',
+    effectSummary: '走力 +5・ドリブル +2 / 戦術「カウンター」「ワイドアタック」選択時: 走力さらに +3',
+    description: '爆発的な加速力と突破力で試合中の走行スピードを引き上げる。チーム戦術「カウンター」または「ワイドアタック」選択時に真価を発揮する。',
     statBuffs: { pace: 5, dribbling: 2 },
     tacticBuffs: { counter: { pace: 3 }, wingplay: { pace: 3 } },
     matchMods: { sprintSpeedBonus: 0.04 }
@@ -2259,24 +2259,24 @@ const PLAYER_TRAIT_CATALOG = {
   'チャンスメイカー': {
     category: 'passing',
     condition: '常時',
-    effectSummary: 'パス +4 / ドリブル +3 / 決定機創出UP',
-    description: '決定的なパスやドリブル突破で味方の得点機を演出し、攻撃の創造性を高めます。',
+    effectSummary: 'パス +4・ドリブル +3 / 決定機創出UP',
+    description: '決定的なパスやドリブル突破で味方の得点機を演出し、攻撃の創造性を高める。',
     statBuffs: { passing: 4, dribbling: 3 },
     matchMods: { throughPassBonus: 0.04 }
   },
   '高精度キッカー': {
     category: 'passing',
     condition: '常時',
-    effectSummary: 'パス +4 / 決定力 +2 / FK・CK精度UP',
-    description: '正確無比なキック精度で、流れの中での配球に加え直接FK・コーナーキックの精度を高めます。',
+    effectSummary: 'パス +4・決定力 +2 / 直接FK・CK精度UP',
+    description: '正確無比なキック精度を備え、流れの中での配球に加えて直接FKやコーナーキックの精度を高める。',
     statBuffs: { passing: 4, finishing: 2 },
     matchMods: { freeKickBonus: 0.08, crossBonus: 0.05 }
   },
   'ビルドアップの起点': {
     category: 'passing',
-    condition: '常時（ポゼッション時強化）',
-    effectSummary: 'パス +4 / 守備 +2（ポゼッション時 パスさらに +3・ドリブル +2）',
-    description: '後方・中盤からの落ち着いた配球でプレスを回避し、ポゼッション時の組み立てを安定させます。',
+    condition: '常時（戦術「ポゼッション」選択時はさらに強化）',
+    effectSummary: 'パス +4・守備 +2 / 戦術「ポゼッション」選択時: パスさらに +3・ドリブル +2',
+    description: '後方・中盤からの落ち着いた配球でプレスを回避する。チーム戦術に「ポゼッション」を選択すると組み立ての安定感がさらに増す。',
     statBuffs: { passing: 4, defending: 2 },
     tacticBuffs: { possession: { passing: 3, dribbling: 2 } },
     matchMods: { pressResistBonus: 0.04 }
@@ -2285,7 +2285,7 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'defending',
     condition: '常時',
     effectSummary: '守備 +5 / 1対1奪取力UP',
-    description: '1対1のデュエルと粘り強いマークで相手の突破を封じ込め、守備ラインを安定させます。',
+    description: '1対1のデュエルと粘り強いマークで相手の突破を封じ込め、守備ラインを安定させる。',
     statBuffs: { defending: 5 },
     matchMods: { tackleBonus: 0.05 }
   },
@@ -2293,22 +2293,22 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'gk',
     condition: 'GK配置時',
     effectSummary: '守備(セーブ) +6 / 至近距離セーブ率UP',
-    description: '鋭い反応速度によるビッグセーブで失点を防ぎ、ゴール前の守備力を大きく高めます。',
+    description: '鋭い反応速度によるビッグセーブで失点を防ぎ、ゴール前の守備力を大きく高める。',
     slotBuffs: { GK: { defending: 6 } },
     matchMods: { gkSaveBonus: 0.05 }
   },
   '万能ユーティリティ': {
     category: 'physical',
-    condition: '本適性以外の配置時',
+    condition: '本適性以外のポジション配置時',
     effectSummary: 'サブ適性 97% / 近接 91% / 不適性 78% へ低下緩和',
-    description: '本適性以外のポジションに配置された際の能力低下を大きく緩和し、複数ポジションをこなせます。',
+    description: '本適性以外のポジションに配置された際の能力低下を大きく緩和し、複数ポジションを高水準でこなす。',
     matchMods: { utilityFitBonus: true }
   },
   '両足のスペシャリスト': {
     category: 'physical',
-    condition: '常時（逆サイド配置時さらに適性緩和）',
-    effectSummary: '決定力 +2 / パス +2 / 逆サイド配置ペナルティ緩和',
-    description: '左右の足による精度差がなく、逆サイド配置時の適応力とシュート・パス精度を高めます。',
+    condition: '常時（逆サイド配置時は適性低下も緩和）',
+    effectSummary: '決定力 +2・パス +2 / 逆サイド配置ペナルティ緩和',
+    description: '左右の足による精度差がなく、逆サイド配置時の適応力とシュート・パス精度を高める。',
     statBuffs: { finishing: 2, passing: 2 },
     matchMods: { bothFootBonus: true }
   },
@@ -2316,15 +2316,15 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'physical',
     condition: '常時',
     effectSummary: 'スタミナ +6 / 試合疲労 -20% / 怪我リスク軽減',
-    description: '豊富な運動量とタフネスにより、試合出場による疲労蓄積を20%軽減し怪我リスクも抑えます。',
+    description: '豊富な運動量とタフネスにより、試合出場による疲労蓄積を20%軽減し怪我リスクも抑える。',
     statBuffs: { stamina: 6 },
     matchMods: { fatigueMult: 0.80, injuryRiskDelta: -6 }
   },
   'ハードワーカー': {
     category: 'physical',
-    condition: '常時（ゲーゲンプレス時強化）',
-    effectSummary: '守備 +3 / スタミナ +4（ゲーゲンプレス時 守備さらに +3・走力 +2）',
-    description: '攻守の切り替えと献身的なプレスで、チームの守備強度とハイプレス性能を引き上げます。',
+    condition: '常時（戦術「ゲーゲンプレス」選択時はさらに強化）',
+    effectSummary: '守備 +3・スタミナ +4 / 戦術「ゲーゲンプレス」選択時: 守備さらに +3・走力 +2',
+    description: '攻守の切り替えと献身的なプレスで守備強度を引き上げる。チーム戦術「ゲーゲンプレス」選択時にハイプレス性能が大きく向上する。',
     statBuffs: { defending: 3, stamina: 4 },
     tacticBuffs: { gegenpress: { defending: 3, pace: 2 } },
     matchMods: { pressIntensityBonus: 0.04 }
@@ -2332,16 +2332,16 @@ const PLAYER_TRAIT_CATALOG = {
   '戦術理解度◎': {
     category: 'mental',
     condition: '常時',
-    effectSummary: 'パス +2 / 守備 +2 / 戦術連携・ポジショニングUP',
-    description: '戦術やフォーメーションへの適応力が高く、攻守両面のポジショニングと連携を底上げします。',
+    effectSummary: 'パス +2・守備 +2 / 戦術連携・ポジショニングUP',
+    description: '戦術やフォーメーションへの適応力が高く、攻守両面のポジショニングと連携を底上げする。',
     statBuffs: { passing: 2, defending: 2 },
     matchMods: { tacticalSynergyBonus: 0.025 }
   },
   '冷静沈着': {
     category: 'mental',
-    condition: '常時（ビッグマッチ・PK時強化）',
-    effectSummary: '決定力 +2 / パス +2（ビッグマッチ時 全能力さらに +2 / PK成功率UP）',
-    description: 'プレッシャーのかかる大一番やPK戦でも動じず、安定した判断力と決定力を発揮します。',
+    condition: '常時（準決勝・決勝・欧州CL戦／PK時はさらに強化）',
+    effectSummary: '決定力 +2・パス +2 / 重要試合時: 決定力・ドリブル・パス・守備さらに +2、走力・スタミナ +1 / PK成功率UP',
+    description: 'プレッシャーのかかる準決勝・決勝・欧州CL戦やPK戦でも動じず、安定した判断力と決定力を発揮する。',
     statBuffs: { finishing: 2, passing: 2 },
     conditionBuffs: { bigMatch: { finishing: 2, dribbling: 2, passing: 2, pace: 1, defending: 2, stamina: 1 } },
     matchMods: { pkSuccessBonus: 0.05 }
@@ -2351,31 +2351,31 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'shooting',
     condition: 'FW・AM配置時',
     effectSummary: '決定力 +3 / ダイレクトシュート精度・速度UP',
-    description: 'クロスや折り返しをトラップせずダイレクトで正確に枠へ叩き込み、決定機を逃しません。',
+    description: 'クロスや折り返しをトラップせずダイレクトで正確に枠へ叩き込み、決定機を逃さない。',
     slotBuffs: { FW: { finishing: 3 }, AM: { finishing: 3 } },
     matchMods: { oneTouchBonus: 0.08 }
   },
   'ミドルシューター': {
     category: 'shooting',
     condition: '常時',
-    effectSummary: '決定力 +3 / パス +1 / エリア外ミドル威力・発生率UP',
-    description: 'ペナルティエリア外から強烈なミドルシュートを放ち、引いた守備ブロックをこじ開けます。',
+    effectSummary: '決定力 +3・パス +1 / エリア外ミドル威力・発生率UP',
+    description: 'ペナルティエリア外から強烈なミドルシュートを放ち、引いた守備ブロックをこじ開ける。',
     statBuffs: { finishing: 3, passing: 1 },
     matchMods: { longShotBonus: 0.12 }
   },
   'コントロールカーブ': {
     category: 'shooting',
     condition: '常時',
-    effectSummary: '決定力 +3 / ドリブル +2 / 巻くシュートの枠内精度UP',
-    description: 'ファーサイドへ大きく曲げて落とすコントロールシュートを得意とし、角度のない位置からも得点を狙います。',
+    effectSummary: '決定力 +3・ドリブル +2 / カーブシュートの枠内精度UP',
+    description: 'ファーサイドへ大きく曲げて落とすコントロールシュートを得意とし、角度のない位置からも得点を狙う。',
     statBuffs: { finishing: 3, dribbling: 2 },
     matchMods: { curveShotBonus: 0.08 }
   },
   'アクロバティックシュート': {
     category: 'shooting',
     condition: 'FW・AM配置時',
-    effectSummary: '決定力 +3 / ドリブル +1 / ボレー・難しい体勢の決定力UP',
-    description: '体勢を崩した場面や浮き球でもボレーやダイビングで強引に枠へ飛ばす高い身体能力を備えます。',
+    effectSummary: '決定力 +3・ドリブル +1 / ボレー・難しい体勢の決定力UP',
+    description: '体勢を崩した場面や浮き球でもボレーやダイビングで強引に枠へ飛ばす高い身体能力を備える。',
     slotBuffs: { FW: { finishing: 3, dribbling: 1 }, AM: { finishing: 3, dribbling: 1 } },
     matchMods: { acrobaticBonus: 0.10 }
   },
@@ -2383,15 +2383,15 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'dribbling',
     condition: '常時',
     effectSummary: 'ドリブル +5 / 狭い局面でのフェイント突破率UP',
-    description: '素早い左右の足捌きで正面のDFを一瞬でかわし、密集地帯でも前へ運ぶことができます。',
+    description: '素早い左右の足捌きで正面のDFを一瞬でかわし、密集地帯でも前へ運ぶ力を持つ。',
     statBuffs: { dribbling: 5 },
     matchMods: { feintBonus: 0.07 }
   },
   'カットインマスター': {
     category: 'dribbling',
-    condition: 'WG・SH・AM配置時（ワイド時強化）',
-    effectSummary: 'ドリブル +4 / 決定力 +3（ワイド時 ドリブルさらに +2）',
-    description: 'サイドから中央へ鋭く切れ込むカットインドリブルで守備を崩し、シュートやラストパスへ繋げます。',
+    condition: 'WG・SH・AM配置時（戦術「ワイドアタック」選択時はさらに強化）',
+    effectSummary: 'ドリブル +4・決定力 +3 / 戦術「ワイドアタック」選択時: ドリブルさらに +2',
+    description: 'サイドから中央へ鋭く切れ込むカットインドリブルで守備を崩し、シュートやラストパスへ繋げる。',
     slotBuffs: { LW: { dribbling: 4, finishing: 3 }, RW: { dribbling: 4, finishing: 3 }, WG: { dribbling: 4, finishing: 3 }, LM: { dribbling: 4, finishing: 3 }, RM: { dribbling: 4, finishing: 3 }, SM: { dribbling: 4, finishing: 3 }, AM: { dribbling: 4, finishing: 3 } },
     tacticBuffs: { wingplay: { dribbling: 2 } },
     matchMods: { cutInBonus: 0.08 }
@@ -2399,68 +2399,68 @@ const PLAYER_TRAIT_CATALOG = {
   'シザース突破': {
     category: 'dribbling',
     condition: '常時',
-    effectSummary: 'ドリブル +4 / 走力 +3 / 1対1の縦突破・加速UP',
-    description: '鋭いシザースフェイントから一気に縦へ加速し、1対1の局面で相手DFを振り切ります。',
+    effectSummary: 'ドリブル +4・走力 +3 / 1対1の縦突破・加速UP',
+    description: '鋭いシザースフェイントから一気に縦へ加速し、1対1の局面で相手DFを振り切る。',
     statBuffs: { dribbling: 4, pace: 3 },
     matchMods: { feintBonus: 0.05, sprintSpeedBonus: 0.02 }
   },
   'マリーシア': {
     category: 'dribbling',
     condition: '常時',
-    effectSummary: 'ドリブル +2 / 決定力 +1 / ファウル・PK獲得率UP',
-    description: '巧みなボディコンタクトと駆け引きで相手DFのファウルを誘い、危険な位置のFKやPKを引き出します。',
+    effectSummary: 'ドリブル +2・決定力 +1 / ファウル・PK獲得率UP',
+    description: '巧みなボディコンタクトと駆け引きで相手DFのファウルを誘い、危険な位置のFKやPKを引き出す。',
     statBuffs: { dribbling: 2, finishing: 1 },
     matchMods: { foulDrawBonus: 0.10 }
   },
   'スルーパス': {
     category: 'passing',
-    condition: '常時（カウンター・ポゼッション時強化）',
-    effectSummary: 'パス +5（カウンター・ポゼッション時 パスさらに +2） / 縦パス精度UP',
-    description: 'DFラインのわずかな隙間を通すキラーパスで、前線選手の決定機を幾度も演出します。',
+    condition: '常時（戦術「カウンター」「ポゼッション」選択時はさらに強化）',
+    effectSummary: 'パス +5 / 戦術「カウンター」「ポゼッション」選択時: パスさらに +2 / 縦パス精度UP',
+    description: 'DFラインのわずかな隙間を通すキラーパスで、前線選手の決定機を幾度も演出する。',
     statBuffs: { passing: 5 },
     tacticBuffs: { counter: { passing: 2 }, possession: { passing: 2 } },
     matchMods: { throughPassBonus: 0.08 }
   },
   'ピンポイントクロス': {
     category: 'passing',
-    condition: 'WG・SH・SB配置時（ワイド時強化）',
-    effectSummary: 'パス +5（ワイド時 パスさらに +3） / クロス精度・アシスト率UP',
-    description: 'サイドから味方FWの頭や足元へピンポイントに合わせる高精度クロスを供給します。',
+    condition: 'WG・SH・SB配置時（戦術「ワイドアタック」選択時はさらに強化）',
+    effectSummary: 'パス +5 / 戦術「ワイドアタック」選択時: パスさらに +3 / クロス精度・アシスト率UP',
+    description: 'サイドから味方FWの頭や足元へピンポイントに合わせる高精度クロスを供給する。',
     slotBuffs: { LW: { passing: 5 }, RW: { passing: 5 }, WG: { passing: 5 }, LM: { passing: 5 }, RM: { passing: 5 }, SM: { passing: 5 }, LB: { passing: 5 }, RB: { passing: 5 }, SB: { passing: 5 }, LWB: { passing: 5 }, RWB: { passing: 5 } },
     tacticBuffs: { wingplay: { passing: 3 } },
     matchMods: { crossBonus: 0.12 }
   },
   'ワンタッチパス': {
     category: 'passing',
-    condition: '常時（ポゼッション時強化）',
-    effectSummary: 'パス +4 / ドリブル +1（ポゼッション時 パスさらに +2）',
-    description: 'ダイレクトでの素早いパスワークで相手のプレス網を無効化し、攻撃のテンポを引き上げます。',
+    condition: '常時（戦術「ポゼッション」選択時はさらに強化）',
+    effectSummary: 'パス +4・ドリブル +1 / 戦術「ポゼッション」選択時: パスさらに +2',
+    description: 'ダイレクトでの素早いパスワークで相手のプレス網を無効化し、攻撃のテンポを引き上げる。',
     statBuffs: { passing: 4, dribbling: 1 },
     tacticBuffs: { possession: { passing: 2 } },
     matchMods: { oneTouchPassBonus: 0.08, pressResistBonus: 0.03 }
   },
   'PKキッカー': {
     category: 'passing',
-    condition: '常時（PK時強化）',
+    condition: '常時（PK蹴り手時はさらに強化）',
     effectSummary: '決定力 +2 / PK成功率 大幅UP',
-    description: 'GKとの駆け引きに長けたペナルティキックの名手で、試合中PKやPK戦で極めて高い成功率を誇ります。',
+    description: 'GKとの駆け引きに長けたペナルティキックの名手。試合中PKやPK戦で極めて高い成功率を誇る。',
     statBuffs: { finishing: 2 },
     matchMods: { pkSuccessBonus: 0.10 }
   },
   'インターセプト': {
     category: 'defending',
-    condition: '常時（ゲーゲンプレス時強化）',
-    effectSummary: '守備 +4 / パス +2（ゲーゲンプレス時 守備さらに +2） / パスカットUP',
-    description: '相手のパスコースを先読みして鋭くカットし、そのままショートカウンターの起点になります。',
+    condition: '常時（戦術「ゲーゲンプレス」選択時はさらに強化）',
+    effectSummary: '守備 +4・パス +2 / 戦術「ゲーゲンプレス」選択時: 守備さらに +2 / パスカットUP',
+    description: '相手のパスコースを先読みして鋭くカットし、そのままショートカウンターの起点になる。',
     statBuffs: { defending: 4, passing: 2 },
     tacticBuffs: { gegenpress: { defending: 2 } },
     matchMods: { interceptBonus: 0.08 }
   },
   'ブロッカー': {
     category: 'defending',
-    condition: 'DF・DM配置時（ウルトラディフェンス時強化）',
-    effectSummary: '守備 +5（堅守時 守備さらに +3） / シュートブロック率UP',
-    description: 'シュートコースへ体を投げ出してブロックする危機察知能力が高く、被枠内シュートを減らします。',
+    condition: 'DF・DM配置時（戦術「ウルトラディフェンス」選択時はさらに強化）',
+    effectSummary: '守備 +5 / 戦術「ウルトラディフェンス」選択時: 守備さらに +3 / シュートブロック率UP',
+    description: 'シュートコースへ体を投げ出してブロックする危機察知能力が高く、被枠内シュートを減らす。',
     slotBuffs: { DF: { defending: 5 }, DM: { defending: 5 } },
     tacticBuffs: { parkthebus: { defending: 3 } },
     matchMods: { blockBonus: 0.09 }
@@ -2468,16 +2468,16 @@ const PLAYER_TRAIT_CATALOG = {
   'スライディングタックル': {
     category: 'defending',
     condition: '常時',
-    effectSummary: '守備 +4 / 走力 +2 / ボール奪取UP・カードリスク -15%',
-    description: '正確なタイミングのスライディングでボールだけをクリーンに刈り取り、反則やカードも抑えます。',
+    effectSummary: '守備 +4・走力 +2 / ボール奪取UP・カードリスク -15%',
+    description: '正確なタイミングのスライディングでボールだけをクリーンに刈り取り、反則やカードも抑える。',
     statBuffs: { defending: 4, pace: 2 },
     matchMods: { slideTackleBonus: 0.08, cardRiskMult: 0.85 }
   },
   'マンマーク': {
     category: 'defending',
     condition: 'DF・DM配置時',
-    effectSummary: '守備 +4 / スタミナ +2 / 相手エース封じ強化',
-    description: 'マーク対象に粘り強く密着して自由を奪い、相手攻撃陣の決定機を未然に封じます。',
+    effectSummary: '守備 +4・スタミナ +2 / 相手エース封じ強化',
+    description: 'マーク対象に粘り強く密着して自由を奪い、相手攻撃陣の決定機を未然に封じる。',
     slotBuffs: { DF: { defending: 4, stamina: 2 }, DM: { defending: 4, stamina: 2 } },
     matchMods: { manMarkBonus: 0.07 }
   },
@@ -2485,55 +2485,55 @@ const PLAYER_TRAIT_CATALOG = {
     category: 'defending',
     condition: 'DF・DM配置時',
     effectSummary: '守備 +4 / 守備時の空中戦・クロス跳ね返し強化',
-    description: 'ゴール前へ入るクロスやコーナーキックを高い打点で跳ね返し、空中戦での失点を防ぎます。',
+    description: 'ゴール前へ入るクロスやコーナーキックを高い打点で跳ね返し、空中戦での失点を防ぐ。',
     slotBuffs: { DF: { defending: 4 }, DM: { defending: 4 } },
     matchMods: { aerialDefBonus: 0.10 }
   },
   'PKストッパー': {
     category: 'gk',
-    condition: 'GK配置時（PK時強化）',
+    condition: 'GK配置時（PK守備時はさらに強化）',
     effectSummary: '守備(セーブ) +2 / PKセーブ率 大幅UP',
-    description: 'キッカーの助走と視線を読むPK阻止のスペシャリストで、試合中PKやPK戦で大きな威力を発揮します。',
+    description: 'キッカーの助走と視線を読むPK阻止のスペシャリスト。試合中PKやPK戦で大きな威力を発揮する。',
     slotBuffs: { GK: { defending: 2 } },
     matchMods: { pkSaveBonus: 0.12 }
   },
   '1対1の守護神': {
     category: 'gk',
     condition: 'GK配置時',
-    effectSummary: '守備(セーブ) +4 / 走力 +3 / 1対1ブレイクアウェイ阻止UP',
-    description: '果敢な飛び出しと広いシュートコース限定で、裏へ抜け出された1対1のピンチを食い止めます。',
+    effectSummary: '守備(セーブ) +4・走力 +3 / 1対1ブレイクアウェイ阻止UP',
+    description: '果敢な飛び出しと的確なコース限定で、裏へ抜け出された1対1のピンチを食い止める。',
     slotBuffs: { GK: { defending: 4, pace: 3 } },
     matchMods: { oneOnOneSaveBonus: 0.10 }
   },
   '低弾道パントキック': {
     category: 'gk',
-    condition: 'GK配置時（カウンター時強化）',
-    effectSummary: 'パス +6（カウンター時 パスさらに +3） / GK起点カウンター精度UP',
-    description: '低く鋭い軌道で前線の味方へ正確に届けるフィードにより、セーブ直後から一気に速攻へ繋げます。',
+    condition: 'GK配置時（戦術「カウンター」選択時はさらに強化）',
+    effectSummary: 'パス +6 / 戦術「カウンター」選択時: パスさらに +3 / GK起点の速攻精度UP',
+    description: '低く鋭い軌道で前線の味方へ正確に届けるフィードにより、セーブ直後から一気に速攻へ繋げる。',
     slotBuffs: { GK: { passing: 6 } },
     tacticBuffs: { counter: { passing: 3 } },
     matchMods: { gkDistributionBonus: 0.08 }
   },
   'スーパーサブ': {
     category: 'mental',
-    condition: '途中出場時',
-    effectSummary: '途中出場時: 決定力+5 / ドリブル+5 / パス+4 / 走力+5 / 守備+3 / スタミナ+6',
-    description: 'ベンチからの途中投入でギアを一気に上げ、疲労した相手守備陣を切り裂くジョーカーとして躍動します。',
+    condition: 'ベンチから途中出場時',
+    effectSummary: '途中出場時: 決定力+5・ドリブル+5・パス+4・走力+5・守備+3・スタミナ+6',
+    description: 'ベンチからの途中投入でギアを一気に上げ、疲労した相手守備陣を切り裂くジョーカーとして躍動する。',
     conditionBuffs: { sub: { finishing: 5, dribbling: 5, passing: 4, pace: 5, defending: 3, stamina: 6 } }
   },
   'キャプテンシー': {
     category: 'mental',
-    condition: '主将(キャプテン)起用時',
-    effectSummary: '主将時: パス+2 / 守備+2 / スタミナ+2 / チーム全体疲労 -6%',
-    description: '卓越した統率力でピッチ上の仲間を鼓舞し、主将として出場するとチーム全体の疲労と集中力低下を抑えます。',
+    condition: '主将（キャプテン）として先発出場時',
+    effectSummary: '主将出場時: パス+2・守備+2・スタミナ+2 / チーム全体の試合疲労 -6%',
+    description: '卓越した統率力でピッチ上の仲間を鼓舞し、主将として出場するとチーム全体の疲労と集中力低下を抑える。',
     conditionBuffs: { captain: { passing: 2, defending: 2, stamina: 2 } },
     matchMods: { teamFatigueMult: 0.94 }
   },
   '闘争心': {
     category: 'mental',
-    condition: '常時（終盤・疲労時強化）',
-    effectSummary: 'スタミナ +3 / 守備 +1 / 疲労による能力低下 40%軽減（終盤 全能力さらに +2）',
-    description: '苦しい時間帯でも決して足を止めない不屈のメンタリティで、疲労時のパフォーマンス低下を抑え終盤に粘り強さを発揮します。',
+    condition: '常時（試合終盤・疲労蓄積時はさらに強化）',
+    effectSummary: 'スタミナ +3・守備 +1 / 疲労による能力低下 40%軽減 / 試合終盤: 全能力さらに +2',
+    description: '苦しい時間帯でも決して足を止めない不屈のメンタリティを備え、疲労時の能力低下を抑えて終盤に粘り強さを発揮する。',
     statBuffs: { stamina: 3, defending: 1 },
     conditionBuffs: { lateGame: { finishing: 2, dribbling: 2, passing: 2, pace: 2, defending: 2, stamina: 2 } },
     matchMods: { fatiguePenaltyMitigation: 0.40 }
@@ -2557,7 +2557,7 @@ function getPlayerTraitMeta(traitName) {
 
 function getPlayerTraitDescription(traitName) {
   const meta = getPlayerTraitMeta(traitName);
-  return (meta && meta.description) || '選手固有のプレイスタイルとして試合でのパフォーマンスに影響します。';
+  return (meta && meta.description) || '選手固有のプレイスタイルとして試合でのパフォーマンスに影響する。';
 }
 
 function getAllPlayerTraitCatalogList(categoryFilter = null) {
