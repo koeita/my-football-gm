@@ -3354,7 +3354,7 @@ const Stadium3DViewer = (() => {
 
     // 3Dボール＋地面の影（白飛びするemissiveを撤廃し、遠景でも模様と回転がくっきり見える仕様）
     const ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.068, 20, 16),
+      new THREE.SphereGeometry(0.052, 20, 16),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: ballTex,
@@ -3364,11 +3364,11 @@ const Stadium3DViewer = (() => {
       })
     );
     ballMesh.castShadow = false;
-    ballMesh.position.set(0, bounds.y + 0.068, 0);
+    ballMesh.position.set(0, bounds.y + 0.052, 0);
     group.add(ballMesh);
 
     const ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.082, 14),
+      new THREE.CircleGeometry(0.064, 14),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.54 })
     );
     ballShadow.rotation.x = -Math.PI / 2;
@@ -3629,13 +3629,12 @@ const Stadium3DViewer = (() => {
       num.className = 's3d-lbl-num mono';
       const name = document.createElement('span');
       name.className = 's3d-lbl-name';
-      const skill = document.createElement('span');
-      skill.className = 's3d-lbl-skill';
-      skill.style.display = 'none';
-      el.appendChild(bar); el.appendChild(num); el.appendChild(name); el.appendChild(skill);
+      el.appendChild(bar);
+      el.appendChild(num);
+      el.appendChild(name);
       el.style.display = 'none';
       layer.appendChild(el);
-      return { el, bar, num, name, skill, lastKey: '', visible: false };
+      return { el, bar, num, name, lastKey: '', visible: false };
     };
     match3d.domLabelLayer = layer;
     match3d.domActiveLabel = makeChip(true);
@@ -3689,8 +3688,7 @@ const Stadium3DViewer = (() => {
       }
       const sx = (vec.x * 0.5 + 0.5) * width;
       const sy = (-vec.y * 0.5 + 0.5) * height;
-      const skText = item.skill || '';
-      const key = `${item.num}|${item.name}|${skText}|${item.accent}|${item.opacity}`;
+      const key = `${item.num}|${item.name}|${item.accent}|${item.opacity}`;
       if (chip.lastKey !== key) {
         chip.lastKey = key;
         chip.bar.style.backgroundColor = item.accent;
@@ -3698,7 +3696,6 @@ const Stadium3DViewer = (() => {
         chip.num.style.display = item.num ? '' : 'none';
         chip.name.textContent = item.name;
         chip.name.style.display = item.name ? '' : 'none';
-        if (chip.skill) { chip.skill.textContent = skText; chip.skill.style.display = skText ? '' : 'none'; }
         chip.el.style.opacity = String(item.opacity);
       }
       if (!chip.visible) {
@@ -3990,6 +3987,8 @@ const Stadium3DViewer = (() => {
           node.faceZ = null;
         }
         node.scriptAct = item.act || 'idle';
+        node.preKickAct = item.preKickAct || null;
+        node.preKickAlpha = Number(item.preKickAlpha) || 0;
 
         const isGk = Boolean(item.isGk);
         if (node.isGk !== isGk && node.teamMats) {
@@ -4038,7 +4037,6 @@ const Stadium3DViewer = (() => {
         if (item.preferredFoot === 'Left' || item.preferredFoot === 'Right' || item.preferredFoot === 'Both') {
           node.preferredFoot = item.preferredFoot;
         }
-        if (Array.isArray(item.traits)) node.traits = item.traits;
 
         const wasActive = node.isActive;
         node.isActive = Boolean(item.isActive);
@@ -4067,10 +4065,11 @@ const Stadium3DViewer = (() => {
       match3d.scriptBallHeight = bzH;
       match3d.ballClearHolder = Boolean(fb.isShot && !fb.isGoal);
       match3d.ballIsDribble = fb.type === 'dribble';
+      match3d.scriptBallHeld = Boolean(fb.isHeld);
       match3d.ballProgress = fb.isInFlight ? (typeof fb.u === 'number' ? fb.u : 0.5) : 1;
 
       // ボール高さと接地影の明確な分離（浮き球ほど影を小さく薄くする）
-      match3d.ballMesh.position.set(bw.x, b.y + 0.068 + bzH, bw.z);
+      match3d.ballMesh.position.set(bw.x, b.y + 0.052 + bzH, bw.z);
       match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       const shadowScale = Math.max(0.32, 1.0 - bzH * 0.28);
       match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
@@ -4092,7 +4091,7 @@ const Stadium3DViewer = (() => {
         match3d.ballMesh.rotation.y += bSpin * 0.28;
       }
 
-      if (fb.showTrail && fb.trailFrom && fb.trailTo) {
+      if (false && fb.showTrail && fb.trailFrom && fb.trailTo) {
         const tKey = `${fb.trailFrom[0].toFixed(1)},${fb.trailFrom[1].toFixed(1)}->${fb.trailTo[0].toFixed(1)},${fb.trailTo[1].toFixed(1)}`;
         if (match3d.lastScriptTrailKey !== tKey) {
           match3d.lastScriptTrailKey = tKey;
@@ -4761,6 +4760,8 @@ const Stadium3DViewer = (() => {
           let targetLatOff = 0;
           let targetLeftLeg = 0;
           let targetRightLeg = 0;
+          let targetLeftLegZ = 0;
+          let targetRightLegZ = 0;
           let targetLeftKnee = 0;
           let targetRightKnee = 0;
           let targetLeftArm = 0;
@@ -4776,16 +4777,19 @@ const Stadium3DViewer = (() => {
           let targetHeadPitch = 0;
           let overrideHeadGaze = false;
 
-          const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
+          const rawAct = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
+          const hasPreKick = Boolean(match3d.scriptActive && n.preKickAct && (n.preKickAlpha || 0) > 0.02 && (rawAct === 'idle' || rawAct === 'jog' || rawAct === 'run' || rawAct === 'sprint' || rawAct === 'cut_in' || rawAct === 'trap'));
+          const act = hasPreKick ? '__pre_kick__' : rawAct;
           const isSpecialActName = (a) => Boolean(a && a !== 'idle' && a !== 'jog' && a !== 'run' && a !== 'sprint' && a !== 'cut_in');
           if (n._lastAct !== act) {
             const prevAct = n._lastAct;
+            n._hadPreKick = (prevAct === '__pre_kick__');
             if ((prevAct === 'dive_l' || prevAct === 'dive_r' || prevAct === 'dive') && act !== 'dive_l' && act !== 'dive_r' && act !== 'dive') {
               n._diveRecoverSec = 0.34;
             }
             const prevSpec = isSpecialActName(prevAct), nextSpec = isSpecialActName(act);
-            if (nextSpec) { n._actBlendKind = 'attack'; n._actBlendTimer = 0.095; }
-            else if (prevSpec) { n._actBlendKind = 'release'; n._actBlendTimer = 0.21; }
+            if (nextSpec) { n._actBlendKind = 'attack'; n._actBlendTimer = 0.12; }
+            else if (prevSpec) { n._actBlendKind = 'release'; n._actBlendTimer = 0.22; }
             else { n._actBlendKind = 'normal'; n._actBlendTimer = 0; }
             n._lastAct = act;
             n._kickElapsed = 0;
@@ -4794,12 +4798,6 @@ const Stadium3DViewer = (() => {
               const lrd0 = Math.cos(n.yaw || 0) * (match3d.ballCurX - n.curX) - Math.sin(n.yaw || 0) * (match3d.ballCurZ - n.curZ);
               n._diveLockedDir = Math.abs(lrd0) > 0.04 ? (lrd0 > 0 ? -1 : 1) : (act === 'dive_l' ? 1 : -1);
               n._diveDir = n._diveLockedDir;
-            }
-            const nTr = Array.isArray(n.traits) ? n.traits : [];
-            if (nTr.length > 0) {
-              const ACT_MAP = { double_touch:['ダブルタッチ'], scissors:['シザース突破'], cut_in:['カットインマスター'], acrobatic_volley:['アクロバティックシュート'], power_long:['ミドルシューター'], one_touch:['ワンタッチシュート'], through_pass:['スルーパス','チャンスメイカー'], pinpoint_cross:['ピンポイントクロス','高精度キッカー'], low_punt:['低弾道パントキック'], block_lunge:['ブロッカー'], intercept_stretch:['インターセプト'], gk_1v1_spread:['1対1の守護神'], dive_l:['守護神の反射神経'], dive_r:['守護神の反射神経'], jump_save:['守護神の反射神経'], curve_kick:['コントロールカーブ','高精度キッカー'], header:['空中戦の覇者','エアバトル'], slide_tackle:['スライディングタックル','鉄壁の対人守備'] };
-              const cand = ACT_MAP[act];
-              if (cand) { const hit = cand.find(t => nTr.includes(t)); if (hit) { n._skillFlashName = hit; n._skillFlashUntil = ts + 1650; } }
             }
             if (n.preferredFoot === 'Left') {
               n._kickUseLeftFoot = true;
@@ -4816,7 +4814,8 @@ const Stadium3DViewer = (() => {
 
           // 向き：蹴り・ヘディング・ボレー・スローイン時は必ず蹴り先／ボール方向を向き、後ろ向きキックを防ぐ
           const isDirectionalAction = (
-            act === 'kick' || act === 'long_kick' || act === 'curve_kick' || act === 'header' || act === 'volley' || act === 'chip'
+            act === '__pre_kick__' || act === 'trap'
+            || act === 'kick' || act === 'long_kick' || act === 'curve_kick' || act === 'header' || act === 'volley' || act === 'chip'
             || act === 'acrobatic_volley' || act === 'power_long' || act === 'one_touch'
             || act === 'through_pass' || act === 'pinpoint_cross' || act === 'low_punt'
             || act === 'block_lunge' || act === 'intercept_stretch' || act === 'gk_1v1_spread'
@@ -4966,7 +4965,44 @@ const Stadium3DViewer = (() => {
             n.yaw += cyDiff * Math.min(1, safeDt * 11.0);
           }
 
-          if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+          if (act === '__pre_kick__') {
+            const pk = n.preKickAct || 'kick';
+            const w = Math.min(1, Math.max(0.18, n.preKickAlpha || 0.5));
+            const isL = kickIsLeftFoot;
+            if (pk === 'header') {
+              targetPitch = -0.14 * w; targetTorsoPitch = -0.36 * w; targetHeadPitch = -0.34 * w; overrideHeadGaze = true;
+              targetLeftLeg = -0.32 * w; targetRightLeg = -0.22 * w; targetLeftKnee = 0.76 * w; targetRightKnee = 0.70 * w;
+              targetLeftArm = 0.35 * w; targetRightArm = 0.35 * w; targetLeftArmZ = -0.88 * w; targetRightArmZ = 0.88 * w;
+              targetLeftElbow = -0.95; targetRightElbow = -0.95; hopY = 0.10 * w;
+            } else if (pk === 'volley' || pk === 'acrobatic_volley') {
+              const isAcro = pk === 'acrobatic_volley';
+              targetPitch = (isAcro ? -0.26 : 0.06) * w; targetRoll = (isL ? 1 : -1) * (isAcro ? 0.68 : 0.42) * w;
+              targetTorsoYaw = (isL ? -0.46 : 0.46) * w;
+              if (isL) { targetLeftLeg = 0.96 * w; targetLeftKnee = 1.28 * w; targetRightLeg = -0.28 * w; targetRightKnee = 0.58 * w; targetLeftArm = 0.68 * w; targetRightArm = -0.82 * w; targetRightArmZ = 1.10 * w; }
+              else { targetRightLeg = 0.96 * w; targetRightKnee = 1.28 * w; targetLeftLeg = -0.28 * w; targetLeftKnee = 0.58 * w; targetRightArm = 0.68 * w; targetLeftArm = -0.82 * w; targetLeftArmZ = -1.10 * w; }
+              targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = (isAcro ? 0.15 : 0.08) * w;
+            } else {
+              const isHeavy = (pk === 'power_long' || pk === 'long_kick' || pk === 'pinpoint_cross' || pk === 'curve_kick' || pk === 'low_punt');
+              const backAmt = (pk === 'one_touch' ? 0.44 : (isHeavy ? 1.12 : 0.80)) * w;
+              targetPitch = 0.12 * w; targetTorsoPitch = 0.15 * w;
+              targetRoll = (isL ? 1 : -1) * (isHeavy ? 0.26 : 0.12) * w;
+              targetTorsoYaw = (isL ? -1 : 1) * (isHeavy ? 0.58 : 0.38) * w;
+              if (isL) { targetLeftLeg = backAmt; targetLeftKnee = (isHeavy ? 1.36 : 0.98) * w; targetRightLeg = -0.36 * w; targetRightKnee = 0.46 * w; targetLeftArm = -0.62 * w; targetRightArm = 0.82 * w; targetRightArmZ = 1.02 * w; targetLeftArmZ = -0.48 * w; }
+              else { targetRightLeg = backAmt; targetRightKnee = (isHeavy ? 1.36 : 0.98) * w; targetLeftLeg = -0.36 * w; targetLeftKnee = 0.46 * w; targetRightArm = -0.62 * w; targetLeftArm = 0.82 * w; targetLeftArmZ = -1.02 * w; targetRightArmZ = 0.48 * w; }
+              targetLeftElbow = -0.94; targetRightElbow = -0.94; hopY = -0.024 * w;
+            }
+          } else if (act === 'trap') {
+            const trP = Math.min(1, (n._kickElapsed || 0) / 0.30);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isL = kickIsLeftFoot, cushion = Math.sin(trP * Math.PI);
+            targetPitch = 0.14 * cushion; targetTorsoPitch = 0.16 * cushion;
+            targetRoll = (isL ? -0.14 : 0.14) * cushion; targetTorsoYaw = (isL ? 0.24 : -0.24) * cushion;
+            if (isL) { targetLeftLeg = -0.58 * cushion; targetLeftLegZ = -0.28 * cushion; targetLeftKnee = 0.64 * cushion; targetRightLeg = -0.18 * cushion; targetRightKnee = 0.46 * cushion; }
+            else { targetRightLeg = -0.58 * cushion; targetRightLegZ = 0.28 * cushion; targetRightKnee = 0.64 * cushion; targetLeftLeg = -0.18 * cushion; targetLeftKnee = 0.46 * cushion; }
+            targetLeftArm = -0.32 * cushion; targetRightArm = -0.32 * cushion;
+            targetLeftArmZ = -0.82 * cushion - 0.12; targetRightArmZ = 0.82 * cushion + 0.12;
+            targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = -0.026 * cushion;
+          } else if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
             n._kickElapsed = 0;
             n._diveElapsed = (n._diveElapsed || 0) + safeDt;
             const dSec = n._diveElapsed;
@@ -5038,401 +5074,241 @@ const Stadium3DViewer = (() => {
             targetRightElbow = -0.22;
             hopY = 0.02;
           } else if (act === 'header') {
-            // ジャンプして腰から上体を反らし、頂点で頭を前方へ叩きつけるヘディング動作
-            const hdPhase = Math.min(1, (n._kickElapsed || 0) / 0.46);
+            const hdDur = 0.44, hdP = Math.min(1, (n._kickElapsed || 0) / hdDur);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const jumpArc = Math.sin(hdPhase * Math.PI);
-            const snapPitch = hdPhase < 0.42
-              ? -0.34 * (hdPhase / 0.42)
-              : -0.34 + ((hdPhase - 0.42) / 0.58) * 0.72;
-            targetPitch = snapPitch * 0.35;
-            targetTorsoPitch = snapPitch * 0.72;
-            targetHeadPitch = hdPhase < 0.42 ? (-0.26 * (hdPhase / 0.42)) : (0.42 * ((hdPhase - 0.42) / 0.58));
+            const jumpArc = Math.sin(hdP * Math.PI);
+            const splitT = n._hadPreKick ? 0.16 : 0.34;
+            const snap = hdP < splitT ? (-0.42 * (1 - hdP / splitT)) : (hdP < 0.72 ? (Math.min(1, (hdP - splitT) / 0.18) * 0.56) : (0.56 * (1 - (hdP - 0.72) / 0.28)));
+            targetPitch = snap * 0.42; targetTorsoPitch = snap * 0.85;
+            targetHeadPitch = hdP < splitT ? -0.34 : (0.56 * Math.min(1, (hdP - splitT) / 0.16));
             overrideHeadGaze = true;
-            targetLeftLeg = -0.22 * jumpArc;
-            targetRightLeg = 0.26 * jumpArc;
-            targetLeftKnee = 0.55 * jumpArc;
-            targetRightKnee = 0.45 * jumpArc;
-            targetLeftArm = -0.25;
-            targetRightArm = -0.25;
-            targetLeftArmZ = -0.95 * jumpArc - 0.15;
-            targetRightArmZ = 0.95 * jumpArc + 0.15;
-            targetLeftElbow = -0.82;
-            targetRightElbow = -0.82;
-            hopY = 0.24 * jumpArc;
+            targetLeftLeg = -0.32 * jumpArc; targetRightLeg = 0.38 * jumpArc;
+            targetLeftKnee = 0.72 * jumpArc; targetRightKnee = 0.62 * jumpArc;
+            targetLeftArm = -0.20 + snap * 0.55; targetRightArm = -0.20 + snap * 0.55;
+            targetLeftArmZ = -1.25 * jumpArc - 0.18; targetRightArmZ = 1.25 * jumpArc + 0.18;
+            targetLeftElbow = -0.92; targetRightElbow = -0.92; hopY = 0.28 * jumpArc;
           } else if (act === 'volley') {
-            // 体を斜めに傾けて空中で足を大きく振り抜くボレーシュート動作
-            const vPhase = Math.min(1, (n._kickElapsed || 0) / 0.42);
+            const vP = Math.min(1, (n._kickElapsed || 0) / 0.44);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isLeftFoot = kickIsLeftFoot;
-            const vSwing = vPhase < 0.28
-              ? (vPhase / 0.28) * -0.75
-              : (vPhase < 0.68
-                ? -0.75 + ((vPhase - 0.28) / 0.40) * 2.15
-                : 1.40 * (1 - ((vPhase - 0.68) / 0.32) * 0.45));
-            const jumpArc = Math.sin(vPhase * Math.PI);
-            targetPitch = 0.06 + Math.max(0, vSwing) * 0.10;
-            targetRoll = (isLeftFoot ? 0.44 : -0.44) * (0.45 + 0.55 * jumpArc);
-            targetTorsoRoll = (isLeftFoot ? 0.18 : -0.18) * (0.45 + 0.55 * jumpArc);
-            targetTorsoYaw = (isLeftFoot ? 1 : -1) * (-0.34 + Math.max(0, vSwing) * 0.52);
-            targetLeftElbow = -0.78;
-            targetRightElbow = -0.78;
-            if (isLeftFoot) {
-              targetLeftLeg = -vSwing;
-              targetLeftKnee = vPhase < 0.35 ? 0.85 : 0.18;
-              targetRightLeg = 0.35;
-              targetRightKnee = 0.42;
-              targetLeftArm = 0.70;
-              targetRightArm = -0.85;
-              targetRightArmZ = 0.95;
-            } else {
-              targetRightLeg = -vSwing;
-              targetRightKnee = vPhase < 0.35 ? 0.85 : 0.18;
-              targetLeftLeg = 0.35;
-              targetLeftKnee = 0.42;
-              targetLeftArm = -0.85;
-              targetRightArm = 0.70;
-              targetLeftArmZ = -0.95;
-            }
-            hopY = 0.14 * jumpArc;
+            const isL = kickIsLeftFoot, jumpArc = Math.sin(vP * Math.PI);
+            const st = n._hadPreKick ? 0.04 : 0.20;
+            const vSw = vP < st ? -(vP / Math.max(0.01, st)) * 0.85 : (vP < st + 0.22 ? -0.85 + ((vP - st) / 0.22) * 2.65 : (vP < 0.76 ? 1.80 : 1.80 * (1 - ((vP - 0.76) / 0.24) * 0.45)));
+            targetPitch = 0.08 + Math.max(0, vSw) * 0.10;
+            targetRoll = (isL ? 0.64 : -0.64) * (0.45 + 0.55 * jumpArc);
+            targetTorsoRoll = (isL ? 0.24 : -0.24) * (0.45 + 0.55 * jumpArc);
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.36 + Math.max(0, vSw) * 0.52);
+            targetLeftElbow = -0.82; targetRightElbow = -0.82;
+            if (isL) { targetLeftLeg = -vSw; targetLeftLegZ = -0.26; targetLeftKnee = vP < st + 0.10 ? 1.05 : 0.10; targetRightLeg = 0.46; targetRightKnee = 0.54; targetLeftArm = 0.88; targetRightArm = -1.08; targetRightArmZ = 1.25; targetLeftArmZ = -0.45; }
+            else { targetRightLeg = -vSw; targetRightLegZ = 0.26; targetRightKnee = vP < st + 0.10 ? 1.05 : 0.10; targetLeftLeg = 0.46; targetLeftKnee = 0.54; targetRightArm = 0.88; targetLeftArm = -1.08; targetLeftArmZ = -1.25; targetRightArmZ = 0.45; }
+            hopY = 0.19 * jumpArc;
           } else if (act === 'chip') {
-            // 上体を起こして足首ですくい上げるコンパクトなチップ／ループシュート動作
-            const cPhase = Math.min(1, (n._kickElapsed || 0) / 0.34);
+            const cP = Math.min(1, (n._kickElapsed || 0) / 0.36);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isLeftFoot = kickIsLeftFoot;
-            const cSwing = cPhase < 0.35 ? -0.25 * (cPhase / 0.35) : -0.25 + ((cPhase - 0.35) / 0.65) * 1.05;
-            targetTorsoYaw = (isLeftFoot ? 1 : -1) * (-0.16 + Math.max(0, cSwing) * 0.28);
-            targetLeftElbow = -0.68;
-            targetRightElbow = -0.68;
-            targetPitch = -0.06;
-            targetRoll = isLeftFoot ? 0.12 : -0.12;
-            if (isLeftFoot) {
-              targetLeftLeg = -cSwing;
-              targetLeftKnee = 0.22;
-              targetRightLeg = 0.20;
-              targetRightKnee = 0.28;
-            } else {
-              targetRightLeg = -cSwing;
-              targetRightKnee = 0.22;
-              targetLeftLeg = 0.20;
-              targetLeftKnee = 0.28;
-            }
-            targetLeftArm = -0.35;
-            targetRightArm = -0.35;
-            targetLeftArmZ = -0.58;
-            targetRightArmZ = 0.58;
-            hopY = 0.02 * Math.sin(cPhase * Math.PI);
+            const isL = kickIsLeftFoot;
+            const cSw = cP < 0.22 ? -0.35 + (cP / 0.22) * 1.35 : (cP < 0.72 ? 1.00 : 1.00 * (1 - (cP - 0.72) / 0.28 * 0.4));
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.18 + Math.max(0, cSw) * 0.34);
+            targetLeftElbow = -0.78; targetRightElbow = -0.78; targetPitch = -0.10; targetTorsoPitch = -0.08;
+            targetRoll = isL ? 0.18 : -0.18;
+            if (isL) { targetLeftLeg = -cSw; targetLeftKnee = 0.18; targetRightLeg = 0.24; targetRightKnee = 0.34; }
+            else { targetRightLeg = -cSw; targetRightKnee = 0.18; targetLeftLeg = 0.24; targetLeftKnee = 0.34; }
+            targetLeftArm = -0.42; targetRightArm = -0.42; targetLeftArmZ = -0.88; targetRightArmZ = 0.88;
+            hopY = 0.025 * Math.sin(cP * Math.PI);
           } else if (act === 'slide_tackle') {
-            // 芝へ低く滑り込んで片足を前に突き出すスライディングタックル／シュートブロック
-            const sPhase = Math.min(1, (n._kickElapsed || 0) / 0.48);
+            const sP = Math.min(1, (n._kickElapsed || 0) / 0.50);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const slideW = sPhase < 0.78 ? 1.0 : Math.max(0.25, 1.0 - (sPhase - 0.78) / 0.22);
-            targetPitch = -0.88 * slideW;
-            targetRoll = 0.28 * slideW;
-            targetRightLeg = -1.25 * slideW;
-            targetRightKnee = 0.12;
-            targetLeftLeg = -0.55 * slideW;
-            targetLeftKnee = 1.48 * slideW;
-            targetLeftArm = 0.45 * slideW;
-            targetRightArm = -0.35 * slideW;
-            targetLeftArmZ = -0.85 * slideW;
-            targetRightArmZ = 0.65 * slideW;
-            targetTorsoYaw = -0.34 * slideW;
-            targetLeftElbow = -0.72 * slideW;
-            targetRightElbow = -0.58 * slideW;
-            hopY = -0.085 * slideW;
+            const sw = sP < 0.76 ? 1.0 : Math.max(0.25, 1.0 - (sP - 0.76) / 0.24);
+            targetPitch = -0.96 * sw; targetRoll = 0.34 * sw; targetTorsoYaw = -0.42 * sw;
+            targetRightLeg = -1.42 * sw; targetRightKnee = 0.08; targetLeftLeg = -0.58 * sw; targetLeftKnee = 1.62 * sw;
+            targetLeftArm = 0.52 * sw; targetRightArm = -0.42 * sw; targetLeftArmZ = -1.05 * sw; targetRightArmZ = 0.82 * sw;
+            targetLeftElbow = -0.78 * sw; targetRightElbow = -0.64 * sw; hopY = -0.090 * sw;
           } else if (act === 'feint') {
-            // ドリブル突破のステップオーバー／鋭い重心切り返しフェイント
-            const fPhase = (n._kickElapsed || 0) * 14.0;
-            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const sway = Math.sin(fPhase);
-            targetPitch = 0.14;
-            targetTorsoPitch = 0.16;
-            targetRoll = sway * 0.20;
-            targetTorsoRoll = sway * 0.24;
-            targetTorsoYaw = -sway * 0.32;
-            targetLeftElbow = -0.92;
-            targetRightElbow = -0.92;
-            targetLeftLeg = sway * 0.68;
-            targetRightLeg = -sway * 0.68;
-            targetLeftKnee = 0.52 + Math.max(0, sway) * 0.45;
-            targetRightKnee = 0.52 + Math.max(0, -sway) * 0.45;
-            targetLeftArm = -0.25 - sway * 0.45;
-            targetRightArm = -0.25 + sway * 0.45;
-            targetLeftArmZ = -0.55;
-            targetRightArmZ = 0.55;
-            hopY = Math.abs(sway) * 0.032 - 0.014;
+            const fT = (n._kickElapsed || 0);
+            n._kickElapsed = fT + safeDt;
+            const sway = Math.sin(fT * 15.5);
+            targetPitch = 0.16; targetTorsoPitch = 0.22; targetRoll = sway * 0.34; targetTorsoRoll = sway * 0.32; targetTorsoYaw = -sway * 0.44;
+            targetLatOff = sway * 0.11; targetLeftElbow = -1.02; targetRightElbow = -1.02;
+            targetLeftLeg = sway * 0.84; targetRightLeg = -sway * 0.84; targetLeftLegZ = -Math.max(0, sway) * 0.42; targetRightLegZ = Math.max(0, -sway) * 0.42;
+            targetLeftKnee = 0.58 + Math.max(0, sway) * 0.54; targetRightKnee = 0.58 + Math.max(0, -sway) * 0.54;
+            targetLeftArm = -0.32 - sway * 0.56; targetRightArm = -0.32 + sway * 0.56; targetLeftArmZ = -0.78; targetRightArmZ = 0.78;
+            hopY = Math.abs(sway) * 0.036 - 0.020;
           } else if (act === 'miss_react') {
-            // ポスト直撃や決定機外し直後に両手で頭を抱えて天を仰ぐリアクション
-            n._kickElapsed = 0;
-            targetPitch = -0.08;
-            targetTorsoPitch = -0.14 + Math.sin(ts * 0.008) * 0.04;
-            targetHeadPitch = -0.32;
-            overrideHeadGaze = true;
-            targetLeftArm = -2.28;
-            targetRightArm = -2.28;
-            targetLeftArmZ = -0.45;
-            targetRightArmZ = 0.45;
-            targetLeftElbow = -1.75;
-            targetRightElbow = -1.75;
-            targetLeftLeg = 0.08;
-            targetRightLeg = -0.08;
-            targetLeftKnee = 0.16;
-            targetRightKnee = 0.16;
-            hopY = 0;
+            n._kickElapsed = 0; targetPitch = -0.08; targetTorsoPitch = -0.16 + Math.sin(ts * 0.008) * 0.05;
+            targetHeadPitch = -0.36; overrideHeadGaze = true; targetLeftArm = -2.32; targetRightArm = -2.32;
+            targetLeftArmZ = -0.45; targetRightArmZ = 0.45; targetLeftElbow = -1.78; targetRightElbow = -1.78;
+            targetLeftLeg = 0.08; targetRightLeg = -0.08; targetLeftKnee = 0.18; targetRightKnee = 0.18; hopY = 0;
           } else if (act === 'long_kick') {
-            // GKのゴールキック／ロングフィード：大きく振りかぶり上体を反らして高く蹴り上げるダイナミック動作
-            const lkPhase = Math.min(1, (n._kickElapsed || 0) / 0.48);
+            const lkP = Math.min(1, (n._kickElapsed || 0) / 0.50);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isLeftFoot = kickIsLeftFoot;
-            const lkSwing = lkPhase < 0.34
-              ? (lkPhase / 0.34) * -0.82
-              : (lkPhase < 0.70
-                ? -0.82 + ((lkPhase - 0.34) / 0.36) * 2.25
-                : 1.43 * (1 - ((lkPhase - 0.70) / 0.30) * 0.35));
-            targetPitch = lkPhase < 0.38 ? 0.08 : (-0.10 * Math.min(1, (lkPhase - 0.38) / 0.32));
-            targetTorsoPitch = lkPhase < 0.38 ? 0.10 : (-0.18 * Math.min(1, (lkPhase - 0.38) / 0.32));
-            targetRoll = (isLeftFoot ? 0.20 : -0.20) * Math.sin(lkPhase * Math.PI);
-            targetTorsoYaw = (isLeftFoot ? 1 : -1) * (-0.34 + Math.max(0, lkSwing) * 0.48);
-            targetLeftElbow = -0.75;
-            targetRightElbow = -0.75;
-            if (isLeftFoot) {
-              targetLeftLeg = -lkSwing;
-              targetLeftKnee = lkPhase < 0.38 ? 0.85 : 0.12;
-              targetRightLeg = 0.34;
-              targetRightKnee = 0.32;
-              targetLeftArm = 0.72;
-              targetRightArm = -0.88;
-              targetRightArmZ = 0.92;
-              targetLeftArmZ = -0.45;
-            } else {
-              targetRightLeg = -lkSwing;
-              targetRightKnee = lkPhase < 0.38 ? 0.85 : 0.12;
-              targetLeftLeg = 0.34;
-              targetLeftKnee = 0.32;
-              targetLeftArm = -0.88;
-              targetRightArm = 0.72;
-              targetLeftArmZ = -0.92;
-              targetRightArmZ = 0.45;
-            }
-            hopY = 0.065 * Math.sin(lkPhase * Math.PI);
+            const isL = kickIsLeftFoot, st = n._hadPreKick ? 0.04 : 0.22;
+            const sw = lkP < st ? -(lkP / Math.max(0.01, st)) * 0.96 : (lkP < st + 0.22 ? -0.96 + ((lkP - st) / 0.22) * 2.76 : (lkP < 0.76 ? 1.80 : 1.80 * (1 - ((lkP - 0.76) / 0.24) * 0.40)));
+            targetPitch = lkP < st + 0.12 ? 0.10 : -0.16; targetTorsoPitch = lkP < st + 0.12 ? 0.12 : -0.24;
+            targetRoll = (isL ? 0.30 : -0.30) * Math.sin(lkP * Math.PI);
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.38 + Math.max(0, sw) * 0.52);
+            targetLeftElbow = -0.82; targetRightElbow = -0.82;
+            if (isL) { targetLeftLeg = -sw; targetLeftKnee = lkP < st + 0.10 ? 1.12 : 0.08; targetRightLeg = 0.42; targetRightKnee = 0.36; targetLeftArm = 0.88; targetRightArm = -1.12; targetRightArmZ = 1.25; targetLeftArmZ = -0.58; }
+            else { targetRightLeg = -sw; targetRightKnee = lkP < st + 0.10 ? 1.12 : 0.08; targetLeftLeg = 0.42; targetLeftKnee = 0.36; targetRightArm = 0.88; targetLeftArm = -1.12; targetLeftArmZ = -1.25; targetRightArmZ = 0.58; }
+            hopY = 0.095 * Math.sin(lkP * Math.PI);
           } else if (act === 'curve_kick') {
-            // 体を斜めに傾けてインフロントで大きく巻き込むカーブシュート／カーブクロス動作
-            const cvPhase = Math.min(1, (n._kickElapsed || 0) / 0.42);
+            const cvP = Math.min(1, (n._kickElapsed || 0) / 0.46);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isLeftFoot = kickIsLeftFoot;
-            const cvSwing = cvPhase < 0.30
-              ? (cvPhase / 0.30) * -0.68
-              : (cvPhase < 0.68
-                ? -0.68 + ((cvPhase - 0.30) / 0.38) * 1.98
-                : 1.30 * (1 - ((cvPhase - 0.68) / 0.32) * 0.35));
-            const leanW = Math.sin(cvPhase * Math.PI);
-            targetPitch = 0.06 + Math.max(0, cvSwing) * 0.08;
-            // 軸足側へしっかり体を傾け、腰と肩を大きくひねって回転をかけるフォーム
-            targetRoll = (isLeftFoot ? 0.26 : -0.26) * (0.45 + 0.55 * leanW);
-            targetTorsoRoll = (isLeftFoot ? 0.20 : -0.20) * (0.45 + 0.55 * leanW);
-            targetTorsoYaw = (isLeftFoot ? 1 : -1) * (-0.42 + Math.max(0, cvSwing) * 0.62);
-            targetLeftElbow = -0.82;
-            targetRightElbow = -0.82;
-            if (isLeftFoot) {
-              targetLeftLeg = -cvSwing;
-              targetLeftKnee = cvPhase < 0.36 ? 0.72 : 0.22;
-              targetRightLeg = 0.30;
-              targetRightKnee = 0.34;
-              targetLeftArm = 0.55;
-              targetRightArm = -0.65;
-              targetRightArmZ = 0.88;
-              targetLeftArmZ = -0.25;
-            } else {
-              targetRightLeg = -cvSwing;
-              targetRightKnee = cvPhase < 0.36 ? 0.72 : 0.22;
-              targetLeftLeg = 0.30;
-              targetLeftKnee = 0.34;
-              targetLeftArm = -0.65;
-              targetRightArm = 0.55;
-              targetLeftArmZ = -0.88;
-              targetRightArmZ = 0.25;
-            }
-            hopY = 0.042 * leanW;
-          } else if (act === 'kick') {
-            // 利き足判定＆振りかぶり→振り抜き→フォロースルーの滑らかな1周期
-            const kickPhase = Math.min(1, (n._kickElapsed || 0) / 0.34);
-            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const swingCurve = kickPhase < 0.30
-              ? (kickPhase / 0.30) * -0.55
-              : (kickPhase < 0.65
-                ? -0.55 + ((kickPhase - 0.30) / 0.35) * 1.65
-                : 1.10 * (1 - ((kickPhase - 0.65) / 0.35) * 0.45));
-            const isLeftFoot = kickIsLeftFoot;
-            const kickLegX = -swingCurve;
-            const kickKneeX = kickPhase < 0.35 ? 0.65 : 0.24;
-            const plantLegX = 0.28;
-            const plantKneeX = 0.26;
-            targetPitch = 0.06 + Math.max(0, swingCurve) * 0.10;
-            targetTorsoPitch = 0.06 + Math.max(0, swingCurve) * 0.08;
-            targetRoll = isLeftFoot ? 0.08 : -0.08;
-            targetTorsoYaw = (isLeftFoot ? 1 : -1) * (-0.30 + Math.max(0, swingCurve) * 0.44);
-            targetLeftElbow = -0.76;
-            targetRightElbow = -0.76;
-            if (isLeftFoot) {
-              targetLeftLeg = kickLegX;
-              targetLeftKnee = kickKneeX;
-              targetRightLeg = plantLegX;
-              targetRightKnee = plantKneeX;
-              targetLeftArm = 0.62;
-              targetRightArm = -0.54;
-            } else {
-              targetRightLeg = kickLegX;
-              targetRightKnee = kickKneeX;
-              targetLeftLeg = plantLegX;
-              targetLeftKnee = plantKneeX;
-              targetLeftArm = -0.54;
-              targetRightArm = 0.62;
-            }
-            hopY = 0.032 * Math.sin(kickPhase * Math.PI);
-          } else if (act === 'acrobatic_volley') {
-            const avP = Math.min(1, (n._kickElapsed || 0) / 0.48);
-            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot, jumpArc = Math.sin(avP * Math.PI);
-            const whip = avP < 0.32 ? -(avP / 0.32) * 0.72 : (avP < 0.70 ? -0.72 + ((avP - 0.32) / 0.38) * 2.55 : 1.83 * (1 - ((avP - 0.70) / 0.30) * 0.45));
-            targetPitch = -0.44 * jumpArc; targetTorsoPitch = -0.24 * jumpArc;
-            targetRoll = (isL ? 0.96 : -0.96) * (0.35 + 0.65 * jumpArc);
-            targetTorsoYaw = (isL ? 1 : -1) * (-0.38 + Math.max(0, whip) * 0.48);
-            if (isL) { targetLeftLeg = -whip; targetLeftKnee = avP < 0.36 ? 0.95 : 0.10; targetRightLeg = 0.72 * jumpArc; targetRightKnee = 0.85 * jumpArc; targetLeftArm = 0.85; targetRightArm = -1.15; targetLeftArmZ = -0.85; targetRightArmZ = 1.25; }
-            else { targetRightLeg = -whip; targetRightKnee = avP < 0.36 ? 0.95 : 0.10; targetLeftLeg = 0.72 * jumpArc; targetLeftKnee = 0.85 * jumpArc; targetRightArm = 0.85; targetLeftArm = -1.15; targetRightArmZ = 0.85; targetLeftArmZ = -1.25; }
-            targetLeftElbow = -0.65; targetRightElbow = -0.65; hopY = 0.27 * jumpArc;
-          } else if (act === 'power_long') {
-            const plP = Math.min(1, (n._kickElapsed || 0) / 0.46);
-            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot;
-            const sw = plP < 0.34 ? -(plP / 0.34) * 0.95 : (plP < 0.68 ? -0.95 + ((plP - 0.34) / 0.34) * 2.55 : 1.60 * (1 - ((plP - 0.68) / 0.32) * 0.35));
-            targetPitch = plP < 0.38 ? 0.14 : (0.14 - ((plP - 0.38) / 0.62) * 0.34);
-            targetTorsoPitch = plP < 0.38 ? 0.16 : (-0.18 * Math.min(1, (plP - 0.38) / 0.32));
-            targetRoll = (isL ? 0.28 : -0.28) * Math.sin(plP * Math.PI);
-            targetTorsoYaw = (isL ? 1 : -1) * (-0.48 + Math.max(0, sw) * 0.66);
-            targetLeftElbow = -0.88; targetRightElbow = -0.88;
-            if (isL) { targetLeftLeg = -sw; targetLeftKnee = plP < 0.36 ? 1.05 : 0.10; targetRightLeg = 0.38; targetRightKnee = 0.42; targetLeftArm = 0.85; targetRightArm = -1.05; targetRightArmZ = 1.05; targetLeftArmZ = -0.42; }
-            else { targetRightLeg = -sw; targetRightKnee = plP < 0.36 ? 1.05 : 0.10; targetLeftLeg = 0.38; targetLeftKnee = 0.42; targetRightArm = 0.85; targetLeftArm = -1.05; targetLeftArmZ = -1.05; targetRightArmZ = 0.42; }
-            hopY = 0.085 * Math.sin(plP * Math.PI);
-          } else if (act === 'one_touch') {
-            const otP = Math.min(1, (n._kickElapsed || 0) / 0.24);
-            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot;
-            const sw = otP < 0.20 ? -(otP / 0.20) * 0.22 : (otP < 0.62 ? -0.22 + ((otP - 0.20) / 0.42) * 1.38 : 1.16 * (1 - ((otP - 0.62) / 0.38) * 0.40));
-            targetPitch = 0.16; targetTorsoPitch = 0.20; targetRoll = isL ? 0.14 : -0.14;
-            targetTorsoYaw = (isL ? 1 : -1) * (-0.18 + Math.max(0, sw) * 0.34);
+            const isL = kickIsLeftFoot, st = n._hadPreKick ? 0.04 : 0.20, leanW = Math.sin(cvP * Math.PI);
+            const sw = cvP < st ? -(cvP / Math.max(0.01, st)) * 0.82 : (cvP < st + 0.22 ? -0.82 + ((cvP - st) / 0.22) * 2.48 : (cvP < 0.76 ? 1.66 : 1.66 * (1 - ((cvP - 0.76) / 0.24) * 0.38)));
+            targetPitch = 0.06 + Math.max(0, sw) * 0.08;
+            targetRoll = (isL ? 0.40 : -0.40) * (0.45 + 0.55 * leanW); targetTorsoRoll = (isL ? 0.28 : -0.28) * (0.45 + 0.55 * leanW);
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.48 + Math.max(0, sw) * 0.68);
             targetLeftElbow = -0.84; targetRightElbow = -0.84;
-            if (isL) { targetLeftLeg = -sw; targetLeftKnee = otP < 0.28 ? 0.45 : 0.18; targetRightLeg = 0.26; targetRightKnee = 0.34; targetLeftArm = 0.48; targetRightArm = -0.62; targetRightArmZ = 0.62; }
-            else { targetRightLeg = -sw; targetRightKnee = otP < 0.28 ? 0.45 : 0.18; targetLeftLeg = 0.26; targetLeftKnee = 0.34; targetRightArm = 0.48; targetLeftArm = -0.62; targetLeftArmZ = -0.62; }
-            hopY = 0.022 * Math.sin(otP * Math.PI);
-          } else if (act === 'through_pass') {
-            const tpP = Math.min(1, (n._kickElapsed || 0) / 0.32);
+            if (isL) { targetLeftLeg = -sw; targetLeftLegZ = Math.max(0, sw) * 0.32; targetLeftKnee = cvP < st + 0.10 ? 0.92 : 0.16; targetRightLeg = 0.38; targetRightKnee = 0.42; targetLeftArm = 0.72; targetRightArm = -0.92; targetRightArmZ = 1.24; targetLeftArmZ = -0.42; }
+            else { targetRightLeg = -sw; targetRightLegZ = -Math.max(0, sw) * 0.32; targetRightKnee = cvP < st + 0.10 ? 0.92 : 0.16; targetLeftLeg = 0.38; targetLeftKnee = 0.42; targetRightArm = 0.72; targetLeftArm = -0.92; targetLeftArmZ = -1.24; targetRightArmZ = 0.42; }
+            hopY = 0.062 * leanW;
+          } else if (act === 'kick') {
+            const kP = Math.min(1, (n._kickElapsed || 0) / 0.38);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isL = kickIsLeftFoot, st = n._hadPreKick ? 0.04 : 0.18;
+            const sw = kP < st ? -(kP / Math.max(0.01, st)) * 0.68 : (kP < st + 0.22 ? -0.68 + ((kP - st) / 0.22) * 2.13 : (kP < 0.72 ? 1.45 : 1.45 * (1 - ((kP - 0.72) / 0.28) * 0.42)));
+            targetPitch = 0.08 + Math.max(0, sw) * 0.10; targetTorsoPitch = 0.08 + Math.max(0, sw) * 0.09;
+            targetRoll = (isL ? 0.18 : -0.18) * (0.4 + 0.6 * Math.sin(kP * Math.PI));
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.34 + Math.max(0, sw) * 0.52);
+            targetLeftElbow = -0.82; targetRightElbow = -0.82;
+            if (isL) { targetLeftLeg = -sw; targetLeftKnee = kP < st + 0.10 ? 0.85 : 0.18; targetRightLeg = 0.36; targetRightKnee = 0.38; targetLeftArm = 0.76; targetRightArm = -0.82; targetRightArmZ = 1.08; targetLeftArmZ = -0.38; }
+            else { targetRightLeg = -sw; targetRightKnee = kP < st + 0.10 ? 0.85 : 0.18; targetLeftLeg = 0.36; targetLeftKnee = 0.38; targetRightArm = 0.76; targetLeftArm = -0.82; targetLeftArmZ = -1.08; targetRightArmZ = 0.38; }
+            hopY = 0.048 * Math.sin(kP * Math.PI);
+          } else if (act === 'acrobatic_volley') {
+            const avP = Math.min(1, (n._kickElapsed || 0) / 0.50);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isL = kickIsLeftFoot, jumpArc = Math.sin(avP * Math.PI), st = n._hadPreKick ? 0.04 : 0.20;
+            const whip = avP < st ? -(avP / Math.max(0.01, st)) * 0.85 : (avP < st + 0.24 ? -0.85 + ((avP - st) / 0.24) * 2.95 : (avP < 0.78 ? 2.10 : 2.10 * (1 - ((avP - 0.78) / 0.22) * 0.45)));
+            targetPitch = -0.52 * jumpArc; targetTorsoPitch = -0.32 * jumpArc;
+            targetRoll = (isL ? 1.12 : -1.12) * (0.38 + 0.62 * jumpArc);
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.42 + Math.max(0, whip) * 0.54);
+            if (isL) { targetLeftLeg = -whip; targetLeftLegZ = -0.32; targetLeftKnee = avP < st + 0.12 ? 1.10 : 0.08; targetRightLeg = 0.86 * jumpArc; targetRightKnee = 0.96 * jumpArc; targetLeftArm = 0.95; targetRightArm = -1.25; targetLeftArmZ = -1.05; targetRightArmZ = 1.42; }
+            else { targetRightLeg = -whip; targetRightLegZ = 0.32; targetRightKnee = avP < st + 0.12 ? 1.10 : 0.08; targetLeftLeg = 0.86 * jumpArc; targetLeftKnee = 0.96 * jumpArc; targetRightArm = 0.95; targetLeftArm = -1.25; targetRightArmZ = 1.05; targetLeftArmZ = -1.42; }
+            targetLeftElbow = -0.68; targetRightElbow = -0.68; hopY = 0.30 * jumpArc;
+          } else if (act === 'power_long') {
+            const plP = Math.min(1, (n._kickElapsed || 0) / 0.48);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isL = kickIsLeftFoot, st = n._hadPreKick ? 0.04 : 0.22;
+            const sw = plP < st ? -(plP / Math.max(0.01, st)) * 1.10 : (plP < st + 0.22 ? -1.10 + ((plP - st) / 0.22) * 3.00 : (plP < 0.78 ? 1.90 : 1.90 * (1 - ((plP - 0.78) / 0.22) * 0.38)));
+            targetPitch = plP < st + 0.12 ? 0.14 : -0.22; targetTorsoPitch = plP < st + 0.12 ? 0.18 : -0.26;
+            targetRoll = (isL ? 0.38 : -0.38) * Math.sin(plP * Math.PI);
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.54 + Math.max(0, sw) * 0.74);
+            targetLeftElbow = -0.90; targetRightElbow = -0.90;
+            if (isL) { targetLeftLeg = -sw; targetLeftKnee = plP < st + 0.10 ? 1.25 : 0.08; targetRightLeg = 0.46; targetRightKnee = 0.48; targetLeftArm = 0.96; targetRightArm = -1.24; targetRightArmZ = 1.32; targetLeftArmZ = -0.58; }
+            else { targetRightLeg = -sw; targetRightKnee = plP < st + 0.10 ? 1.25 : 0.08; targetLeftLeg = 0.46; targetLeftKnee = 0.48; targetRightArm = 0.96; targetLeftArm = -1.24; targetLeftArmZ = -1.32; targetRightArmZ = 0.58; }
+            hopY = 0.115 * Math.sin(plP * Math.PI);
+          } else if (act === 'one_touch') {
+            const otP = Math.min(1, (n._kickElapsed || 0) / 0.28);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
             const isL = kickIsLeftFoot;
-            const sw = tpP < 0.28 ? -(tpP / 0.28) * 0.38 : (tpP < 0.68 ? -0.38 + ((tpP - 0.28) / 0.40) * 1.32 : 0.94 * (1 - ((tpP - 0.68) / 0.32) * 0.40));
-            targetPitch = 0.12; targetTorsoPitch = 0.16; targetRoll = isL ? 0.16 : -0.16;
-            targetTorsoYaw = (isL ? 1 : -1) * (-0.36 + Math.max(0, sw) * 0.46);
-            targetLeftElbow = -0.72; targetRightElbow = -0.72;
-            if (isL) { targetLeftLeg = -sw; targetLeftKnee = 0.26; targetRightLeg = 0.36; targetRightKnee = 0.48; targetLeftArm = 0.40; targetRightArm = -0.68; targetRightArmZ = 0.78; }
-            else { targetRightLeg = -sw; targetRightKnee = 0.26; targetLeftLeg = 0.36; targetLeftKnee = 0.48; targetRightArm = 0.40; targetLeftArm = -0.68; targetLeftArmZ = -0.78; }
-            hopY = -0.018;
+            const sw = otP < 0.18 ? -0.30 + (otP / 0.18) * 1.68 : (otP < 0.72 ? 1.38 : 1.38 * (1 - ((otP - 0.72) / 0.28) * 0.42));
+            targetPitch = 0.18; targetTorsoPitch = 0.24; targetRoll = isL ? 0.22 : -0.22;
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.22 + Math.max(0, sw) * 0.44);
+            targetLeftElbow = -0.92; targetRightElbow = -0.92;
+            if (isL) { targetLeftLeg = -sw; targetLeftLegZ = -0.20; targetLeftKnee = otP < 0.18 ? 0.62 : 0.16; targetRightLeg = 0.34; targetRightKnee = 0.42; targetLeftArm = 0.65; targetRightArm = -0.82; targetRightArmZ = 0.95; }
+            else { targetRightLeg = -sw; targetRightLegZ = 0.20; targetRightKnee = otP < 0.18 ? 0.62 : 0.16; targetLeftLeg = 0.34; targetLeftKnee = 0.42; targetRightArm = 0.65; targetLeftArm = -0.82; targetLeftArmZ = -0.95; }
+            hopY = 0.032 * Math.sin(otP * Math.PI);
+          } else if (act === 'through_pass') {
+            const tpP = Math.min(1, (n._kickElapsed || 0) / 0.36);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isL = kickIsLeftFoot, st = n._hadPreKick ? 0.04 : 0.18;
+            const sw = tpP < st ? -(tpP / Math.max(0.01, st)) * 0.48 : (tpP < st + 0.22 ? -0.48 + ((tpP - st) / 0.22) * 1.72 : (tpP < 0.74 ? 1.24 : 1.24 * (1 - ((tpP - 0.74) / 0.26) * 0.40)));
+            targetPitch = 0.16; targetTorsoPitch = 0.20; targetRoll = isL ? 0.24 : -0.24;
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.42 + Math.max(0, sw) * 0.56);
+            targetLeftElbow = -0.82; targetRightElbow = -0.82;
+            if (isL) { targetLeftLeg = -sw; targetLeftLegZ = -0.42; targetLeftKnee = 0.24; targetRightLeg = 0.42; targetRightKnee = 0.58; targetLeftArm = 0.52; targetRightArm = -0.88; targetRightArmZ = 1.10; }
+            else { targetRightLeg = -sw; targetRightLegZ = 0.42; targetRightKnee = 0.24; targetLeftLeg = 0.42; targetLeftKnee = 0.58; targetRightArm = 0.52; targetLeftArm = -0.88; targetLeftArmZ = -1.10; }
+            hopY = -0.024;
           } else if (act === 'pinpoint_cross') {
-            const pcP = Math.min(1, (n._kickElapsed || 0) / 0.44);
+            const pcP = Math.min(1, (n._kickElapsed || 0) / 0.48);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot, wArc = Math.sin(pcP * Math.PI);
-            const sw = pcP < 0.32 ? -(pcP / 0.32) * 0.74 : (pcP < 0.70 ? -0.74 + ((pcP - 0.32) / 0.38) * 2.18 : 1.44 * (1 - ((pcP - 0.70) / 0.30) * 0.35));
-            targetPitch = 0.04; targetTorsoPitch = -0.08 * wArc; targetRoll = (isL ? 0.34 : -0.34) * (0.4 + 0.6 * wArc);
-            targetTorsoRoll = (isL ? 0.24 : -0.24) * wArc; targetTorsoYaw = (isL ? 1 : -1) * (-0.44 + Math.max(0, sw) * 0.64);
-            targetLeftElbow = -0.68; targetRightElbow = -0.68;
-            if (isL) { targetLeftLeg = -sw; targetLeftKnee = pcP < 0.35 ? 0.78 : 0.14; targetRightLeg = 0.34; targetRightKnee = 0.38; targetLeftArm = 0.58; targetRightArm = -0.78; targetRightArmZ = 1.15; targetLeftArmZ = -0.28; }
-            else { targetRightLeg = -sw; targetRightKnee = pcP < 0.35 ? 0.78 : 0.14; targetLeftLeg = 0.34; targetLeftKnee = 0.38; targetRightArm = 0.58; targetLeftArm = -0.78; targetLeftArmZ = -1.15; targetRightArmZ = 0.28; }
-            hopY = 0.052 * wArc;
+            const isL = kickIsLeftFoot, wArc = Math.sin(pcP * Math.PI), st = n._hadPreKick ? 0.04 : 0.20;
+            const sw = pcP < st ? -(pcP / Math.max(0.01, st)) * 0.88 : (pcP < st + 0.22 ? -0.88 + ((pcP - st) / 0.22) * 2.62 : (pcP < 0.78 ? 1.74 : 1.74 * (1 - ((pcP - 0.78) / 0.22) * 0.36)));
+            targetPitch = 0.04; targetTorsoPitch = -0.12 * wArc; targetRoll = (isL ? 0.46 : -0.46) * (0.4 + 0.6 * wArc);
+            targetTorsoRoll = (isL ? 0.32 : -0.32) * wArc; targetTorsoYaw = (isL ? 1 : -1) * (-0.52 + Math.max(0, sw) * 0.72);
+            targetLeftElbow = -0.74; targetRightElbow = -0.74;
+            if (isL) { targetLeftLeg = -sw; targetLeftLegZ = Math.max(0, sw) * 0.36; targetLeftKnee = pcP < st + 0.10 ? 0.96 : 0.12; targetRightLeg = 0.42; targetRightKnee = 0.44; targetLeftArm = 0.74; targetRightArm = -0.96; targetRightArmZ = 1.38; targetLeftArmZ = -0.42; }
+            else { targetRightLeg = -sw; targetRightLegZ = -Math.max(0, sw) * 0.36; targetRightKnee = pcP < st + 0.10 ? 0.96 : 0.12; targetLeftLeg = 0.42; targetLeftKnee = 0.44; targetRightArm = 0.74; targetLeftArm = -0.96; targetLeftArmZ = -1.38; targetRightArmZ = 0.42; }
+            hopY = 0.072 * wArc;
           } else if (act === 'low_punt') {
-            const lpP = Math.min(1, (n._kickElapsed || 0) / 0.44);
+            const lpP = Math.min(1, (n._kickElapsed || 0) / 0.46);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot, wArc = Math.sin(lpP * Math.PI);
-            const sw = lpP < 0.34 ? -(lpP / 0.34) * 0.62 : (lpP < 0.70 ? -0.62 + ((lpP - 0.34) / 0.36) * 1.92 : 1.30 * (1 - ((lpP - 0.70) / 0.30) * 0.38));
-            targetPitch = 0.10; targetTorsoPitch = lpP < 0.35 ? 0.14 : -0.06; targetRoll = (isL ? 0.36 : -0.36) * wArc;
-            targetTorsoYaw = (isL ? 1 : -1) * (-0.36 + Math.max(0, sw) * 0.54);
-            const dropArm = lpP < 0.36 ? -0.82 : -0.25;
-            if (isL) { targetLeftLeg = -sw; targetLeftKnee = lpP < 0.36 ? 0.68 : 0.16; targetRightLeg = 0.28; targetRightKnee = 0.34; targetLeftArm = 0.42; targetRightArm = dropArm; targetRightArmZ = 0.78; targetLeftArmZ = -0.32; }
-            else { targetRightLeg = -sw; targetRightKnee = lpP < 0.36 ? 0.68 : 0.16; targetLeftLeg = 0.28; targetLeftKnee = 0.34; targetRightArm = 0.42; targetLeftArm = dropArm; targetLeftArmZ = -0.78; targetRightArmZ = 0.32; }
-            targetLeftElbow = lpP < 0.36 ? -0.95 : -0.58; targetRightElbow = lpP < 0.36 ? -0.95 : -0.58; hopY = 0.036 * wArc;
+            const isL = kickIsLeftFoot, wArc = Math.sin(lpP * Math.PI), st = n._hadPreKick ? 0.04 : 0.22;
+            const sw = lpP < st ? -(lpP / Math.max(0.01, st)) * 0.74 : (lpP < st + 0.22 ? -0.74 + ((lpP - st) / 0.22) * 2.34 : (lpP < 0.76 ? 1.60 : 1.60 * (1 - ((lpP - 0.76) / 0.24) * 0.38)));
+            targetPitch = 0.10; targetTorsoPitch = lpP < st + 0.14 ? 0.16 : -0.10; targetRoll = (isL ? 0.48 : -0.48) * wArc;
+            targetTorsoYaw = (isL ? 1 : -1) * (-0.42 + Math.max(0, sw) * 0.62);
+            const dropArm = lpP < st + 0.16 ? -0.95 : -0.22;
+            if (isL) { targetLeftLeg = -sw; targetLeftLegZ = -0.34; targetLeftKnee = lpP < st + 0.12 ? 0.82 : 0.12; targetRightLeg = 0.34; targetRightKnee = 0.40; targetLeftArm = 0.54; targetRightArm = dropArm; targetRightArmZ = 1.05; targetLeftArmZ = -0.44; }
+            else { targetRightLeg = -sw; targetRightLegZ = 0.34; targetRightKnee = lpP < st + 0.12 ? 0.82 : 0.12; targetLeftLeg = 0.34; targetLeftKnee = 0.40; targetRightArm = 0.54; targetLeftArm = dropArm; targetLeftArmZ = -1.05; targetRightArmZ = 0.44; }
+            targetLeftElbow = lpP < st + 0.16 ? -1.05 : -0.62; targetRightElbow = lpP < st + 0.16 ? -1.05 : -0.62; hopY = 0.052 * wArc;
           } else if (act === 'block_lunge') {
-            // シュートブロック：半身で片膝を落とし両腕を背中に回して面を作るブロックポーズ
-            const blP = Math.min(1, (n._kickElapsed || 0) / 0.44);
+            const blP = Math.min(1, (n._kickElapsed || 0) / 0.46);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const blW = blP < 0.76 ? Math.min(1, blP / 0.18) : Math.max(0.25, 1 - (blP - 0.76) / 0.24);
-            targetPitch = 0.14 * blW; targetTorsoPitch = 0.18 * blW;
-            targetRoll = 0.34 * blW; targetTorsoYaw = 0.48 * blW;
-            targetRightLeg = -1.02 * blW; targetRightKnee = 0.18;
-            targetLeftLeg = -0.58 * blW; targetLeftKnee = 1.52 * blW;
-            targetLeftArm = 0.56 * blW; targetRightArm = 0.56 * blW;
-            targetLeftArmZ = 0.18; targetRightArmZ = -0.18;
-            targetLeftElbow = -1.18 * blW; targetRightElbow = -1.18 * blW;
-            hopY = -0.068 * blW;
+            const blW = blP < 0.78 ? Math.min(1, blP / 0.15) : Math.max(0.25, 1 - (blP - 0.78) / 0.22);
+            targetPitch = 0.18 * blW; targetTorsoPitch = 0.22 * blW; targetRoll = 0.42 * blW; targetTorsoYaw = 0.56 * blW;
+            targetRightLeg = -1.18 * blW; targetRightLegZ = 0.32 * blW; targetRightKnee = 0.16;
+            targetLeftLeg = -0.64 * blW; targetLeftKnee = 1.62 * blW;
+            targetLeftArm = 0.62 * blW; targetRightArm = 0.62 * blW; targetLeftArmZ = 0.22; targetRightArmZ = -0.22;
+            targetLeftElbow = -1.28 * blW; targetRightElbow = -1.28 * blW; hopY = -0.076 * blW;
           } else if (act === 'intercept_stretch') {
-            // インターセプト：パスコースへ片脚を大きく前に伸ばして刈り取るランジ
-            const isP = Math.min(1, (n._kickElapsed || 0) / 0.34);
+            const isP = Math.min(1, (n._kickElapsed || 0) / 0.38);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const isL = kickIsLeftFoot, reachW = Math.sin(isP * Math.PI);
-            targetPitch = 0.26 * reachW; targetTorsoPitch = 0.24 * reachW;
-            targetTorsoYaw = (isL ? 0.34 : -0.34) * reachW;
-            if (isL) { targetLeftLeg = -1.18 * reachW; targetLeftKnee = 0.14; targetRightLeg = 0.62 * reachW; targetRightKnee = 0.78 * reachW; targetLeftArm = 0.65 * reachW; targetRightArm = -0.82 * reachW; targetRightArmZ = 0.72 * reachW; }
-            else { targetRightLeg = -1.18 * reachW; targetRightKnee = 0.14; targetLeftLeg = 0.62 * reachW; targetLeftKnee = 0.78 * reachW; targetRightArm = 0.65 * reachW; targetLeftArm = -0.82 * reachW; targetLeftArmZ = -0.72 * reachW; }
-            targetLeftElbow = -0.68; targetRightElbow = -0.68; hopY = -0.042 * reachW;
+            const isL = kickIsLeftFoot, reachW = isP < 0.28 ? (isP / 0.28) : (isP < 0.72 ? 1.0 : (1 - (isP - 0.72) / 0.28));
+            targetPitch = 0.32 * reachW; targetTorsoPitch = 0.28 * reachW; targetTorsoYaw = (isL ? 0.42 : -0.42) * reachW;
+            if (isL) { targetLeftLeg = -1.36 * reachW; targetLeftLegZ = -0.24 * reachW; targetLeftKnee = 0.10; targetRightLeg = 0.74 * reachW; targetRightKnee = 0.92 * reachW; targetLeftArm = 0.78 * reachW; targetRightArm = -0.96 * reachW; targetRightArmZ = 0.98 * reachW; }
+            else { targetRightLeg = -1.36 * reachW; targetRightLegZ = 0.24 * reachW; targetRightKnee = 0.10; targetLeftLeg = 0.74 * reachW; targetLeftKnee = 0.92 * reachW; targetRightArm = 0.78 * reachW; targetLeftArm = -0.96 * reachW; targetLeftArmZ = -0.98 * reachW; }
+            targetLeftElbow = -0.72; targetRightElbow = -0.72; hopY = -0.056 * reachW;
           } else if (act === 'double_touch') {
-            // ダブルタッチ：2拍の超高速左右シフト＋鋭い足元タッチ切り返し
             const dtSec = (n._kickElapsed || 0);
             n._kickElapsed = dtSec + safeDt;
-            const dtP = Math.min(1, dtSec / 0.42);
-            const shift = dtP < 0.46 ? Math.sin((dtP / 0.46) * Math.PI) : -Math.sin(((dtP - 0.46) / 0.54) * Math.PI) * 1.15;
-            const burst = dtP > 0.62 ? ((dtP - 0.62) / 0.38) : 0;
-            targetPitch = 0.16 + burst * 0.12; targetTorsoPitch = 0.22 + burst * 0.10;
-            targetRoll = shift * 0.44; targetTorsoRoll = shift * 0.38; targetTorsoYaw = -shift * 0.52;
-            targetLatOff = shift * 0.14;
-            targetLeftLeg = shift * 0.88 - burst * 0.36; targetRightLeg = -shift * 0.88 + burst * 0.36;
-            targetLeftKnee = 0.68 + Math.max(0, shift) * 0.52; targetRightKnee = 0.68 + Math.max(0, -shift) * 0.52;
-            targetLeftArm = -0.35 - shift * 0.55; targetRightArm = -0.35 + shift * 0.55;
-            targetLeftArmZ = -0.74; targetRightArmZ = 0.74; targetLeftElbow = -1.12; targetRightElbow = -1.12;
-            hopY = -0.028 + Math.abs(shift) * 0.024;
+            const dtP = Math.min(1, dtSec / 0.46);
+            const shift = dtP < 0.44 ? Math.sin((dtP / 0.44) * Math.PI) : -Math.sin(((dtP - 0.44) / 0.56) * Math.PI) * 1.22;
+            const burst = dtP > 0.60 ? ((dtP - 0.60) / 0.40) : 0;
+            targetPitch = 0.18 + burst * 0.16; targetTorsoPitch = 0.26 + burst * 0.12;
+            targetRoll = shift * 0.52; targetTorsoRoll = shift * 0.44; targetTorsoYaw = -shift * 0.58;
+            targetLatOff = shift * 0.18;
+            targetLeftLeg = shift * 0.96 - burst * 0.42; targetRightLeg = -shift * 0.96 + burst * 0.42;
+            targetLeftLegZ = -Math.max(0, shift) * 0.52; targetRightLegZ = Math.max(0, -shift) * 0.52;
+            targetLeftKnee = 0.74 + Math.max(0, shift) * 0.58; targetRightKnee = 0.74 + Math.max(0, -shift) * 0.58;
+            targetLeftArm = -0.42 - shift * 0.68; targetRightArm = -0.42 + shift * 0.68;
+            targetLeftArmZ = -0.96; targetRightArmZ = 0.96; targetLeftElbow = -1.18; targetRightElbow = -1.18;
+            hopY = -0.036 + Math.abs(shift) * 0.030;
           } else if (act === 'scissors') {
-            // シザース突破：ボールを跨ぐ大きな交互ステップオーバーからの爆発的縦加速
             const scSec = (n._kickElapsed || 0);
             n._kickElapsed = scSec + safeDt;
-            const scP = Math.min(1, scSec / 0.48);
+            const scP = Math.min(1, scSec / 0.50);
             const stepWave = Math.sin(scP * Math.PI * 3.0);
             const burst = scP > 0.66 ? ((scP - 0.66) / 0.34) : 0;
-            targetPitch = 0.12 + burst * 0.18; targetTorsoPitch = 0.18 + burst * 0.14;
-            targetRoll = stepWave * 0.38 * (1 - burst * 0.4); targetTorsoRoll = stepWave * 0.44 * (1 - burst * 0.4);
-            targetTorsoYaw = stepWave * 0.48;
-            targetLatOff = stepWave * 0.10;
-            targetLeftLeg = stepWave * 1.02; targetRightLeg = -stepWave * 1.02;
-            targetLeftKnee = 0.48 + Math.max(0, stepWave) * 0.88; targetRightKnee = 0.48 + Math.max(0, -stepWave) * 0.88;
-            targetLeftArm = -0.25 - stepWave * 0.62; targetRightArm = -0.25 + stepWave * 0.62;
-            targetLeftArmZ = -0.68; targetRightArmZ = 0.68; targetLeftElbow = -1.04; targetRightElbow = -1.04;
-            hopY = -0.018 + Math.abs(stepWave) * 0.042;
+            targetPitch = 0.14 + burst * 0.22; targetTorsoPitch = 0.22 + burst * 0.16;
+            targetRoll = stepWave * 0.44 * (1 - burst * 0.4); targetTorsoRoll = stepWave * 0.48 * (1 - burst * 0.4);
+            targetTorsoYaw = stepWave * 0.56; targetLatOff = stepWave * 0.12;
+            targetLeftLeg = stepWave * 1.12; targetRightLeg = -stepWave * 1.12;
+            targetLeftLegZ = -Math.max(0, stepWave) * 0.64; targetRightLegZ = Math.max(0, -stepWave) * 0.64;
+            targetLeftKnee = 0.54 + Math.max(0, stepWave) * 0.96; targetRightKnee = 0.54 + Math.max(0, -stepWave) * 0.96;
+            targetLeftArm = -0.32 - stepWave * 0.76; targetRightArm = -0.32 + stepWave * 0.76;
+            targetLeftArmZ = -0.92; targetRightArmZ = 0.92; targetLeftElbow = -1.12; targetRightElbow = -1.12;
+            hopY = -0.024 + Math.abs(stepWave) * 0.052;
           } else if (act === 'cut_in') {
-            // カットイン：ゴール中央方向へ深く内傾バンクしながら高回転ステップで切れ込む
-            n.walkPhase += safeDt * 18.5;
-            const sw = Math.sin(n.walkPhase) * 0.72;
+            const distStepM = speedMps * safeDt;
+            n.walkPhase += Math.min(1.05, Math.max(safeDt * 12.0, (distStepM / 0.92) * Math.PI));
+            const sw = Math.sin(n.walkPhase) * 0.88;
             const bankSign = (n.curZ >= 0 ? -1 : 1) * (n.side === 'home' ? 1 : -1);
-            targetPitch = 0.16; targetTorsoPitch = 0.20;
-            targetRoll = bankSign * 0.34; targetTorsoRoll = bankSign * 0.18; targetTorsoYaw = -bankSign * 0.24 - sw * 0.16;
+            targetPitch = 0.18; targetTorsoPitch = 0.24;
+            targetRoll = bankSign * 0.44; targetTorsoRoll = bankSign * 0.24; targetTorsoYaw = -bankSign * 0.30 - sw * 0.22;
             targetLeftLeg = sw; targetRightLeg = -sw;
-            targetLeftKnee = 0.28 + Math.max(0, Math.sin(n.walkPhase + 0.55)) * 0.76;
-            targetRightKnee = 0.28 + Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * 0.76;
-            targetLeftArm = -sw * 0.68; targetRightArm = sw * 0.68;
-            targetLeftArmZ = bankSign > 0 ? -0.35 : -0.78; targetRightArmZ = bankSign > 0 ? 0.78 : 0.35;
-            targetLeftElbow = -1.05; targetRightElbow = -1.05;
-            hopY = -0.022 + Math.abs(Math.sin(n.walkPhase)) * 0.032;
+            targetLeftKnee = 0.34 + Math.max(0, Math.sin(n.walkPhase + 0.55)) * 0.88;
+            targetRightKnee = 0.34 + Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * 0.88;
+            targetLeftArm = -sw * 0.78; targetRightArm = sw * 0.78;
+            targetLeftArmZ = bankSign > 0 ? -0.40 : -0.98; targetRightArmZ = bankSign > 0 ? 0.98 : 0.40;
+            targetLeftElbow = -1.18; targetRightElbow = -1.18;
+            hopY = -0.028 + Math.abs(Math.sin(n.walkPhase)) * 0.044;
           } else {
             n._kickElapsed = 0;
-            const moveBlend = Math.min(1, Math.max(0, (speedMps - 0.32) / 1.15));
+            const moveBlend = Math.min(1, Math.max(0, (speedMps - 0.28) / 0.90));
+            const walkOnlyW = Math.min(1, Math.max(0, 1 - (speedMps - 2.2) / 1.4));
+            const jogW = Math.min(1, Math.max(0, (speedMps - 1.8) / 2.2)) * Math.min(1, Math.max(0, 1 - (speedMps - 4.8) / 1.6));
             const normSpeed = Math.min(1.0, speedMps / 7.2);
-            const sprintW = Math.min(1.0, Math.max(0, (speedMps - 4.2) / 3.0));
-            const brakeW = Math.min(1.0, Math.max(n._brakeSmooth || 0, Math.min(1, Math.abs(yawDiff) * 0.55 * normSpeed)));
-            const isDribbling = Boolean(showAsHolder && !n.isGk && moveBlend > 0.15);
+            const sprintW = Math.min(1.0, Math.max(0, (speedMps - 4.4) / 2.6));
+            const brakeW = Math.min(1.0, Math.max(n._brakeSmooth || 0, Math.min(1, Math.abs(yawDiff) * 0.62 * normSpeed)));
+            const isDribbling = Boolean(showAsHolder && !n.isGk && moveBlend > 0.14);
             if (n._diveRecoverSec > 0) {
               n._diveRecoverSec = Math.max(0, n._diveRecoverSec - safeDt);
               const recW = n._diveRecoverSec / 0.34, dDir = n._diveDir || 1;
@@ -5447,37 +5323,56 @@ const Stadium3DViewer = (() => {
               const rgtX = Math.cos(n.yaw || 0), rgtZ = -Math.sin(n.yaw || 0);
               const localFwd = (n.vx || 0) * fwdX + (n.vz || 0) * fwdZ;
               const localSide = (n.vx || 0) * rgtX + (n.vz || 0) * rgtZ;
-              n.walkPhase += safeDt * (7.5 + Math.min(8.0, speedMps * 1.45));
-              const stepW = Math.min(1, Math.max(0.18, moveBlend));
-              const sw = Math.sin(n.walkPhase) * (0.34 + normSpeed * 0.28) * stepW;
-              targetPitch = 0.14 + (localFwd < -0.05 ? -0.07 : 0); targetTorsoPitch = 0.18;
-              targetRoll = Math.max(-0.22, Math.min(0.22, -localSide * worldToMeters * 0.045));
-              targetTorsoYaw = Math.max(-0.24, Math.min(0.24, localSide * worldToMeters * 0.05)) - sw * 0.18;
-              targetLeftLeg = -0.24 + sw; targetRightLeg = -0.24 - sw;
-              targetLeftKnee = 0.56 + Math.max(0, sw) * 0.42; targetRightKnee = 0.56 + Math.max(0, -sw) * 0.42;
-              targetLeftArm = -0.42 - sw * 0.35; targetRightArm = -0.42 + sw * 0.35;
-              targetLeftArmZ = -0.58; targetRightArmZ = 0.58;
-              targetLeftElbow = -1.05; targetRightElbow = -1.05;
-              hopY = -0.026 + Math.abs(Math.sin(n.walkPhase)) * 0.018 * stepW;
+              const distM = speedMps * safeDt;
+              n.walkPhase += Math.min(0.95, Math.max(safeDt * 6.0, (distM / 0.68) * Math.PI));
+              const stepW = Math.min(1, Math.max(0.24, moveBlend));
+              const sw = Math.sin(n.walkPhase) * (0.44 + normSpeed * 0.32) * stepW;
+              targetPitch = 0.18 + (localFwd < -0.05 ? -0.08 : 0); targetTorsoPitch = 0.24;
+              targetRoll = Math.max(-0.28, Math.min(0.28, -localSide * worldToMeters * 0.055));
+              targetTorsoYaw = Math.max(-0.30, Math.min(0.30, localSide * worldToMeters * 0.06)) - sw * 0.22;
+              targetLeftLeg = -0.28 + sw; targetRightLeg = -0.28 - sw;
+              targetLeftLegZ = -0.18; targetRightLegZ = 0.18;
+              targetLeftKnee = 0.66 + Math.max(0, sw) * 0.48; targetRightKnee = 0.66 + Math.max(0, -sw) * 0.48;
+              targetLeftArm = -0.46 - sw * 0.40; targetRightArm = -0.46 + sw * 0.40;
+              targetLeftArmZ = -0.78; targetRightArmZ = 0.78;
+              targetLeftElbow = -1.12; targetRightElbow = -1.12;
+              hopY = -0.034 + Math.abs(Math.sin(n.walkPhase)) * 0.022 * stepW;
             } else if (moveBlend > 0.01) {
-              const cadence = (0.36 + normSpeed * 0.85 + sprintW * 0.48) * (isDribbling ? 1.18 : 1.0);
-              n.walkPhase += Math.min(1.05, cadence * safeDt * 13.5);
-              const strideAmp = (isDribbling ? (0.34 + normSpeed * 0.48) : (0.34 + normSpeed * 0.54 + sprintW * 0.24)) * moveBlend;
-              const swing = Math.sin(n.walkPhase) * strideAmp;
-              targetLeftLeg = swing * (1 - brakeW * 0.30); targetRightLeg = -swing * (1 - brakeW * 0.30);
-              const kneeBase = (0.36 + normSpeed * 0.52 + sprintW * 0.26) * moveBlend;
-              targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.55)) * kneeBase + (isDribbling ? 0.14 : 0) + brakeW * 0.28;
-              targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * kneeBase + (isDribbling ? 0.14 : 0) + brakeW * 0.28;
-              const armScale = isDribbling ? 0.62 : (0.78 + sprintW * 0.34);
-              targetLeftArm = -swing * armScale; targetRightArm = swing * armScale;
-              const elbowFlex = (0.28 + normSpeed * 0.60 + sprintW * 0.44) * moveBlend;
-              targetLeftElbow = -(elbowFlex + Math.max(0, -swing) * 0.38) - 0.16 * (1 - moveBlend);
-              targetRightElbow = -(elbowFlex + Math.max(0, swing) * 0.38) - 0.16 * (1 - moveBlend);
-              targetPitch = (0.03 + normSpeed * 0.08 + sprintW * 0.08 - brakeW * 0.10) * moveBlend;
-              targetTorsoPitch = (0.04 + normSpeed * 0.10 + sprintW * 0.12 + (isDribbling ? 0.08 : 0) - brakeW * 0.12) * moveBlend;
-              targetTorsoYaw = -swing * (0.16 + sprintW * 0.14) * moveBlend;
-              hopY = Math.abs(Math.sin(n.walkPhase)) * (0.012 + normSpeed * 0.028 + sprintW * 0.018) * moveBlend - (isDribbling ? 0.012 : 0) - brakeW * 0.014;
-              targetRoll = Math.max(-0.28, Math.min(0.28, -yawDiff * (0.26 + sprintW * 0.10) * normSpeed));
+              // 距離駆動ストライド（歩き・ジョグ・全力スプリント・ドリブルで歩幅とシルエットを明確に分離）
+              const distStepM = speedMps * safeDt;
+              const strideLenM = isDribbling
+                ? (0.76 + normSpeed * 0.38)
+                : (0.78 * walkOnlyW + 1.06 * jogW + 1.38 * sprintW + 0.96 * Math.max(0, 1 - walkOnlyW - jogW - sprintW));
+              n.walkPhase += Math.min(1.15, (distStepM / Math.max(0.55, strideLenM)) * Math.PI);
+              const legAmp = (isDribbling
+                ? (0.48 + normSpeed * 0.56)
+                : (0.42 * walkOnlyW + 0.78 * (1 - walkOnlyW) + sprintW * 0.38)) * moveBlend;
+              const swing = Math.sin(n.walkPhase) * legAmp;
+              targetLeftLeg = swing * (1 - brakeW * 0.34);
+              targetRightLeg = -swing * (1 - brakeW * 0.34);
+              if (isDribbling) {
+                const isL = n.preferredFoot === 'Left';
+                const pOff = isL ? 0 : Math.PI;
+                const cyc = ((((n.walkPhase || 0) + pOff) / (Math.PI * 2)) % 1 + 1) % 1;
+                const touchSnap = cyc < 0.18 ? Math.sin((cyc / 0.18) * Math.PI) : 0;
+                if (isL) { targetLeftLeg -= touchSnap * 0.34; targetLeftLegZ = -touchSnap * 0.18; }
+                else { targetRightLeg -= touchSnap * 0.34; targetRightLegZ = touchSnap * 0.18; }
+              }
+              const kneeAmp = (0.30 * walkOnlyW + 0.72 * (1 - walkOnlyW) + sprintW * 0.42) * moveBlend;
+              targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.55)) * kneeAmp + (isDribbling ? 0.22 : 0) + brakeW * 0.42;
+              targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * kneeAmp + (isDribbling ? 0.22 : 0) + brakeW * 0.42;
+              const armScale = isDribbling ? 0.72 : (0.46 * walkOnlyW + 0.86 * (1 - walkOnlyW) + sprintW * 0.34);
+              targetLeftArm = -swing * armScale;
+              targetRightArm = swing * armScale;
+              const elbowBase = (0.20 * walkOnlyW + 0.74 * (1 - walkOnlyW) + sprintW * 0.54) * moveBlend;
+              targetLeftElbow = -(elbowBase + Math.max(0, -swing) * 0.44) - 0.14 * (1 - moveBlend);
+              targetRightElbow = -(elbowBase + Math.max(0, swing) * 0.44) - 0.14 * (1 - moveBlend);
+              targetPitch = (0.02 * walkOnlyW + 0.08 * (1 - walkOnlyW) + sprintW * 0.10 - brakeW * 0.14) * moveBlend;
+              targetTorsoPitch = (0.02 * walkOnlyW + 0.12 * (1 - walkOnlyW) + sprintW * 0.14 + (isDribbling ? 0.12 : 0) - brakeW * 0.16) * moveBlend;
+              targetTorsoYaw = -swing * (0.10 * walkOnlyW + 0.20 * (1 - walkOnlyW) + sprintW * 0.16) * moveBlend;
+              const bounceAmp = (0.008 * walkOnlyW + 0.026 * (1 - walkOnlyW) + sprintW * 0.032) * moveBlend;
+              hopY = Math.abs(Math.sin(n.walkPhase)) * bounceAmp - (isDribbling ? 0.018 : 0) - brakeW * 0.024;
+              targetRoll = Math.max(-0.36, Math.min(0.36, -yawDiff * (0.34 + sprintW * 0.14) * normSpeed));
               if (isDribbling) {
                 const oppNodes = n.side === 'home' ? match3d.awayNodes : match3d.homeNodes;
                 let nearOpp = null, nearD2 = 999;
@@ -5488,9 +5383,9 @@ const Stadium3DViewer = (() => {
                 }
                 if (nearOpp && Math.sqrt(nearD2) * worldToMeters < 4.5) {
                   const relR = Math.cos(n.yaw || 0) * (nearOpp.curX - n.curX) - Math.sin(n.yaw || 0) * (nearOpp.curZ - n.curZ);
-                  if (relR >= 0) { targetRightArmZ = 0.72; targetRightArm = -0.35; targetRightElbow = -0.78; targetTorsoYaw += 0.18; }
-                  else { targetLeftArmZ = -0.72; targetLeftArm = -0.35; targetLeftElbow = -0.78; targetTorsoYaw -= 0.18; }
-                } else { targetLeftArmZ = -0.32; targetRightArmZ = 0.32; }
+                  if (relR >= 0) { targetRightArmZ = 0.92; targetRightArm = -0.38; targetRightElbow = -0.84; targetTorsoYaw += 0.24; }
+                  else { targetLeftArmZ = -0.92; targetLeftArm = -0.38; targetLeftElbow = -0.84; targetTorsoYaw -= 0.24; }
+                } else { targetLeftArmZ = -0.44; targetRightArmZ = 0.44; }
               }
             }
             if (n.isGk && !isCelebrating && !(n._diveRecoverSec > 0)) {
@@ -5704,24 +5599,27 @@ const Stadium3DViewer = (() => {
               const absRel = Math.abs(relYaw);
               const gazeW = absRel <= 1.25 ? 1.0 : Math.max(0, 1.0 - (absRel - 1.25) / 1.0);
               targetHeadYaw = Math.max(-0.68, Math.min(0.68, relYaw)) * gazeW;
-              const ballCurY = (match3d.ballMesh && match3d.ballMesh.position) ? match3d.ballMesh.position.y : (b.y + 0.068);
+              const ballCurY = (match3d.ballMesh && match3d.ballMesh.position) ? match3d.ballMesh.position.y : (b.y + 0.052);
               const eyeY = b.y + hopY + 0.36;
               const rawHeadPitch = -Math.atan2(ballCurY - eyeY, Math.max(0.45, gazeHoriz));
               targetHeadPitch = Math.max(-0.36, Math.min(0.24, rawHeadPitch)) * gazeW;
             }
           }
 
-          // アクション切替クロスフェード（立ち上がり速め・ラン復帰滑らか・FPS非依存指数補間）
-          let bodyRate = 11.5, limbRate = 18.0, hopRate = 18.0;
+          // アクション中は高応答でキレを出し、終了時のみ滑らかクロスフェード（FPS非依存指数補間）
+          const inSpecialAct = isSpecialActName(act);
+          let bodyRate = inSpecialAct ? 24.0 : 12.5;
+          let limbRate = inSpecialAct ? 34.0 : 20.0;
+          let hopRate = inSpecialAct ? 28.0 : 19.0;
           if ((n._actBlendTimer || 0) > 0) {
             n._actBlendTimer = Math.max(0, n._actBlendTimer - safeDt);
-            if (n._actBlendKind === 'attack') { bodyRate = 19.5; limbRate = 25.0; hopRate = 23.0; }
-            else if (n._actBlendKind === 'release') { bodyRate = 9.5; limbRate = 12.0; hopRate = 12.5; }
+            if (n._actBlendKind === 'attack') { bodyRate = 28.0; limbRate = 40.0; hopRate = 32.0; }
+            else if (n._actBlendKind === 'release') { bodyRate = 10.5; limbRate = 13.5; hopRate = 14.0; }
           }
           const bodyEase = 1 - Math.exp(-bodyRate * safeDt);
           const limbEase = 1 - Math.exp(-limbRate * safeDt);
           const hopEase = 1 - Math.exp(-hopRate * safeDt);
-          const headEase = 1 - Math.exp(-14.0 * safeDt);
+          const headEase = 1 - Math.exp(-15.0 * safeDt);
 
           n.tiltX += (targetPitch - n.tiltX) * bodyEase;
           n.tiltZ += (targetRoll - n.tiltZ) * bodyEase;
@@ -5732,14 +5630,20 @@ const Stadium3DViewer = (() => {
           n.headPitch = (n.headPitch || 0) + (targetHeadPitch - (n.headPitch || 0)) * headEase;
           const prevHop = typeof n.curHopY === 'number' ? n.curHopY : 0;
           n.curHopY = prevHop + (hopY - prevHop) * hopEase;
-          const curHopY = Math.max(-0.095, Math.min(0.32, n.curHopY));
+          const curHopY = Math.max(-0.095, Math.min(0.34, n.curHopY));
 
           if (n.rig) {
             n.rig.rotation.set(n.tiltX, n.yaw, n.tiltZ);
             if (n.upperBody) n.upperBody.rotation.set(n.torsoPitch, n.torsoYaw, n.torsoRoll);
             if (n.headGroup) n.headGroup.rotation.set(n.headPitch, n.headYaw, 0);
-            if (n.leftLeg) n.leftLeg.rotation.x += (targetLeftLeg - n.leftLeg.rotation.x) * limbEase;
-            if (n.rightLeg) n.rightLeg.rotation.x += (targetRightLeg - n.rightLeg.rotation.x) * limbEase;
+            if (n.leftLeg) {
+              n.leftLeg.rotation.x += (targetLeftLeg - n.leftLeg.rotation.x) * limbEase;
+              n.leftLeg.rotation.z += (targetLeftLegZ - n.leftLeg.rotation.z) * limbEase;
+            }
+            if (n.rightLeg) {
+              n.rightLeg.rotation.x += (targetRightLeg - n.rightLeg.rotation.x) * limbEase;
+              n.rightLeg.rotation.z += (targetRightLegZ - n.rightLeg.rotation.z) * limbEase;
+            }
             if (n.leftKnee) n.leftKnee.rotation.x += (targetLeftKnee - n.leftKnee.rotation.x) * limbEase;
             if (n.rightKnee) n.rightKnee.rotation.x += (targetRightKnee - n.rightKnee.rotation.x) * limbEase;
             if (n.leftArm) { n.leftArm.rotation.x += (targetLeftArm - n.leftArm.rotation.x) * limbEase; n.leftArm.rotation.z += (targetLeftArmZ - n.leftArm.rotation.z) * limbEase; }
@@ -5784,6 +5688,74 @@ const Stadium3DViewer = (() => {
       };
       updateList(match3d.homeNodes);
       updateList(match3d.awayNodes);
+
+      // 保持中（ドリブル・フェイント・トラップ・蹴りタメ・GKキャッチ）の足元連動「タッチ＆チェイス」ボール同期
+      if (match3d.scriptActive && match3d.scriptBallHeld && !isGoalCelebration && match3d.ballMesh && match3d.ballShadow) {
+        const hNode = activeHolderNode || rawActiveNode;
+        if (hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw') {
+          const hYaw = hNode.yaw || 0;
+          const fwdX = Math.sin(hYaw), fwdZ = Math.cos(hYaw);
+          const rgtX = Math.cos(hYaw), rgtZ = -Math.sin(hYaw);
+          const baseX = hNode.group.position.x, baseZ = hNode.group.position.z;
+          const hAct = (hNode.preKickAct && (hNode.preKickAlpha || 0) > 0.02) ? '__pre_kick__' : (hNode.scriptAct || 'idle');
+          const isL = hNode.preferredFoot === 'Left';
+          if (hNode.isGk) {
+            const gbx = baseX + fwdX * 0.115;
+            const gbz = baseZ + fwdZ * 0.115;
+            const gby = b.y + (hNode.curHopY || 0) + 0.225;
+            match3d.ballCurX = gbx;
+            match3d.ballCurZ = gbz;
+            match3d.ballMesh.position.set(gbx, gby, gbz);
+            match3d.ballShadow.position.set(gbx, b.y + 0.015, gbz);
+            match3d.ballShadow.scale.set(0.84, 0.84, 1);
+            if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = 0.42;
+          } else {
+            const hSpdMps = Math.hypot(hNode.vx || 0, hNode.vz || 0) * worldToMeters;
+            let lead = 0.185, lat = isL ? -0.026 : 0.026, bounceY = 0, rollBoost = 1.0;
+            if (hAct === '__pre_kick__') {
+              lead = 0.195;
+              lat = isL ? -0.032 : 0.032;
+              rollBoost = 0.3;
+            } else if (hAct === 'double_touch') {
+              lead = 0.205;
+              lat = (hNode.curLatOff || 0) * 1.45;
+              rollBoost = 2.0;
+            } else if (hAct === 'scissors') {
+              const scBurst = Math.max(0, Math.min(1, ((hNode._kickElapsed || 0) - 0.30) / 0.18));
+              lead = 0.185 + scBurst * 0.17;
+              lat = (hNode.curLatOff || 0) * 0.35;
+              rollBoost = 0.4 + scBurst * 2.2;
+            } else if (hAct === 'trap') {
+              lead = 0.165;
+              lat = isL ? -0.032 : 0.032;
+              rollBoost = 0.25;
+            } else if (hSpdMps > 0.50) {
+              const normSp = Math.min(1, hSpdMps / 7.2);
+              const phaseOff = isL ? 0 : Math.PI;
+              const cyc = ((((hNode.walkPhase || 0) + phaseOff) / (Math.PI * 2)) % 1 + 1) % 1;
+              const push = cyc < 0.16 ? (cyc / 0.16) : Math.pow(1 - (cyc - 0.16) / 0.84, 1.45);
+              lead = 0.145 + push * (0.14 + normSp * 0.14);
+              lat = (isL ? -0.030 : 0.030) * (1 - push * 0.35);
+              bounceY = Math.sin(Math.min(1, cyc / 0.45) * Math.PI) * (0.008 + normSp * 0.012);
+              rollBoost = cyc < 0.24 ? 2.4 : 0.85;
+            }
+            const btx = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, baseX + fwdX * lead + rgtX * lat));
+            const btz = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, baseZ + fwdZ * lead + rgtZ * lat));
+            match3d.ballCurX = btx;
+            match3d.ballCurZ = btz;
+            match3d.ballMesh.position.set(btx, b.y + 0.052 + bounceY, btz);
+            match3d.ballShadow.position.set(btx, b.y + 0.015, btz);
+            const shS = Math.max(0.75, 1.0 - bounceY * 2.5);
+            match3d.ballShadow.scale.set(shS, shS, 1);
+            if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = 0.56;
+            if (hSpdMps > 0.40) {
+              const rotRate = (hSpdMps / 7.2) * rollBoost * safeDt * 12.0;
+              match3d.ballMesh.rotation.z -= fwdX * rotRate;
+              match3d.ballMesh.rotation.x += fwdZ * rotRate;
+            }
+          }
+        }
+      }
     } else if (match3d.pkGkNode && match3d.pkDiveProgress < 1) {
       match3d.pkDiveProgress = Math.min(1, match3d.pkDiveProgress + dt / 0.34);
       const dtEase = 1 - Math.pow(1 - match3d.pkDiveProgress, 2.4);
@@ -5865,8 +5837,7 @@ const Stadium3DViewer = (() => {
       const tHex = parseSafeColor(plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#2ecc71');
       const isFadedPasser = !activeHolderNode && !rawActiveNode && !celPlateNode;
       const rawName = String(plateNode.name || '').trim();
-      const activeSk = (plateNode._skillFlashName && ts < (plateNode._skillFlashUntil || 0)) ? plateNode._skillFlashName : '';
-      domFrame.active = { x: plateNode.curX + (plateNode._celOffX || 0), y: plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.64), z: plateNode.curZ + (plateNode._celOffZ || 0), num: plateNode.number ? `#${plateNode.number}` : '', name: rawName.length > 11 ? rawName.slice(0, 11) : rawName, skill: activeSk, accent: tHex, opacity: isFadedPasser ? 0.65 : 0.98 };
+      domFrame.active = { x: plateNode.curX + (plateNode._celOffX || 0), y: plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.64), z: plateNode.curZ + (plateNode._celOffZ || 0), num: plateNode.number ? `#${plateNode.number}` : '', name: rawName.length > 11 ? rawName.slice(0, 11) : rawName, accent: tHex, opacity: isFadedPasser ? 0.65 : 0.98 };
     }
 
     const pSide = match3d.playerSide === 'away' ? 'away' : 'home';
@@ -5880,8 +5851,7 @@ const Stadium3DViewer = (() => {
         continue;
       }
       const rawName = String(nd.name || '').trim();
-      const allySk = (nd._skillFlashName && ts < (nd._skillFlashUntil || 0)) ? nd._skillFlashName : '';
-      domFrame.allies.push({ x: nd.curX + (nd._celOffX || 0), y: nd.group.position.y + 0.55, z: nd.curZ + (nd._celOffZ || 0), num: nd.number ? `${nd.number}` : '', name: rawName.length > 8 ? rawName.slice(0, 8) : rawName, skill: allySk, accent: allyHex, opacity: allySk ? 0.98 : 0.86 });
+      domFrame.allies.push({ x: nd.curX + (nd._celOffX || 0), y: nd.group.position.y + 0.55, z: nd.curZ + (nd._celOffZ || 0), num: nd.number ? `${nd.number}` : '', name: rawName.length > 8 ? rawName.slice(0, 8) : rawName, accent: allyHex, opacity: 0.86 });
     }
 
     // パス受信時の足元波紋リング更新
