@@ -41477,9 +41477,7 @@ body::-webkit-scrollbar,
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .match-live-controls,
   .match-summary-footer,
-  .precheck-modal-footer,
   .modal-footer-bar,
-  .season-summary-modal-footer,
   .profile-modal-footer,
   #negotiation-modal .profile-modal-footer,
   #neg-modal-footer,
@@ -54543,6 +54541,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-bottom: 0 !important;
   }
 
+  /* 画面下端に接地するボトムシート／フルスクリーン画面のフッターのみセーフエリア高さを統一 */
   .sponsor-modal-footer,
   .commercial-modal-footer,
   .club-identity-modal-footer,
@@ -54561,16 +54560,9 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .skip-confirm-footer,
   .modal-footer-bar,
   .single-num-footer,
-  .initial-staff-footer,
   .gm-prop-footer,
-  .gm-job-offer-footer,
-  .press-conf-footer,
-  .precheck-modal-footer,
   .match-summary-footer,
-  .season-summary-modal-footer,
-  .market-trait-picker-footer,
-  .gm-vn-sticky-footer,
-  .app-dialog-actions {
+  .market-trait-picker-footer {
     padding-top: 10px !important;
     padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px) !important;
   }
