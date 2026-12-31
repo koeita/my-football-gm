@@ -1130,19 +1130,22 @@
         let runupY = setPieceState.y;
         let ckUseLeftFoot = false;
         if (setPieceState.type === 'corner') {
-          const ckTargetX = oppGx - dir * 9.0;
-          const ckTargetY = PITCH_H / 2;
-          const ckAng = Math.atan2(ckTargetY - setPieceState.y, ckTargetX - setPieceState.x);
           const takerFoot = (taker && taker.preferredFoot) || 'Right';
           const isTopCorner = setPieceState.y < PITCH_H / 2;
-          // 両足はインスイングになる側の足を選択（右ゴール上/左ゴール下=左足、右ゴール下/左ゴール上=右足）
-          const inswingIsLeft = spIsHome ? isTopCorner : !isTopCorner;
+          // 右ゴール上(y<H/2)＆左ゴール下(y>H/2)はゴールが選手から左側 -> 右足インスイング(inswingIsLeft=false)
+          // 右ゴール下(y>H/2)＆左ゴール上(y<H/2)はゴールが選手から右側 -> 左足インスイング(inswingIsLeft=true)
+          const inswingIsLeft = spIsHome ? !isTopCorner : isTopCorner;
           ckUseLeftFoot = takerFoot === 'Left' ? true : (takerFoot === 'Both' ? inswingIsLeft : false);
-          // 蹴る方向(ckAng)に対し、右利きは左斜め後ろ、左利きは右斜め後ろから助走
-          const latSign = ckUseLeftFoot ? 1 : -1;
-          const perpAng = ckAng + latSign * (Math.PI / 2);
-          runupX = clamp(setPieceState.x - Math.cos(ckAng) * 2.7 + Math.cos(perpAng) * 1.45, -3.2, PITCH_W + 3.2);
-          runupY = clamp(setPieceState.y - Math.sin(ckAng) * 2.7 + Math.sin(perpAng) * 1.45, -3.0, PITCH_H + 3.0);
+          const isInswing = (ckUseLeftFoot === inswingIsLeft);
+          // コーナーフラッグ (oppGx, 0 or PITCH_H) を確実に避ける実戦通りの助走位置
+          // インスイング: ゴールライン外側から内向きに助走 / アウトスイング: タッチライン外側から助走
+          if (isInswing) {
+            runupX = clamp(oppGx + dir * 2.25, -3.2, PITCH_W + 3.2);
+            runupY = clamp(isTopCorner ? 2.4 : (PITCH_H - 2.4), -3.0, PITCH_H + 3.0);
+          } else {
+            runupX = clamp(oppGx - dir * 2.45, -3.2, PITCH_W + 3.2);
+            runupY = clamp(isTopCorner ? -2.05 : (PITCH_H + 2.05), -3.0, PITCH_H + 3.0);
+          }
         } else if (setPieceState.type === 'free_kick' || setPieceState.type === 'penalty') {
           const angToGoal = Math.atan2(PITCH_H / 2 - setPieceState.y, oppGx - setPieceState.x);
           runupX = clamp(setPieceState.x - Math.cos(angToGoal) * 3.2, 2, PITCH_W - 2);
@@ -1325,12 +1328,14 @@
         const checkY = isSetPieceWithPause && setPieceState.arrivedTicks === 0 ? runupY : setPieceState.y;
         const takerDist = taker ? dist2(taker.x, taker.y, checkX, checkY) : 0;
         const takerBallDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
-        if ((isSetPieceWithPause || isThrowIn || isGoalKick) && (setPieceState.arrivedTicks > 0 || takerDist <= (isThrowIn || isGoalKick ? 1.8 : 2.2))) {
+        const arriveThresh = setPieceState.type === 'corner' ? 1.15 : (isThrowIn || isGoalKick ? 1.8 : 2.0);
+        if ((isSetPieceWithPause || isThrowIn || isGoalKick) && (setPieceState.arrivedTicks > 0 || takerDist <= arriveThresh)) {
           setPieceState.arrivedTicks += 1;
         }
         const maxWaitTicks = isSetPieceWithPause ? 70 : (isGoalKick ? 45 : 34);
+        const kickBallDistThresh = setPieceState.type === 'corner' ? 1.35 : 2.2;
         const readyToKick = isSetPieceWithPause
-          ? (!taker || (setPieceState.arrivedTicks >= requiredPauseTicks && takerBallDist <= 2.4) || setPieceState.ticks >= maxWaitTicks)
+          ? (!taker || (setPieceState.arrivedTicks >= requiredPauseTicks && takerBallDist <= kickBallDistThresh) || setPieceState.ticks >= maxWaitTicks)
           : ((isThrowIn || isGoalKick)
             ? (!taker || setPieceState.arrivedTicks >= requiredPauseTicks || setPieceState.ticks >= maxWaitTicks)
             : (!taker || takerDist <= 1.8 || setPieceState.ticks >= maxWaitTicks));
@@ -1346,9 +1351,9 @@
               const pd = dist2(setPieceState.x, setPieceState.y, targetX, targetY);
               const ckSpeed = clamp(18.5 + pd * 0.22, 20.0, 25.5);
               const ckLoft = calcAirLoftZ(pd, ckSpeed, 1.85 + rng() * 0.45);
-              // 利き足に一致する物理的カーブ回転（右足=左へ巻く、左足=右へ巻く）
+              // 利き足に一致する物理的カーブ回転（右足=左へ巻く(-)、左足=右へ巻く(+)）
               const footSpinSign = ckUseLeftFoot ? 1 : -1;
-              const ckSpin = rng() < 0.80 ? (footSpinSign * (1.75 + rng() * 0.95)) : 0;
+              const ckSpin = footSpinSign * (1.85 + rng() * 0.90);
               kickBallTo(taker, targetX, targetY, ckSpeed, ckLoft, 'corner', null, ckSpin);
               stats[spSide].passes += 1;
             } else if (setPieceState.type === 'penalty') {
@@ -2566,6 +2571,12 @@
         name: (app && app.name) ? app.name : m.name,
         skinColor: app ? app.skinColor : undefined,
         hairColor: app ? app.hairColor : undefined,
+        hairStyle: app ? app.hairStyle : undefined,
+        facialHair: app ? app.facialHair : undefined,
+        accessories: app ? app.accessories : undefined,
+        browStyle: app ? app.browStyle : undefined,
+        bootColor: app ? app.bootColor : undefined,
+        heightScale: app ? app.heightScale : undefined,
         isBald: app ? Boolean(app.isBald) : false,
         preferredFoot: (app && app.preferredFoot) ? app.preferredFoot : 'Right',
         x,

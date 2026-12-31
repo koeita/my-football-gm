@@ -7320,7 +7320,13 @@ function toRenderedPitchCoord(x, y) {
 function resolvePlayer3dAppearance(player) {
   let skinColor = '#d29462';
   let hairColor = '#1a1a1a';
+  let hairStyle = 'short';
+  let facialHair = 'none';
+  let accessories = 'none';
+  let browStyle = 'normal';
   let isBald = false;
+  let bootColor = '#111827';
+  let heightScale = 1.0;
   if (player) {
     const ad = (typeof ensurePlayerAvatarData === 'function')
       ? ensurePlayerAvatarData(player)
@@ -7334,12 +7340,29 @@ function resolvePlayer3dAppearance(player) {
         const hp = findHairPalette(ad.hairColor);
         if (hp && hp.base) hairColor = hp.base;
       }
-      if (ad.hairStyle === 'bald') {
+      if (ad.hairStyle) hairStyle = String(ad.hairStyle);
+      if (ad.facialHair) facialHair = String(ad.facialHair);
+      if (ad.accessories) accessories = String(ad.accessories);
+      if (ad.browStyle) browStyle = String(ad.browStyle);
+      if (hairStyle === 'bald') {
         isBald = true;
       }
     }
+    const seedStr = String(player.id || player.name || player.squadNumber || 'p');
+    let h = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const hu = h >>> 0;
+    const bootPalette = ['#111827', '#111827', '#f8fafc', '#ef4444', '#2563eb', '#eab308', '#10b981', '#f97316', '#ec4899'];
+    bootColor = bootPalette[hu % bootPalette.length];
+    const pos = String(player.pos || '').toUpperCase();
+    const posBias = (pos === 'GK' || pos === 'CB') ? 0.032 : (pos === 'CF' || pos === 'ST' || pos === 'DM' ? 0.014 : ((pos === 'LW' || pos === 'RW' || pos === 'AM' || pos === 'LM' || pos === 'RM') ? -0.018 : 0));
+    const jitter = (((hu >>> 8) % 100) / 100 - 0.5) * 0.055;
+    heightScale = Math.max(0.94, Math.min(1.06, Number((1.0 + posBias + jitter).toFixed(3))));
   }
-  return { skinColor, hairColor, isBald };
+  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, heightScale, isBald };
 }
 
 /**
@@ -7388,6 +7411,12 @@ function buildTrophyLiftPayload(club) {
       isCaptain: Boolean(captainId && p && p.id === captainId),
       skinColor: app.skinColor,
       hairColor: app.hairColor,
+      hairStyle: app.hairStyle,
+      facialHair: app.facialHair,
+      accessories: app.accessories,
+      browStyle: app.browStyle,
+      bootColor: app.bootColor,
+      heightScale: app.heightScale,
       isBald: Boolean(app.isBald)
     };
   });
@@ -14080,6 +14109,12 @@ function playSimPitchMatchOn3d(options = {}) {
       name: shortName || `P${idx + 1}`,
       skinColor: app.skinColor,
       hairColor: app.hairColor,
+      hairStyle: app.hairStyle,
+      facialHair: app.facialHair,
+      accessories: app.accessories,
+      browStyle: app.browStyle,
+      bootColor: app.bootColor,
+      heightScale: app.heightScale,
       isBald: Boolean(app.isBald),
       preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
     };
@@ -14409,6 +14444,12 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].name = inName;
           appList[slotIdx].skinColor = inApp.skinColor;
           appList[slotIdx].hairColor = inApp.hairColor;
+          appList[slotIdx].hairStyle = inApp.hairStyle;
+          appList[slotIdx].facialHair = inApp.facialHair;
+          appList[slotIdx].accessories = inApp.accessories;
+          appList[slotIdx].browStyle = inApp.browStyle;
+          appList[slotIdx].bootColor = inApp.bootColor;
+          appList[slotIdx].heightScale = inApp.heightScale;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
           appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
@@ -14417,6 +14458,12 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].name = inName;
           vfList[slotIdx].skinColor = inApp.skinColor;
           vfList[slotIdx].hairColor = inApp.hairColor;
+          vfList[slotIdx].hairStyle = inApp.hairStyle;
+          vfList[slotIdx].facialHair = inApp.facialHair;
+          vfList[slotIdx].accessories = inApp.accessories;
+          vfList[slotIdx].browStyle = inApp.browStyle;
+          vfList[slotIdx].bootColor = inApp.bootColor;
+          vfList[slotIdx].heightScale = inApp.heightScale;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
           vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
         }
