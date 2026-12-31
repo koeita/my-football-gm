@@ -9739,31 +9739,26 @@ body.is-tactical-dragging .bench-sub-item * {
     white-space: nowrap !important;
   }
 
-  .roster-table td.col-name .roster-status-inline.is-loan-out {
+  .roster-table td.col-name .roster-status-inline.is-loan-out,
+  .roster-table td.col-name .roster-status-inline.is-loan-in {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 3px !important;
+    font-size: 8.5px !important;
+    gap: 1px !important;
+    margin-left: 1px !important;
+    letter-spacing: -0.02em !important;
     flex-shrink: 0 !important;
     overflow: visible !important;
   }
 
-  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-emblem {
-    width: 12px !important;
-    height: 12px !important;
+  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-emblem,
+  .roster-table td.col-name .roster-status-inline.is-loan-in .loan-in-emblem {
+    width: 10px !important;
+    height: 10px !important;
   }
 
-  .roster-table td.col-name .roster-status-inline.is-loan-out {
-    font-size: 9.5px !important;
-    gap: 2px !important;
-    margin-left: 2px !important;
-  }
-
-  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-emblem {
-    width: 12px !important;
-    height: 12px !important;
-  }
-
-  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-dest {
+  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-dest,
+  .roster-table td.col-name .roster-status-inline.is-loan-in .loan-in-dest {
     display: none !important;
   }
 
@@ -33515,9 +33510,187 @@ button.hof-record-name {
 }
 
 .roster-status-inline.is-loan-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--accent-cyan);
   white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.roster-status-inline.is-loan-in .loan-in-arrow {
   flex-shrink: 0;
+  color: var(--accent-cyan);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.roster-status-inline.is-loan-in .loan-in-emblem {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.roster-status-inline.is-loan-in .loan-in-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.roster-status-inline.is-loan-in .loan-in-dest {
+  color: var(--text-muted);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 選手一覧右端：レンタル専用アクション領域 */
+.roster-table .action-btn-grid.is-loan-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.roster-table .action-btn-grid.is-loan-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.roster-loan-action-note {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-loan-action-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 交渉モーダル：買取オプション切替・金額スライダー */
+.neg-buyopt-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.neg-buyopt-toggle-group .btn-neg-year {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  min-width: 44px;
+}
+
+.neg-buyopt-slider-wrap {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* 受信レンタル打診：呼び戻し条項フラット行 */
+.offer-loan-clause-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.offer-loan-clause-label {
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.offer-loan-clause-val {
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.offer-recall-toggle-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.offer-recall-toggle-btn.is-on {
+  color: var(--accent-green);
+}
+
+.offer-recall-switch-track {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.offer-recall-toggle-btn.is-on .offer-recall-switch-track {
+  background: var(--accent-green);
+}
+
+.offer-recall-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f0f3f6;
+  transition: transform 0.15s ease;
+}
+
+.offer-recall-toggle-btn.is-on .offer-recall-switch-thumb {
+  transform: translateX(14px);
+}
+
+/* 選手プロフィール：レンタル状態インラインバー */
+.profile-loan-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.profile-loan-bar-meta {
+  min-width: 0;
 }
 
 .roster-table tbody tr.row-loan-out {
