@@ -10308,7 +10308,7 @@ function openExerciseLoanBuyOptionModal(playerId, opts = {}) {
   }
   actions.push({
     label: opts.isSeasonEnd ? '行使せず所属元へ返却する' : 'あとで判断する',
-    className: 'btn btn-secondary',
+    className: opts.isSeasonEnd ? 'btn btn-primary' : 'btn btn-secondary',
     onClick: () => {
       if (opts.isSeasonEnd) {
         player._buyOptionDeclinedSeason = gameState.season || 1;
@@ -47039,7 +47039,7 @@ function openLineupConsultationModal(consultation) {
       },
       {
         label: declineLabel,
-        className: 'btn btn-secondary',
+        className: 'btn btn-primary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
@@ -49167,7 +49167,7 @@ function submitGmRotationProposal(intensityOverride = null) {
         actions: [
           {
             label: `折衷案を採用（${reducedSwaps.length}名入替）`,
-            className: 'btn btn-primary',
+            className: 'btn btn-secondary',
             onClick: () => {
               const cnt = applyRotationSwapPlan(club, reducedSwaps);
               mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
@@ -68489,7 +68489,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '現行体制を維持する',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
             finishAndRecord(4, `【現行体制維持】外部コンソーシアムからの資本提携案を丁重に辞退しました（理事会評価+4）。`, {
@@ -68551,7 +68551,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: `違約金を受領し放出（+${formatMoney(compFee)}）`,
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + compFee;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -68618,7 +68618,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '1on1面談で和解を図る',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             star.morale = clamp((star.morale ?? 70) + 8, 10, 99);
             if (typeof calculateClubChemistryAndFamiliarity === 'function') calculateClubChemistryAndFamiliarity(playerClub);
@@ -68633,7 +68633,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '放出リストに登録する',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             star.isTransferListed = true;
             star.morale = clamp((star.morale ?? 70) + 4, 10, 99);
@@ -68696,7 +68696,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '全体ミーティングを開催',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 2, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
@@ -68714,7 +68714,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '監督の裁量に一任する',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             if (mgr) mgr.trust = clamp((mgr.trust ?? 70) + 6, 0, 100);
             finishAndRecord(3, `【現場一任】ロッカールームの立て直しを監督陣へ一任しました（監督信頼UP）。`, {
@@ -68775,7 +68775,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '冷静に受け流し集中を保つ',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
@@ -68834,7 +68834,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: 'ブランド価値を優先し辞退',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 450);
             playerClub.reputation = Math.min(9999, (playerClub.reputation || 5000) + 60);
@@ -68897,7 +68897,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: 'クラブ内厳重注意に留める',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, -250);
             targetPl.morale = clamp((targetPl.morale ?? 75) + 3, 10, 99);
@@ -68960,7 +68960,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '練習負荷を軽減して凌ぐ（費用なし）',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 4); });
             finishAndRecord(3, `【負荷軽減対応】練習強度を一時的に落とし、予算を抑えながらコンディション維持を図りました。`, {
@@ -69021,7 +69021,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '通常規模で開催（費用なし）',
-          className: 'btn btn-secondary',
+          className: 'btn btn-primary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 200);
             finishAndRecord(2, `【地域交流実施】通常規模で地元の子どもたち向けサッカー教室を開催しました。`, {
