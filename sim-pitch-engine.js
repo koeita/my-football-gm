@@ -1735,9 +1735,11 @@
           const hitPart = hitCrossbarEdge && !hitPostEdge ? 'crossbar' : 'post';
           const reboundDirX = isRightGoal ? -1 : 1;
           const postSideY = ball.y < PITCH_H / 2 ? -1 : 1;
-          ball.x = isRightGoal ? (PITCH_W - 0.08) : 0.08;
-          ball.y = clamp(ball.y, GOAL_Y_MIN - 0.4, GOAL_Y_MAX + 0.4);
-          ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.4, GOAL_H);
+          ball.x = isRightGoal ? PITCH_W : 0;
+          ball.y = hitPart === 'post'
+            ? (postSideY < 0 ? GOAL_Y_MIN : GOAL_Y_MAX)
+            : clamp(ball.y, GOAL_Y_MIN + 0.25, GOAL_Y_MAX - 0.25);
+          ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.35, GOAL_H - 0.12);
           ball.vx = reboundDirX * (9.0 + rng() * 5.5);
           ball.vy = postSideY * (3.5 + rng() * 5.0) * (rng() < 0.65 ? -1 : 1);
           ball.vz = hitPart === 'crossbar' ? (2.2 + rng() * 1.4) : (1.2 + rng() * 1.1);
