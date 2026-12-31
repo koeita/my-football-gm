@@ -1546,8 +1546,9 @@
       const prevBallZ = ball.z;
       if (holder) {
         decideHolderAction(holder, minute, timeSec);
-      } else {
-        // 2. 独立したボール物理の更新（マグヌス効果によるカーブ軌道対応）
+      }
+      if (!ball.holderId) {
+        // 2. 独立したボール物理の更新（蹴り出しティックから即座に初速移動し0.2秒停滞を解消）
         if (Math.abs(ball.spin || 0) > 0.05) {
           const hSpd = Math.hypot(ball.vx, ball.vy);
           if (hSpd > 3.5) {
@@ -2383,7 +2384,7 @@
             }
           }
         }
-      } else if (!holder.isGk && holder.tackleProtect <= 0) {
+      } else if (ball.holderId && !holder.isGk && holder.tackleProtect <= 0) {
         // タックル判定＋ファウル判定（ペナルティエリア内 -> PK、ゴール前17〜31m -> 直接FK）
         const oppList = holder.side === 'home' ? awayPlayers : homePlayers;
         const holderIsHome = holder.side === 'home';
