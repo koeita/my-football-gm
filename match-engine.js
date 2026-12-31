@@ -121,6 +121,7 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList, opt
       ovr: effOvr,
       attrs,
       traits: (p && Array.isArray(p.traits)) ? p.traits.slice() : [],
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
       skillMods: effData ? effData.matchMods : null,
       baseX,
       baseY
@@ -8012,6 +8013,7 @@ function buildHighlightScript(ev, ctx = {}) {
         skinColor: appearance.skinColor,
         hairColor: appearance.hairColor,
         isBald: appearance.isBald,
+        preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
         baseX: t ? t.baseX : 50,
         baseY: t ? t.baseY : 50,
         startX: sp ? clamp(Number(sp.x) || 50, 3, 97) : null,
@@ -8277,6 +8279,7 @@ function evaluateHighlightScriptAt(script, rawT) {
         skinColor: m.skinColor,
         hairColor: m.hairColor,
         isBald: Boolean(m.isBald),
+        preferredFoot: m.preferredFoot || 'Right',
         x: clamp(x, 3, 97),
         y: clamp(y, 5, 95),
         vx,
@@ -9001,6 +9004,7 @@ function syncMatchPitch3dFrame(options = {}) {
       skinColor: appearance.skinColor,
       hairColor: appearance.hairColor,
       isBald: appearance.isBald,
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -14076,7 +14080,9 @@ function playSimPitchMatchOn3d(options = {}) {
       name: shortName || `P${idx + 1}`,
       skinColor: app.skinColor,
       hairColor: app.hairColor,
-      isBald: Boolean(app.isBald)
+      isBald: Boolean(app.isBald),
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
+      traits: (p && Array.isArray(p.traits)) ? p.traits.slice() : []
     };
   });
 
@@ -14405,6 +14411,8 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].skinColor = inApp.skinColor;
           appList[slotIdx].hairColor = inApp.hairColor;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
+          appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
+          appList[slotIdx].traits = (inp && Array.isArray(inp.traits)) ? inp.traits.slice() : [];
         }
         if (Array.isArray(vfList) && vfList[slotIdx]) {
           vfList[slotIdx].number = inNum;
@@ -14412,6 +14420,8 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].skinColor = inApp.skinColor;
           vfList[slotIdx].hairColor = inApp.hairColor;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
+          vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
+          vfList[slotIdx].traits = (inp && Array.isArray(inp.traits)) ? inp.traits.slice() : [];
         }
       }
       if (emitLog && typeof appendLiveCommentary === 'function') {
@@ -14580,7 +14590,18 @@ function playSimPitchMatchOn3d(options = {}) {
             `GOAL!! 追加点！${sideLabel} ${actor}がチャンスを確実に仕留めた！`
           ], seed);
         }
-        appendLiveCommentary(minLabel, msg, 'commentary-goal');
+        const goalActorP = resolveSimActorPlayer(e);
+        const gTr = (goalActorP && Array.isArray(goalActorP.traits)) ? goalActorP.traits : [];
+        let gSkillTag = '';
+        if (e.shotKind === 'long' && gTr.includes('ミドルシューター')) gSkillTag = '【ミドルシューター】';
+        else if (e.shotKind === 'header' && gTr.includes('空中戦の覇者')) gSkillTag = '【空中戦の覇者】';
+        else if (e.shotKind === 'volley' && gTr.includes('アクロバティックシュート')) gSkillTag = '【アクロバティックシュート】';
+        else if (e.shotKind === 'one_touch' && gTr.includes('ワンタッチシュート')) gSkillTag = '【ワンタッチシュート】';
+        else if (e.curved && gTr.includes('コントロールカーブ')) gSkillTag = '【コントロールカーブ】';
+        else if (e.shotKind === 'fk' && gTr.includes('高精度キッカー')) gSkillTag = '【高精度キッカー】';
+        else if (e.shotKind === 'pk' && gTr.includes('PKキッカー')) gSkillTag = '【PKキッカー】';
+        else if (gTr.includes('決定力の鬼')) gSkillTag = '【決定力の鬼】';
+        appendLiveCommentary(minLabel, gSkillTag ? `${gSkillTag} ${msg}` : msg, 'commentary-goal');
       } else if (e.type === 'post') {
         const isBar = e.hitPart === 'crossbar';
         const msg = isBar
@@ -14608,11 +14629,13 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       } else if (e.type === 'block') {
+        const blkP = resolveSimActorPlayer(e);
+        const blkTag = (blkP && Array.isArray(blkP.traits) && blkP.traits.includes('ブロッカー')) ? '【ブロッカー】 ' : '';
         const msg = pickTpl([
-          `決死のスライディングブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
+          `決死のシュートブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
           `体を投げ出した！ ${sideLabel} ${actor}が間一髪でシュートをブロック！`
         ], seed);
-        appendLiveCommentary(minLabel, msg, '');
+        appendLiveCommentary(minLabel, `${blkTag}${msg}`, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.55 });
           playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.48 });
@@ -14629,7 +14652,10 @@ function playSimPitchMatchOn3d(options = {}) {
               `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
               `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
             ], seed);
-        appendLiveCommentary(minLabel, msg, '');
+        const svP = resolveSimActorPlayer(e);
+        const svTr = (svP && Array.isArray(svP.traits)) ? svP.traits : [];
+        const svTag = svTr.includes('守護神の反射神経') ? '【守護神の反射神経】 ' : (svTr.includes('1対1の守護神') ? '【1対1の守護神】 ' : '');
+        appendLiveCommentary(minLabel, `${svTag}${msg}`, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.62 });
           playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.72 });
@@ -15085,13 +15111,14 @@ function playSimPitchMatchOn3d(options = {}) {
       if (curFrame) {
         applySimSubsUpTo(curFrame.t || 0, true);
         updateCrowdAnticipation(curFrame.t || 0, curFrame.ball, Boolean(curFrame.holderId));
+        // ポスト直撃・セーブ・ブロック・シュート音とボール軌道を完全同期させるため毎フレーム(0.2s粒度)で発火
+        emitSimCommentaryUpTo(curFrame.t || 0);
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
         if (totalClockSec !== lastShownSec) {
           lastShownSec = totalClockSec;
           const mm = String(Math.floor(totalClockSec / 60)).padStart(2, '0');
           const ss = String(totalClockSec % 60).padStart(2, '0');
           if (clockEl) clockEl.textContent = `${mm}:${ss}`;
-          emitSimCommentaryUpTo(curFrame.t || 0);
           if (typeof updateMatchMomentumBar === 'function') {
             const curMin = Math.max(1, Math.min(90, Math.floor(totalClockSec / 60) + 1));
             updateMatchMomentumBar(curMin, curFrame.t || 0);
