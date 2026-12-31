@@ -7747,6 +7747,7 @@ function startPostStaffFirstMeetings(playerClub, mgr) {
 function showInfoPopup({ title, tag, bodyHtml }) {
   const overlay = document.getElementById('info-popup-modal');
   if (!overlay) return;
+  overlay.classList.remove('is-trait-picker-modal');
 
   const alreadyFromSettings = !overlay.classList.contains('hidden') && overlay.dataset.openedFromSettings === '1';
   const settingsOverlay = document.getElementById('settings-modal-overlay');
@@ -7782,7 +7783,7 @@ function closeInfoPopup() {
   const fromSettings = Boolean(overlay && overlay.dataset.openedFromSettings === '1');
   if (overlay) {
     overlay.classList.add('hidden');
-    overlay.classList.remove('is-modal-stacked-top');
+    overlay.classList.remove('is-modal-stacked-top', 'is-trait-picker-modal');
     delete overlay.dataset.openedFromSettings;
   }
   if (fromSettings) {
@@ -8616,24 +8617,28 @@ function openMarketTraitFilterPicker() {
   const tabs = [{ key: 'ALL', label: `すべて (${allList.length})` }, ...catDefs.map(c => ({ key: c.key, label: c.label }))];
   const tabsHtml = tabs.map(t => `<button type="button" class="glossary-cat-tab ${activeCat === t.key ? 'active' : ''}" data-mtf-cat="${t.key}">${esc(t.label)}</button>`).join('');
   const bodyHtml = `
-    <div class="market-trait-picker-bar">
-      <div class="market-trait-mode-group" id="mtf-mode-group" role="group" aria-label="一致条件">
-        <button type="button" class="market-trait-mode-btn ${matchMode === 'ALL' ? 'active' : ''}" data-mtf-mode="ALL">すべて含む (AND)</button>
-        <button type="button" class="market-trait-mode-btn ${matchMode === 'ANY' ? 'active' : ''}" data-mtf-mode="ANY">いずれか含む (OR)</button>
+    <div class="market-trait-picker-scroll">
+      <div class="market-trait-picker-bar">
+        <div class="market-trait-mode-group" id="mtf-mode-group" role="group" aria-label="一致条件">
+          <button type="button" class="market-trait-mode-btn ${matchMode === 'ALL' ? 'active' : ''}" data-mtf-mode="ALL">すべて含む (AND)</button>
+          <button type="button" class="market-trait-mode-btn ${matchMode === 'ANY' ? 'active' : ''}" data-mtf-mode="ANY">いずれか含む (OR)</button>
+        </div>
+        <button type="button" id="btn-mtf-clear" class="btn btn-secondary btn-sm">選択解除</button>
       </div>
-      <button type="button" id="btn-mtf-clear" class="btn btn-secondary btn-sm">選択解除</button>
+      <div class="glossary-toolbar">
+        <div class="glossary-search-wrap"><input type="search" id="mtf-search-input" class="glossary-search-input" placeholder="特徴名・説明で絞り込み..." autocomplete="off"></div>
+        <div class="glossary-cat-tabs" id="mtf-cat-tabs">${tabsHtml}</div>
+      </div>
+      <div class="market-trait-picker-grid" id="mtf-grid"></div>
     </div>
-    <div class="glossary-toolbar">
-      <div class="glossary-search-wrap"><input type="search" id="mtf-search-input" class="glossary-search-input" placeholder="特徴名・説明で絞り込み..." autocomplete="off"></div>
-      <div class="glossary-cat-tabs" id="mtf-cat-tabs">${tabsHtml}</div>
-    </div>
-    <div class="market-trait-picker-grid" id="mtf-grid"></div>
     <div class="market-trait-picker-footer">
       <span class="mono" id="mtf-selected-summary" style="font-size:12px;color:var(--text-muted);"></span>
       <button type="button" id="btn-mtf-apply" class="btn btn-primary btn-sm">この条件で適用</button>
     </div>
   `;
   showInfoPopup({ title: '特徴フィルタ（複数選択可）', tag: '', bodyHtml });
+  const infoModalEl = document.getElementById('info-popup-modal');
+  if (infoModalEl) infoModalEl.classList.add('is-trait-picker-modal');
   const tagEl = document.getElementById('info-popup-tag');
   if (tagEl) tagEl.textContent = '';
   const syncToStateAndRender = () => { mf.traits = Array.from(selectedSet); mf.traitMatchMode = matchMode; mf.displayLimit = 120; if (typeof renderMarket === 'function') renderMarket(); };

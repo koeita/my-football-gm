@@ -856,12 +856,15 @@
 
       // GK は相手に突っ込んでドリブルせず、持ったら味方へパスまたは安全な中盤へクリア
       if (p.isGk) {
-        if (nearestOppD < 7.5 || !bestMate || rng() < 0.22) {
-          const clearX = isHome ? clamp(p.x + 36 + rng() * 14, 40, 66) : clamp(p.x - 36 - rng() * 14, 39, 65);
-          const clearY = clamp(PITCH_H / 2 + (rng() - 0.5) * 26, 12, PITCH_H - 12);
+        if (nearestOppD < 7.5 || !bestMate || rng() < 0.32) {
+          const clearX = isHome ? clamp(54 + rng() * 16, 52, 72) : clamp(PITCH_W - 54 - rng() * 16, 33, 53);
+          const clearY = clamp(PITCH_H / 2 + (rng() - 0.5) * 28, 10, PITCH_H - 10);
           const hasLowPunt = (Number(p.skillMods && p.skillMods.gkDistributionBonus) || 0) > 0;
+          const pdGk = dist2(p.x, p.y, clearX, clearY);
+          const puntSpd = (hasLowPunt ? 25.8 : 24.4) + rng() * 2.6;
+          const puntLoft = hasLowPunt ? (6.4 + rng() * 1.1) : (8.0 + rng() * 1.4);
           stats[p.side].clearances += 1;
-          kickBallTo(p, clearX, clearY, (hasLowPunt ? 22.8 : 20.5) + rng() * 3.5, (hasLowPunt ? 1.15 : 2.0) + rng() * 0.7, 'clearance', hasLowPunt ? 'low_punt' : null);
+          kickBallTo(p, clearX, clearY, puntSpd, puntLoft, 'goal_kick_long', hasLowPunt ? 'low_punt' : 'long_kick');
           return;
         }
         const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
@@ -1399,25 +1402,32 @@
               stats[spSide].shots += 1;
               events.push({ type: 'shot', side: spSide, shotKind: 'fk', curved: Math.abs(fkSpin) >= 1.1, minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: setPieceState.x, y: setPieceState.y });
             } else if (setPieceState.type === 'goal_kick') {
-              // GKがラインを押し上げた中盤〜前線へ豪快なロングゴールキック（または空いたCB/SBへ安全ビルドアップ）
+              // GKがラインを押し上げたハーフライン越えの中盤〜前線へ豪快なロングゴールキック（または完全に空いたCB/SBへ安全ビルドアップ）
               const mates = (spIsHome ? homePlayers : awayPlayers).filter(m => m.id !== taker.id && !m.isGk);
               const oppsGk = (spIsHome ? awayPlayers : homePlayers).filter(o => !o.isGk);
               const safeShortMates = mates.filter(m => {
                 const dm = dist2(taker.x, taker.y, m.x, m.y);
-                if (dm < 14 || dm > 28) return false;
-                return oppsGk.every(o => dist2(m.x, m.y, o.x, o.y) > 7.5);
+                if (dm < 12 || dm > 26) return false;
+                if (!oppsGk.every(o => dist2(m.x, m.y, o.x, o.y) > 8.5)) return false;
+                return oppsGk.every(o => closestPointOnSegment2D(o.x, o.y, taker.x, taker.y, m.x, m.y).dist > 4.6);
               });
-              const longKick = rng() < 0.78 || safeShortMates.length === 0;
+              const longKick = rng() < 0.82 || safeShortMates.length === 0;
               if (longKick) {
-                const targetX = spIsHome ? clamp(52 + rng() * 16, 48, 70) : clamp(PITCH_W - 52 - rng() * 16, 35, 57);
-                const targetY = clamp(PITCH_H / 2 + (rng() - 0.5) * 30, 10, PITCH_H - 10);
+                // ハーフライン(52.5m)を越えて相手陣内(56〜72m / 33〜49m)へノーバウンドで届く高弾道キック
+                const targetX = spIsHome ? clamp(57 + rng() * 15, 55, 73) : clamp(PITCH_W - 57 - rng() * 15, 32, 50);
+                const targetY = clamp(PITCH_H / 2 + (rng() - 0.5) * 32, 9, PITCH_H - 9);
                 const hasLowPuntGk = (Number(taker.skillMods && taker.skillMods.gkDistributionBonus) || 0) > 0;
-                kickBallTo(taker, targetX, targetY, (hasLowPuntGk ? 24.8 : 23.0) + rng() * 3.5, (hasLowPuntGk ? 1.55 : 3.3) + rng() * 0.8, 'goal_kick_long', hasLowPuntGk ? 'low_punt' : 'long_kick');
+                const pdGk = dist2(setPieceState.x, setPieceState.y, targetX, targetY);
+                const gkSpeed = (hasLowPuntGk ? 26.2 : 24.8) + rng() * 2.8;
+                const gkLoft = hasLowPuntGk
+                  ? (6.8 + rng() * 1.1)
+                  : (8.3 + rng() * 1.4);
+                kickBallTo(taker, targetX, targetY, gkSpeed, gkLoft, 'goal_kick_long', hasLowPuntGk ? 'low_punt' : 'long_kick');
                 stats[spSide].clearances += 1;
               } else {
                 const tm = safeShortMates[Math.floor(rng() * safeShortMates.length)];
                 const pd = dist2(taker.x, taker.y, tm.x, tm.y);
-                kickBallTo(taker, tm.x, tm.y, clamp(10.5 + pd * 0.42, 12.0, 20.0), 0.35, 'pass');
+                kickBallTo(taker, tm.x, tm.y, clamp(12.5 + pd * 0.40, 14.0, 21.5), 0.25, 'pass');
                 stats[spSide].passes += 1;
               }
             } else {
@@ -2324,17 +2334,17 @@
               const cdx = bestHit.x - taker.x;
               const cdy = bestHit.y - taker.y;
               const cd = Math.hypot(cdx, cdy);
-              if (cd > 0.30) {
-                const step = Math.min(0.85, cd - 0.26);
+              if (cd > 0.24) {
+                const step = Math.min(1.05, cd - 0.20);
                 taker.x = clamp(taker.x + (cdx / cd) * step, 1.5, PITCH_W - 1.5);
                 taker.y = clamp(taker.y + (cdy / cd) * step, 1.5, PITCH_H - 1.5);
               }
               const fdx = bestHit.x - taker.x;
               const fdy = bestHit.y - taker.y;
               const fd = Math.hypot(fdx, fdy);
-              if (fd > 0.42) {
-                ball.x = taker.x + (fdx / fd) * 0.36;
-                ball.y = taker.y + (fdy / fd) * 0.36;
+              if (fd > 0.26) {
+                ball.x = taker.x + (fdx / fd) * 0.22;
+                ball.y = taker.y + (fdy / fd) * 0.22;
               } else {
                 ball.x = bestHit.x;
                 ball.y = bestHit.y;
@@ -2398,7 +2408,7 @@
               const headMod = Number(taker.skillMods && taker.skillMods.headerBonus) || 0;
               const baseVolleyProb = bestHit.z < 1.35 ? 0.72 : (bestHit.z < 1.65 ? 0.35 : 0.12);
               const useVolley = rng() < clamp(baseVolleyProb + acroMod * 1.4 - headMod * 0.6, 0.08, 0.88);
-              snapContactToTaker(useVolley ? clamp(bestHit.z, 0.65, 1.35) : clamp(bestHit.z, 1.55, 2.05));
+              snapContactToTaker(useVolley ? clamp(bestHit.z, 0.55, 1.15) : clamp(bestHit.z, 1.45, 1.78));
               tickTouchId = taker.id;
               const aerFin = (taker.attrs && taker.attrs.finishing) || taker.ovr;
               const targetY = pickShotTargetY(clamp((useVolley ? 0.48 : 0.45) + (useVolley ? acroMod : headMod) * 0.7, 0.40, 0.68));
@@ -2417,7 +2427,7 @@
             } else if (isAerialCross && !taker.isGk && taker.side !== ball.lastTouchSide && Math.abs((taker.side === 'home' ? 0 : PITCH_W) - taker.x) < 16.5) {
               // 守備側が空中戦で競り勝ったら、接触点＆高さに応じた明確なヘディング／ボレークリア
               const isHighClear = bestHit.z >= 1.05;
-              snapContactToTaker(isHighClear ? clamp(bestHit.z, 1.45, 2.05) : clamp(bestHit.z, 0.25, 0.92));
+              snapContactToTaker(isHighClear ? clamp(bestHit.z, 1.45, 1.78) : clamp(bestHit.z, 0.22, 0.85));
               tickTouchId = taker.id;
               const clrDir = taker.side === 'home' ? 1 : -1;
               const clrX = clamp(taker.x + clrDir * (20 + rng() * 12), 20, PITCH_W - 20);

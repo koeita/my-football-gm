@@ -41477,18 +41477,18 @@ body::-webkit-scrollbar,
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .match-live-controls,
   .match-summary-footer,
-  .precheck-modal-footer,
   .modal-footer-bar,
-  .season-summary-modal-footer,
   .profile-modal-footer,
   #negotiation-modal .profile-modal-footer,
+  #neg-modal-footer,
   .skip-date-modal-footer,
   .skip-confirm-footer,
   .sponsor-modal-footer,
   .commercial-modal-footer,
   .fixture-preview-footer,
-  .club-identity-modal-footer {
-    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55)) !important;
+  .club-identity-modal-footer,
+  .market-trait-picker-footer {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px) !important;
   }
 }
 
@@ -43128,8 +43128,8 @@ body::-webkit-scrollbar,
   background: #171b20 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   color: #e2e8f0;
-  height: min(90dvh, 660px) !important;
-  max-height: min(90dvh, 660px) !important;
+  height: min(92dvh, 690px) !important;
+  max-height: min(92dvh, 690px) !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -54541,6 +54541,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-bottom: 0 !important;
   }
 
+  /* 画面下端に接地するボトムシート／フルスクリーン画面のフッターのみセーフエリア高さを統一 */
   .sponsor-modal-footer,
   .commercial-modal-footer,
   .club-identity-modal-footer,
@@ -54559,14 +54560,16 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .skip-confirm-footer,
   .modal-footer-bar,
   .single-num-footer,
-  .initial-staff-footer,
   .gm-prop-footer,
-  .gm-job-offer-footer,
-  .press-conf-footer,
-  .precheck-modal-footer,
   .match-summary-footer,
-  .season-summary-modal-footer {
-    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55)) !important;
+  .market-trait-picker-footer {
+    padding-top: 10px !important;
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px) !important;
+  }
+
+  .counter-offer-modal-body,
+  #incoming-offer-modal .incoming-offer-body {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 16px) !important;
   }
 }
 
@@ -55384,8 +55387,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 /* Phase 4 UIブラッシュアップ */
 @media (max-height: 700px) {
   #settings-modal-overlay .settings-modal-card {
-    height: min(93dvh, 610px) !important;
-    max-height: min(93dvh, 610px) !important;
+    height: min(94dvh, 640px) !important;
+    max-height: min(94dvh, 640px) !important;
   }
   #settings-modal-overlay .settings-nav-item {
     min-height: 39px;
@@ -55477,12 +55480,43 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   min-height: 44px;
   justify-content: center;
 }
+#info-popup-modal.is-trait-picker-modal .info-popup-card {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+#info-popup-modal.is-trait-picker-modal .info-popup-header {
+  flex-shrink: 0;
+}
+#info-popup-modal.is-trait-picker-modal .info-popup-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.market-trait-picker-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .market-trait-picker-footer {
-  position: sticky;
-  bottom: 0;
+  position: static;
+  flex-shrink: 0;
   background: #1c2128;
-  margin: 0 -16px -14px;
-  padding: 10px 16px calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 10px));
+  margin: 0;
+  padding: 10px 16px calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   z-index: 3;
 }
 

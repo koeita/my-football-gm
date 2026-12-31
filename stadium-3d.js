@@ -5541,10 +5541,15 @@ const Stadium3DViewer = (() => {
             const w = Math.min(1, Math.max(0.18, n.preKickAlpha || 0.5));
             const isL = kickIsLeftFoot;
             if (pk === 'header') {
-              targetPitch = -0.10 * w; targetTorsoPitch = -0.28 * w; targetHeadPitch = -0.26 * w; overrideHeadGaze = true;
-              targetLeftLeg = -0.26 * w; targetRightLeg = -0.20 * w; targetLeftKnee = 0.64 * w; targetRightKnee = 0.60 * w;
-              targetLeftArm = 0.30 * w; targetRightArm = 0.30 * w; targetLeftArmZ = -0.74 * w; targetRightArmZ = 0.74 * w;
-              targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = 0.08 * w;
+              // 接触直前フレームで既にボールの高さへ向けて跳び上がり、額を後ろへ引いてインパクトを待つ
+              const wantBallH = Math.max(0.24, Number(match3d.scriptBallHeight) || 0.36);
+              const dynPeak = Math.max(0.08, Math.min(0.24, (wantBallH + 0.052) - 0.375));
+              n._headerPeakHop = dynPeak;
+              const preArc = Math.sin(Math.min(1, w) * Math.PI * 0.5);
+              targetPitch = -0.12 * w; targetTorsoPitch = -0.34 * w; targetHeadPitch = -0.30 * w; overrideHeadGaze = true;
+              targetLeftLeg = -0.28 * preArc; targetRightLeg = 0.24 * preArc; targetLeftKnee = 0.62 * preArc; targetRightKnee = 0.54 * preArc;
+              targetLeftArm = 0.26 * w; targetRightArm = 0.26 * w; targetLeftArmZ = -0.96 * preArc - 0.14; targetRightArmZ = 0.96 * preArc + 0.14;
+              targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = dynPeak * (0.25 + 0.75 * preArc);
             } else if (pk === 'volley' || pk === 'acrobatic_volley') {
               const isAcro = pk === 'acrobatic_volley';
               targetPitch = (isAcro ? -0.18 : 0.05) * w;
@@ -5641,19 +5646,26 @@ const Stadium3DViewer = (() => {
             targetRightElbow = -0.22;
             hopY = 0.02;
           } else if (act === 'header') {
-            const hdP = Math.min(1, (n._kickElapsed || 0) / 0.44);
+            if ((n._kickElapsed || 0) < 0.001) {
+              const bH = Math.max(0.24, Number(match3d.scriptBallHeight) || 0.36);
+              n._headerPeakHop = Math.max(0.08, Math.min(0.24, (bH + 0.052) - 0.375));
+            }
+            const hdP = Math.min(1, (n._kickElapsed || 0) / 0.40);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
-            const jumpArc = Math.sin(hdP * Math.PI);
-            const splitT = n._hadPreKick ? 0.16 : 0.34;
-            const snap = hdP < splitT ? (-0.38 * (1 - hdP / splitT)) : (hdP < 0.72 ? (Math.min(1, (hdP - splitT) / 0.18) * 0.48) : (0.48 * (1 - (hdP - 0.72) / 0.28)));
-            targetPitch = snap * 0.36; targetTorsoPitch = snap * 0.75;
-            targetHeadPitch = hdP < splitT ? -0.30 : (0.48 * Math.min(1, (hdP - splitT) / 0.16));
+            const peakHop = (typeof n._headerPeakHop === 'number') ? n._headerPeakHop : 0.16;
+            // preKick経由ならインパクト開始時(hdP=0)にすでに頂点付近に到達し、額を前へ振り抜いてから着地
+            const jumpPhase = n._hadPreKick ? (0.44 + hdP * 0.56) : (0.20 + hdP * 0.80);
+            const jumpArc = Math.max(0, Math.sin(jumpPhase * Math.PI));
+            const splitT = n._hadPreKick ? 0.08 : 0.20;
+            const snap = hdP < splitT ? (-0.34 * (1 - hdP / splitT)) : (hdP < 0.68 ? (Math.min(1, (hdP - splitT) / 0.14) * 0.54) : (0.54 * (1 - (hdP - 0.68) / 0.32)));
+            targetPitch = snap * 0.38; targetTorsoPitch = snap * 0.82;
+            targetHeadPitch = hdP < splitT ? -0.26 : (0.52 * Math.min(1, (hdP - splitT) / 0.14));
             overrideHeadGaze = true;
             targetLeftLeg = -0.28 * jumpArc; targetRightLeg = 0.32 * jumpArc;
             targetLeftKnee = 0.65 * jumpArc; targetRightKnee = 0.56 * jumpArc;
-            targetLeftArm = -0.20 + snap * 0.48; targetRightArm = -0.20 + snap * 0.48;
+            targetLeftArm = -0.20 + snap * 0.50; targetRightArm = -0.20 + snap * 0.50;
             targetLeftArmZ = -1.08 * jumpArc - 0.18; targetRightArmZ = 1.08 * jumpArc + 0.18;
-            targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = 0.18 * jumpArc;
+            targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = peakHop * jumpArc;
           } else if (act === 'volley') {
             const vP = Math.min(1, (n._kickElapsed || 0) / 0.44);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
@@ -5875,8 +5887,8 @@ const Stadium3DViewer = (() => {
               targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * kneeAmp + (isDribbling ? 0.16 : 0) + brakeW * 0.34;
               // 独立ドリブルタッチ発火時：利き足（右利き=leftLeg, 左利き=rightLeg）をはっきり前方へ振り出してボールを押し出す
               if (isDribbling && (n._dribTouchTimer || 0) > 0) {
-                const tp = 1 - (n._dribTouchTimer / 0.18);
-                const snap = Math.sin(tp * Math.PI);
+                const tp = 1 - Math.min(1, n._dribTouchTimer / 0.16);
+                const snap = Math.sin(Math.pow(tp, 0.72) * Math.PI);
                 const isL = n.preferredFoot === 'Left';
                 if (!isL) {
                   targetLeftLeg = -0.82 * snap + targetLeftLeg * (1 - snap * 0.7);
@@ -6148,7 +6160,8 @@ const Stadium3DViewer = (() => {
           }
           const bodyEase = 1 - Math.exp(-bodyRate * safeDt);
           const limbEase = 1 - Math.exp(-limbRate * safeDt);
-          const hopEase = 1 - Math.exp(-hopRate * safeDt);
+          const effHopRate = (act === 'header' || (act === '__pre_kick__' && n.preKickAct === 'header')) ? Math.max(hopRate, 28.0) : hopRate;
+          const hopEase = 1 - Math.exp(-effHopRate * safeDt);
           const headEase = 1 - Math.exp(-15.0 * safeDt);
 
           n.tiltX += (targetPitch - n.tiltX) * bodyEase;
@@ -6248,8 +6261,8 @@ const Stadium3DViewer = (() => {
             const initDist = Math.hypot(curVisX - baseX, curVisZ - baseZ);
             match3d._dribBall = {
               holder: hNode,
-              x: initDist < 1.8 ? curVisX : (baseX + fwdX * 0.20 + leftX * footLat),
-              z: initDist < 1.8 ? curVisZ : (baseZ + fwdZ * 0.20 + leftZ * footLat),
+              x: initDist < 0.42 ? curVisX : (baseX + fwdX * 0.16 + leftX * footLat),
+              z: initDist < 0.42 ? curVisZ : (baseZ + fwdZ * 0.16 + leftZ * footLat),
               vx: (hNode.vx || 0) * 0.65,
               vz: (hNode.vz || 0) * 0.65,
               touchCd: 0.14,
@@ -6318,8 +6331,8 @@ const Stadium3DViewer = (() => {
                 db.x += db.vx * safeDt; db.z += db.vz * safeDt;
               }
             } else if (hSpdMps > 0.65) {
-              // 独立慣性ドリブル（瞬間テレポート禁止：必ず連続転がり＋旋回追従で足元へ収める）
-              const drag = Math.exp(-1.75 * safeDt);
+              // 足元連動ドリブル：足が追いついて触れた瞬間だけ1歩先(0.22〜0.27)へ押し出し、再び足で追いついて触る
+              const drag = Math.exp(-3.1 * safeDt);
               db.vx *= drag;
               db.vz *= drag;
               db.x += db.vx * safeDt;
@@ -6329,26 +6342,37 @@ const Stadium3DViewer = (() => {
               const dzB = db.z - baseZ;
               const distB = Math.hypot(dxB, dzB);
               const ahead = dxB * mvX + dzB * mvZ;
-              const sideErr = Math.abs(dxB * (-mvZ) + dzB * mvX);
+              const sideVal = dxB * (-mvZ) + dzB * mvX;
+              const sideErr = Math.abs(sideVal);
 
-              // 急旋回や離れすぎた場合も瞬間移動せず、滑らかな引き戻し＋タッチ加速で自然に足元へ運ぶ
-              if (sideErr > 0.22 || distB > 0.56 || ahead < 0.04) {
-                const guideX = baseX + mvX * 0.20 + leftX * footLat;
-                const guideZ = baseZ + mvZ * 0.20 + leftZ * footLat;
-                const corrRate = distB > 0.72 ? 16.0 : 10.5;
-                const corr = 1 - Math.exp(-corrRate * safeDt);
-                db.x += (guideX - db.x) * corr;
-                db.z += (guideZ - db.z) * corr;
-              }
-              const needTouch = (ahead < 0.195 && db.touchCd <= 0) || (ahead < 0.10 && db.touchCd <= 0.12);
-              if (needTouch) {
-                const pushMult = 2.25 + normSp * 0.35;
-                const pushSpd = Math.max(1.20, Math.min(3.15, pSpdW * pushMult));
+              // 足先がボールに追いついた瞬間 or 急旋回で切り返す瞬間にのみ足タッチを発火して押し出す
+              const footReached = (ahead <= 0.155 && db.touchCd <= 0) || (ahead <= 0.105);
+              const needCutTouch = (sideErr > 0.15 && ahead < 0.26 && db.touchCd <= 0.06);
+              if (footReached || needCutTouch) {
+                // つま先位置より後ろへめり込まないよう足先ラインへ揃えてから押し出す
+                const contactAhead = Math.max(0.135, Math.min(0.175, ahead));
+                const contactLat = Math.max(-0.06, Math.min(0.06, footLat + sideVal * 0.25));
+                db.x = baseX + mvX * contactAhead + (-mvZ) * contactLat;
+                db.z = baseZ + mvZ * contactAhead + mvX * contactLat;
+                const pushMult = 1.52 + normSp * 0.18;
+                const pushSpd = Math.max(0.48, Math.min(1.85, pSpdW * pushMult));
                 db.vx = mvX * pushSpd;
                 db.vz = mvZ * pushSpd;
-                db.touchCd = 0.38 + (1 - normSp) * 0.14;
-                db.bounceT = 0.22;
-                hNode._dribTouchTimer = 0.18;
+                db.touchCd = 0.24 + (1 - normSp) * 0.10;
+                db.bounceT = 0.14;
+                hNode._dribTouchTimer = 0.16;
+              } else if (distB > 0.34) {
+                // 保持開始直後など離れすぎている場合のみ減速させて選手が素早く追いつく
+                const brake = Math.exp(-9.0 * safeDt);
+                db.vx *= brake;
+                db.vz *= brake;
+                if (distB > 0.44) {
+                  const pull = 1 - Math.exp(-12.0 * safeDt);
+                  const tgtX2 = baseX + mvX * 0.18 + leftX * footLat;
+                  const tgtZ2 = baseZ + mvZ * 0.18 + leftZ * footLat;
+                  db.x += (tgtX2 - db.x) * pull;
+                  db.z += (tgtZ2 - db.z) * pull;
+                }
               }
             } else {
               const drag = Math.exp(-5.5 * safeDt);
