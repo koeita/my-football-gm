@@ -7830,12 +7830,6 @@ function openProfileTraitPopover(traitBtn, traitName) {
   const catLabel = (meta && meta.categoryMeta && meta.categoryMeta.label) ? esc(meta.categoryMeta.label) : '';
   const catCls = (meta && meta.categoryMeta && meta.categoryMeta.accentClass) ? meta.categoryMeta.accentClass : '';
   const condText = (meta && meta.condition) ? esc(meta.condition) : '';
-  const effectParts = (meta && meta.effectSummary)
-    ? String(meta.effectSummary).split('/').map(s => s.trim()).filter(Boolean)
-    : [];
-  const effectListHtml = effectParts.length > 0
-    ? `<div class="trait-popover-effect-list">${effectParts.map(pt => `<div class="trait-popover-effect-item">${esc(pt)}</div>`).join('')}</div>`
-    : '';
   const condHtml = condText ? `<div class="trait-popover-cond">条件：${condText}</div>` : '';
 
   pop.innerHTML = `
@@ -7848,7 +7842,6 @@ function openProfileTraitPopover(traitBtn, traitName) {
       <button type="button" class="trait-popover-close mono" aria-label="閉じる">✕</button>
     </div>
     ${condHtml}
-    ${effectListHtml}
     <p class="trait-popover-desc">${safeDesc}</p>
     <div class="trait-popover-footer">
       <button type="button" class="trait-popover-link-btn" data-open-trait-encyclopedia="${esc(meta && meta.category ? meta.category : 'ALL')}">全特徴図鑑（38種）を見る ›</button>
@@ -8562,7 +8555,7 @@ function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
   const bodyHtml = `
     <div class="glossary-toolbar">
       <div class="glossary-search-wrap">
-        <input type="search" id="trait-enc-search-input" class="glossary-search-input" placeholder="特徴名・効果・条件を検索（例: 走力, PK, 途中出場）" autocomplete="off">
+        <input type="search" id="trait-enc-search-input" class="glossary-search-input" placeholder="特徴名・説明・条件を検索（例: カウンター, PK, 途中出場）" autocomplete="off">
       </div>
       <div class="glossary-cat-tabs" id="trait-enc-cat-tabs" role="tablist" aria-label="特徴カテゴリ">${tabsHtml}</div>
     </div>
@@ -8579,7 +8572,7 @@ function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
     const rows = allList.filter(item => {
       if (activeCat !== 'ALL' && item.category !== activeCat) return false;
       if (!q) return true;
-      return `${item.name} ${item.condition || ''} ${item.effectSummary || ''} ${item.description || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q);
+      return `${item.name} ${item.condition || ''} ${item.description || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q);
     });
     const countEl = document.getElementById('trait-enc-count');
     if (countEl) countEl.textContent = `表示中 ${rows.length} / ${allList.length}種`;
@@ -8590,9 +8583,7 @@ function openTraitEncyclopediaPopup(initialCategory = 'ALL') {
     listEl.innerHTML = rows.map(item => {
       const catCls = (item.categoryMeta && item.categoryMeta.accentClass) || '';
       const catLabel = (item.categoryMeta && item.categoryMeta.label) || '';
-      const effLines = item.effectSummary ? String(item.effectSummary).split('/').map(s => s.trim()).filter(Boolean) : [];
-      const effHtml = effLines.length > 0 ? `<div class="trait-enc-effect-lines">${effLines.map(ln => `<div class="trait-enc-effect-line">${esc(ln)}</div>`).join('')}</div>` : '';
-      return `<div class="trait-enc-card ${catCls}"><div class="trait-enc-card-head"><strong class="trait-enc-card-name">${esc(item.name)}</strong>${catLabel ? `<span class="trait-cat-pill ${catCls}">${esc(catLabel)}</span>` : ''}</div>${item.condition ? `<div class="trait-enc-card-cond">条件：${esc(item.condition)}</div>` : ''}${effHtml}<p class="trait-enc-card-desc">${esc(item.description)}</p></div>`;
+      return `<div class="trait-enc-card ${catCls}"><div class="trait-enc-card-head"><strong class="trait-enc-card-name">${esc(item.name)}</strong>${catLabel ? `<span class="trait-cat-pill ${catCls}">${esc(catLabel)}</span>` : ''}</div>${item.condition ? `<div class="trait-enc-card-cond">条件：${esc(item.condition)}</div>` : ''}<p class="trait-enc-card-desc">${esc(item.description)}</p></div>`;
     }).join('');
   };
   renderList();
@@ -8633,7 +8624,7 @@ function openMarketTraitFilterPicker() {
       <button type="button" id="btn-mtf-clear" class="btn btn-secondary btn-sm">選択解除</button>
     </div>
     <div class="glossary-toolbar">
-      <div class="glossary-search-wrap"><input type="search" id="mtf-search-input" class="glossary-search-input" placeholder="特徴名・効果で絞り込み..." autocomplete="off"></div>
+      <div class="glossary-search-wrap"><input type="search" id="mtf-search-input" class="glossary-search-input" placeholder="特徴名・説明で絞り込み..." autocomplete="off"></div>
       <div class="glossary-cat-tabs" id="mtf-cat-tabs">${tabsHtml}</div>
     </div>
     <div class="market-trait-picker-grid" id="mtf-grid"></div>
@@ -8652,7 +8643,7 @@ function openMarketTraitFilterPicker() {
     if (sumEl) sumEl.textContent = selectedSet.size > 0 ? `${selectedSet.size}件選択中 (${matchMode === 'ALL' ? 'AND' : 'OR'})` : '未選択（全選手を表示）';
     if (!gridEl) return;
     const q = searchQuery.trim().toLowerCase();
-    const rows = allList.filter(item => (activeCat === 'ALL' || item.category === activeCat) && (!q || `${item.name} ${item.effectSummary || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q)));
+    const rows = allList.filter(item => (activeCat === 'ALL' || item.category === activeCat) && (!q || `${item.name} ${item.condition || ''} ${item.description || ''} ${(item.categoryMeta && item.categoryMeta.label) || ''}`.toLowerCase().includes(q)));
     gridEl.innerHTML = rows.map(item => {
       const isSel = selectedSet.has(item.name);
       const catCls = (item.categoryMeta && item.categoryMeta.accentClass) || '';
