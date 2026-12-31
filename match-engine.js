@@ -14081,8 +14081,7 @@ function playSimPitchMatchOn3d(options = {}) {
       skinColor: app.skinColor,
       hairColor: app.hairColor,
       isBald: Boolean(app.isBald),
-      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right',
-      traits: (p && Array.isArray(p.traits)) ? p.traits.slice() : []
+      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
     };
   });
 
@@ -14412,7 +14411,6 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].hairColor = inApp.hairColor;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
           appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
-          appList[slotIdx].traits = (inp && Array.isArray(inp.traits)) ? inp.traits.slice() : [];
         }
         if (Array.isArray(vfList) && vfList[slotIdx]) {
           vfList[slotIdx].number = inNum;
@@ -14421,7 +14419,6 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].hairColor = inApp.hairColor;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
           vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
-          vfList[slotIdx].traits = (inp && Array.isArray(inp.traits)) ? inp.traits.slice() : [];
         }
       }
       if (emitLog && typeof appendLiveCommentary === 'function') {
@@ -14590,18 +14587,7 @@ function playSimPitchMatchOn3d(options = {}) {
             `GOAL!! 追加点！${sideLabel} ${actor}がチャンスを確実に仕留めた！`
           ], seed);
         }
-        const goalActorP = resolveSimActorPlayer(e);
-        const gTr = (goalActorP && Array.isArray(goalActorP.traits)) ? goalActorP.traits : [];
-        let gSkillTag = '';
-        if (e.shotKind === 'long' && gTr.includes('ミドルシューター')) gSkillTag = '【ミドルシューター】';
-        else if (e.shotKind === 'header' && gTr.includes('空中戦の覇者')) gSkillTag = '【空中戦の覇者】';
-        else if (e.shotKind === 'volley' && gTr.includes('アクロバティックシュート')) gSkillTag = '【アクロバティックシュート】';
-        else if (e.shotKind === 'one_touch' && gTr.includes('ワンタッチシュート')) gSkillTag = '【ワンタッチシュート】';
-        else if (e.curved && gTr.includes('コントロールカーブ')) gSkillTag = '【コントロールカーブ】';
-        else if (e.shotKind === 'fk' && gTr.includes('高精度キッカー')) gSkillTag = '【高精度キッカー】';
-        else if (e.shotKind === 'pk' && gTr.includes('PKキッカー')) gSkillTag = '【PKキッカー】';
-        else if (gTr.includes('決定力の鬼')) gSkillTag = '【決定力の鬼】';
-        appendLiveCommentary(minLabel, gSkillTag ? `${gSkillTag} ${msg}` : msg, 'commentary-goal');
+        appendLiveCommentary(minLabel, msg, 'commentary-goal');
       } else if (e.type === 'post') {
         const isBar = e.hitPart === 'crossbar';
         const msg = isBar
@@ -14629,13 +14615,11 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       } else if (e.type === 'block') {
-        const blkP = resolveSimActorPlayer(e);
-        const blkTag = (blkP && Array.isArray(blkP.traits) && blkP.traits.includes('ブロッカー')) ? '【ブロッカー】 ' : '';
         const msg = pickTpl([
           `決死のシュートブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
           `体を投げ出した！ ${sideLabel} ${actor}が間一髪でシュートをブロック！`
         ], seed);
-        appendLiveCommentary(minLabel, `${blkTag}${msg}`, '');
+        appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.55 });
           playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.48 });
@@ -14652,10 +14636,7 @@ function playSimPitchMatchOn3d(options = {}) {
               `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
               `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
             ], seed);
-        const svP = resolveSimActorPlayer(e);
-        const svTr = (svP && Array.isArray(svP.traits)) ? svP.traits : [];
-        const svTag = svTr.includes('守護神の反射神経') ? '【守護神の反射神経】 ' : (svTr.includes('1対1の守護神') ? '【1対1の守護神】 ' : '');
-        appendLiveCommentary(minLabel, `${svTag}${msg}`, '');
+        appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.62 });
           playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.72 });
@@ -15229,15 +15210,18 @@ function playSimPitchMatchOn3d(options = {}) {
       const signFlip = isSecondHalfFrame ? -1 : 1;
       const b0 = curFrame.ball;
       const b1 = nextFrame.ball || b0;
+      const isKickReleaseStep = Boolean(curFrame.holderId != null && nextFrame.holderId == null);
       if (reusableVf.ball && b0) {
         const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
-        const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
+        const bAlpha = ballStepDist > 6.5 ? 0 : (isKickReleaseStep && ballStepDist > 1.0 ? Math.pow(alpha, 2.4) : alpha);
         const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
         const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
         const rawBz = Math.max(0, (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha);
         reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
+        reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !(isKickReleaseStep && alpha > 0.58));
+        reusableVf.ball.showTrail = false;
         reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
         reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
         reusableVf.ball.spin = (b0.length >= 4 && b0[3] != null) ? Number(b0[3]) : 0;
@@ -15248,6 +15232,7 @@ function playSimPitchMatchOn3d(options = {}) {
         reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
       }
       if (Array.isArray(curFrame.p)) {
+        const isStrikeAct = (a) => (a === 'kick' || a === 'long_kick' || a === 'curve_kick' || a === 'header' || a === 'volley' || a === 'acrobatic_volley' || a === 'chip' || a === 'power_long' || a === 'one_touch' || a === 'through_pass' || a === 'pinpoint_cross' || a === 'low_punt');
         const updateSide = (list, offset, metaList) => {
           if (!Array.isArray(list)) return;
           for (let i = 0; i < list.length; i++) {
@@ -15264,9 +15249,22 @@ function playSimPitchMatchOn3d(options = {}) {
               pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
               pObj.vx = pStepDist > 6.5 ? 0 : (((p1[0] - p0[0]) / dtStep) / pitchW) * 100 * signFlip;
               pObj.vy = pStepDist > 6.5 ? 0 : (((p1[1] - p0[1]) / dtStep) / pitchH) * 100 * signFlip;
-              pObj.faceX = (p0.length >= 5 && p0[3] != null) ? (p0[3] * signFlip) : null;
-              pObj.faceY = (p0.length >= 5 && p0[4] != null) ? (p0[4] * signFlip) : null;
-              pObj.act = p0[2] || 'idle';
+              const curAct = p0[2] || 'idle';
+              const nextAct = (p1 && p1[2]) ? p1[2] : 'idle';
+              const doWindup = !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5 && alpha > 0.12;
+              pObj.act = curAct;
+              pObj.preKickAct = doWindup ? nextAct : null;
+              pObj.preKickAlpha = doWindup ? Math.min(1, (alpha - 0.12) / 0.88) : 0;
+              if (p0.length >= 5 && p0[3] != null) {
+                pObj.faceX = p0[3] * signFlip;
+                pObj.faceY = p0[4] * signFlip;
+              } else if (doWindup && p1 && p1.length >= 5 && p1[3] != null) {
+                pObj.faceX = p1[3] * signFlip;
+                pObj.faceY = p1[4] * signFlip;
+              } else {
+                pObj.faceX = null;
+                pObj.faceY = null;
+              }
               const m = metaList && metaList[i];
               pObj.isActive = Boolean(m && curFrame.holderId === m.id);
             }

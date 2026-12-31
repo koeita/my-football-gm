@@ -933,15 +933,18 @@
         dribTargetY = clamp(p.y + (PITCH_H / 2 - p.y) * 0.16 + (rng() - 0.5) * 4, 4, PITCH_H - 4);
       }
       const isFeintAnim = p.actAnimTicks > 0 && (p.actAnimName === 'feint' || p.actAnimName === 'double_touch' || p.actAnimName === 'scissors');
-      const isIntAnim = p.actAnimTicks > 0 && p.actAnimName === 'intercept_stretch';
+      const isIntOrTrapAnim = p.actAnimTicks > 0 && (p.actAnimName === 'intercept_stretch' || p.actAnimName === 'trap');
       movePlayerToward(p, dribTargetX, dribTargetY, isFeintAnim ? 0.96 : (p.cutInTicks > 0 ? 0.90 : 0.84));
-      if (isFeintAnim || isIntAnim) {
+      if (isFeintAnim || isIntOrTrapAnim) {
         p.act = p.actAnimName;
       } else if (p.cutInTicks > 0 && !p.isGk) {
         p.act = 'cut_in';
       }
-      ball.x = p.x + (isHome ? 0.55 : -0.55);
-      ball.y = p.y;
+      const mvLen = Math.hypot(p.vx || 0, p.vy || 0);
+      const leadDx = mvLen > 0.25 ? (p.vx / mvLen) : (isHome ? 1 : -1);
+      const leadDy = mvLen > 0.25 ? (p.vy / mvLen) : 0;
+      ball.x = clamp(p.x + leadDx * 0.52, 0.5, PITCH_W - 0.5);
+      ball.y = clamp(p.y + leadDy * 0.52, 0.5, PITCH_H - 0.5);
       ball.z = 0;
       ball.vx = p.vx;
       ball.vy = p.vy;
@@ -1732,9 +1735,11 @@
           const hitPart = hitCrossbarEdge && !hitPostEdge ? 'crossbar' : 'post';
           const reboundDirX = isRightGoal ? -1 : 1;
           const postSideY = ball.y < PITCH_H / 2 ? -1 : 1;
-          ball.x = isRightGoal ? (PITCH_W - 0.08) : 0.08;
-          ball.y = clamp(ball.y, GOAL_Y_MIN - 0.4, GOAL_Y_MAX + 0.4);
-          ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.4, GOAL_H);
+          ball.x = isRightGoal ? PITCH_W : 0;
+          ball.y = hitPart === 'post'
+            ? (postSideY < 0 ? GOAL_Y_MIN : GOAL_Y_MAX)
+            : clamp(ball.y, GOAL_Y_MIN + 0.25, GOAL_Y_MAX - 0.25);
+          ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.35, GOAL_H - 0.12);
           ball.vx = reboundDirX * (9.0 + rng() * 5.5);
           ball.vy = postSideY * (3.5 + rng() * 5.0) * (rng() < 0.65 ? -1 : 1);
           ball.vz = hitPart === 'crossbar' ? (2.2 + rng() * 1.4) : (1.2 + rng() * 1.1);
@@ -2344,6 +2349,14 @@
               const isPassLike = (recvKind === 'pass' || recvKind === 'cutback' || recvKind === 'through' || recvKind === 'one_two_return' || recvKind === 'throw_in' || isAerialCross);
               if (isPassLike && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
                 stats[taker.side].passCompleted += 1;
+                if (!taker.isGk) {
+                  taker.act = 'trap';
+                  taker.actAnimName = 'trap';
+                  taker.actAnimTicks = 2;
+                  const trAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
+                  taker.faceX = Math.cos(trAng);
+                  taker.faceY = Math.sin(trAng);
+                }
                 if (!taker.isGk && (recvKind === 'cutback' || recvKind === 'one_two_return') && Math.abs(oppGx - taker.x) < 22) {
                   taker.oneTouchReadyTicks = 2;
                 } else if (!taker.isGk && recvKind === 'through' && Math.abs(oppGx - taker.x) < 34) {
@@ -2554,7 +2567,6 @@
         hairColor: app ? app.hairColor : undefined,
         isBald: app ? Boolean(app.isBald) : false,
         preferredFoot: (app && app.preferredFoot) ? app.preferredFoot : 'Right',
-        traits: (app && Array.isArray(app.traits)) ? app.traits.slice() : [],
         x,
         y,
         vx: (x - px) / dt,
@@ -2579,6 +2591,7 @@
         x: bx,
         y: by,
         z: Math.max(0, Number(f.ball[2]) || 0),
+        isHeld: f.holderId != null,
         vx: (bx - pbx) / dt,
         vy: (by - pby) / dt,
         spin: f.ball.length >= 4 && f.ball[3] != null ? Number(f.ball[3]) : 0,
