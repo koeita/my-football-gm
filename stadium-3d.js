@@ -3772,6 +3772,19 @@ const Stadium3DViewer = (() => {
     receivePulseMesh.visible = false;
     group.add(receivePulseMesh);
 
+    // ダイレクト接触（ヘディングクリア・ボレー・ブロック・GK弾き）の控えめな3Dインパクトリング
+    const touchSparkGeo = new THREE.RingGeometry(0.055, 0.095, 18);
+    const touchSparkMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const touchSparkMesh = new THREE.Mesh(touchSparkGeo, touchSparkMat);
+    touchSparkMesh.visible = false;
+    group.add(touchSparkMesh);
+
     // ゴール着弾ショックウェーブリング
     const goalWaveGeo = new THREE.RingGeometry(0.24, 0.42, 32);
     goalWaveGeo.rotateX(-Math.PI / 2);
@@ -3885,6 +3898,11 @@ const Stadium3DViewer = (() => {
       receivePulseMesh,
       receivePulseMat,
       receivePulseProgress: 1,
+      touchSparkMesh,
+      touchSparkMat,
+      touchSparkProgress: 1,
+      lastTouchNode: null,
+      lastTouchUntilTs: 0,
       goalWaveMesh,
       goalWaveMat,
       goalWaveProgress: 1,
@@ -4464,6 +4482,30 @@ const Stadium3DViewer = (() => {
         const wasActive = node.isActive;
         node.isActive = Boolean(item.isActive);
         node.isAssister = Boolean(item.isAssister);
+        const wasDirectTouch = Boolean(node.isDirectTouch);
+        node.isDirectTouch = Boolean(item.isDirectTouch);
+        if (node.isDirectTouch && !wasDirectTouch) {
+          const nowT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          match3d.lastTouchNode = node;
+          match3d.lastTouchUntilTs = nowT + 850;
+          if (match3d.receivePulseMesh && match3d.receivePulseMat) {
+            match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
+            match3d.receivePulseMesh.scale.set(1.05, 1.05, 1);
+            match3d.receivePulseMat.color.set(parseSafeColor(node.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#f1c40f'));
+            match3d.receivePulseMat.opacity = 0.86;
+            match3d.receivePulseMesh.visible = true;
+            match3d.receivePulseProgress = 0;
+          }
+          if (match3d.touchSparkMesh && match3d.touchSparkMat && frame.ball) {
+            const spW = pitchPctToWorldAllowGoal(frame.ball.x, frame.ball.y, false);
+            const spH = Math.max(0, Number(frame.ball.z) || 0);
+            match3d.touchSparkMesh.position.set(spW.x, b.y + 0.06 + spH, spW.z);
+            match3d.touchSparkMesh.scale.set(0.85, 0.85, 1);
+            match3d.touchSparkMat.opacity = 0.82;
+            match3d.touchSparkMesh.visible = true;
+            match3d.touchSparkProgress = 0;
+          }
+        }
         if (node.isActive && !wasActive && match3d.receivePulseMesh && match3d.receivePulseMat) {
           match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
           match3d.receivePulseMesh.scale.set(1, 1, 1);
@@ -5611,7 +5653,7 @@ const Stadium3DViewer = (() => {
             targetLeftKnee = 0.65 * jumpArc; targetRightKnee = 0.56 * jumpArc;
             targetLeftArm = -0.20 + snap * 0.48; targetRightArm = -0.20 + snap * 0.48;
             targetLeftArmZ = -1.08 * jumpArc - 0.18; targetRightArmZ = 1.08 * jumpArc + 0.18;
-            targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = 0.26 * jumpArc;
+            targetLeftElbow = -0.88; targetRightElbow = -0.88; hopY = 0.18 * jumpArc;
           } else if (act === 'volley') {
             const vP = Math.min(1, (n._kickElapsed || 0) / 0.44);
             n._kickElapsed = (n._kickElapsed || 0) + safeDt;
@@ -6463,7 +6505,10 @@ const Stadium3DViewer = (() => {
     const celPlateNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
       ? match3d._celScorerNode
       : null;
-    const plateNode = celPlateNode || activeHolderNode || rawActiveNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+    const recentTouchNode = (match3d.lastTouchNode && ts < (match3d.lastTouchUntilTs || 0) && match3d.lastTouchNode.group && match3d.lastTouchNode.group.visible)
+      ? match3d.lastTouchNode
+      : null;
+    const plateNode = celPlateNode || activeHolderNode || rawActiveNode || recentTouchNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
     if (plateNode && !match3d.pkActive && plateNode.group && plateNode.group.visible && (plateNode.name || plateNode.number)) {
       activeLabeledNode = plateNode;
       const tHex = parseSafeColor(plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#2ecc71');
@@ -6474,7 +6519,7 @@ const Stadium3DViewer = (() => {
 
     // 自チーム全員ラベルは表示せず、ボール保持者（および得点者）の1人だけを表示
 
-    // パス受信時の足元波紋リング更新
+    // パス受信・ダイレクト接触時の足元波紋リング更新
     if (match3d.receivePulseMesh && match3d.receivePulseMat && match3d.receivePulseProgress < 1) {
       match3d.receivePulseProgress = Math.min(1, match3d.receivePulseProgress + dt / 0.44);
       const rp = match3d.receivePulseProgress;
@@ -6482,6 +6527,18 @@ const Stadium3DViewer = (() => {
       match3d.receivePulseMesh.scale.set(sc, sc, 1);
       match3d.receivePulseMat.opacity = (1 - rp) * 0.72;
       if (rp >= 1) match3d.receivePulseMesh.visible = false;
+    }
+    // ボール接触点インパクトリング更新（カメラ方向を向いて0.20秒でフェード）
+    if (match3d.touchSparkMesh && match3d.touchSparkMat && match3d.touchSparkProgress < 1) {
+      match3d.touchSparkProgress = Math.min(1, match3d.touchSparkProgress + dt / 0.20);
+      const sp = match3d.touchSparkProgress;
+      const sc = 0.85 + sp * 1.45;
+      match3d.touchSparkMesh.scale.set(sc, sc, 1);
+      if (camera && match3d.touchSparkMesh.quaternion) {
+        match3d.touchSparkMesh.quaternion.copy(camera.quaternion);
+      }
+      match3d.touchSparkMat.opacity = (1 - sp) * 0.78;
+      if (sp >= 1) match3d.touchSparkMesh.visible = false;
     }
 
     // ゴール着弾ショックウェーブ更新

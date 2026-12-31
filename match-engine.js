@@ -15333,6 +15333,7 @@ function playSimPitchMatchOn3d(options = {}) {
         reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
         reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !isKickReleaseStep);
         reusableVf.ball.isTeleport = isBallTeleport;
+        reusableVf.ball.touchId = curFrame.touchId || null;
         reusableVf.ball.showTrail = false;
         reusableVf.ball.vx = isBallTeleport ? 0 : (instVx / pitchW) * 100 * signFlip;
         reusableVf.ball.vy = isBallTeleport ? 0 : (instVy / pitchH) * 100 * signFlip;
@@ -15389,6 +15390,7 @@ function playSimPitchMatchOn3d(options = {}) {
                 pObj.faceY = null;
               }
               pObj.isActive = Boolean(m && curFrame.holderId === m.id && !isKickReleaseStep);
+              pObj.isDirectTouch = Boolean(m && curFrame.touchId != null && curFrame.touchId === m.id);
             }
           }
         };
