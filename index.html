@@ -2305,6 +2305,7 @@
       <div class="gm-prop-mode-tabs" id="gm-prop-mode-tabs" role="tablist" aria-label="提案種別">
         <button type="button" class="gm-prop-mode-tab is-active" data-prop-mode="lineup" id="gm-prop-tab-lineup" role="tab" aria-selected="true">選手起用</button>
         <button type="button" class="gm-prop-mode-tab" data-prop-mode="tactics" id="gm-prop-tab-tactics" role="tab" aria-selected="false">戦術・陣形</button>
+        <button type="button" class="gm-prop-mode-tab" data-prop-mode="rotation" id="gm-prop-tab-rotation" role="tab" aria-selected="false">ローテーション</button>
       </div>
 
       <div class="info-popup-body gm-prop-body" id="gm-prop-scroll-body">
@@ -2394,6 +2395,30 @@
 
           <div class="gm-prop-section-head">判断材料</div>
           <div class="gm-prop-factors" id="gm-prop-tactics-factors"></div>
+        </div>
+
+        <div class="gm-prop-panel hidden" id="gm-prop-panel-rotation" role="tabpanel" aria-labelledby="gm-prop-tab-rotation">
+          <div class="gm-prop-section-head">ローテーション強度</div>
+          <div class="gm-prop-stance-list" id="gm-prop-rotation-intensity-group" role="radiogroup" aria-label="ローテーション強度">
+            <button type="button" class="gm-prop-stance-btn is-active" data-rotation-intensity="light">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">軽度（2〜3名休養）</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-rotation-fit="light">主力ケア</span>
+            </button>
+            <button type="button" class="gm-prop-stance-btn" data-rotation-intensity="heavy">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">積極（4〜5名＋控えGK）</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-rotation-fit="heavy">大幅休養</span>
+            </button>
+          </div>
+
+          <div class="gm-prop-section-head">入替プレビュー</div>
+          <div class="gm-prop-rot-list" id="gm-prop-rotation-preview"></div>
+
+          <div class="gm-prop-section-head">判断材料</div>
+          <div class="gm-prop-factors" id="gm-prop-rotation-factors"></div>
         </div>
       </div>
 

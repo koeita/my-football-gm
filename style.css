@@ -9736,6 +9736,35 @@ body.is-tactical-dragging .bench-sub-item * {
     margin-left: 0 !important;
     font-size: 9.5px !important;
     line-height: 13px !important;
+    white-space: nowrap !important;
+  }
+
+  .roster-table td.col-name .roster-status-inline.is-loan-out {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    flex-shrink: 0 !important;
+    overflow: visible !important;
+  }
+
+  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-emblem {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .roster-table td.col-name .roster-status-inline.is-loan-out {
+    font-size: 9.5px !important;
+    gap: 2px !important;
+    margin-left: 2px !important;
+  }
+
+  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-emblem {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .roster-table td.col-name .roster-status-inline.is-loan-out .loan-out-dest {
+    display: none !important;
   }
 
   /* モバイル：選手一覧アクション列をコンパクトな横一列配置に統一 */
@@ -30426,10 +30455,15 @@ button.hof-record-name {
 
 .roster-panel-title-wrap {
   display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
   min-width: 0;
+}
+
+.roster-panel-title-wrap .panel-title {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .roster-total-count {
@@ -33444,6 +33478,56 @@ button.hof-record-name {
   color: #f39c12;
 }
 
+.roster-status-inline.is-loan-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  color: var(--accent-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.roster-status-inline.is-loan-out .loan-out-arrow {
+  flex-shrink: 0;
+  color: var(--accent-gold);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.roster-status-inline.is-loan-out .loan-out-emblem {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.roster-status-inline.is-loan-out .loan-out-dest {
+  color: var(--text-muted);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.roster-status-inline.is-loan-in {
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-table tbody tr.row-loan-out {
+  opacity: 0.72;
+}
+
+.roster-table tbody tr.row-loan-out:hover {
+  opacity: 0.94;
+}
+
 .roster-status-inline.is-retire-considering {
   color: #f59e0b;
 }
@@ -34607,7 +34691,7 @@ button.hof-record-name {
 .gm-prop-mode-tabs {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: #1a1d20;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 0 12px;
@@ -54675,4 +54759,167 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     min-height: calc(100dvh - var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px))) !important;
     max-height: calc(100dvh - var(--header-total-h, calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px))) !important;
   }
+}
+
+/* D-2: GM提案モーダル ローテーション入替プレビュー（選手起用タブ準拠・フラット対比行） */
+.gm-prop-rot-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-rot-cols-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-rot-col-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.gm-prop-rot-col-label.is-out {
+  color: #f87171;
+}
+
+.gm-prop-rot-col-label.is-in {
+  color: var(--accent-green);
+}
+
+.gm-prop-rot-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-rot-pair:last-child {
+  border-bottom: none;
+}
+
+.gm-prop-rot-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gm-prop-rot-cell .gm-prop-player-avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.gm-prop-rot-cell .gm-prop-player-name {
+  font-size: 12px;
+}
+
+.gm-prop-rot-cell .gm-prop-player-sub {
+  font-size: 10.5px;
+  gap: 4px;
+}
+
+.gm-prop-rot-cell .gm-prop-player-metrics {
+  font-size: 10px;
+}
+
+.gm-prop-rot-arrow {
+  text-align: center;
+  color: var(--accent-green);
+  font-weight: 800;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.gm-prop-rot-arrow.is-vs {
+  color: var(--accent-gold);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.gm-prop-rot-cell.is-clickable {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  padding: 4px 4px;
+  margin: -4px -4px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color 0.14s ease;
+}
+
+.gm-prop-rot-cell.is-clickable:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.gm-consult-swap-list {
+  width: 100%;
+}
+
+.gm-consult-player-card-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-consult-player-card-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.gm-consult-player-card-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
+  margin: -4px -2px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: background-color 0.14s ease;
+}
+
+.gm-consult-player-card-btn:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+#gm-modal-overlay .gm-prop-player-metrics span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#gm-modal-overlay .form-arrow-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.gm-prop-rot-empty {
+  padding: 12px 2px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
