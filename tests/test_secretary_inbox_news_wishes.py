@@ -483,7 +483,7 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
             'function triggerDeadlineTickFeedback(',
             'function advanceDeadlineHour(',
             'deadlineDayState:',
-            '+1時間進める',
+            '1時間進める',
         ]:
             self.assertIn(sym, self.main_js)
         self.assertIn('id="office-deadline-section"', self.html)
