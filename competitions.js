@@ -934,13 +934,19 @@ function selectPkKickerPool(club) {
     const ment = p.mentality || (pAttrs ? pAttrs.stamina : ovr);
     const posBias = isGk ? -25 : ((pos === 'CF' || pos === 'ST' || pos === 'AM' || pos === 'LW' || pos === 'RW') ? 8 : (pos === 'CM' || pos === 'DM' || pos === 'LM' || pos === 'RM' ? 3 : -2));
     const isDesignated = designatedPkId && p.id && String(p.id) === designatedPkId;
+    const pTraits = Array.isArray(p.traits) ? p.traits : [];
+    const hasPkSpec = pTraits.includes('PKキッカー');
+    const hasCalm = pTraits.includes('冷静沈着');
+    const traitPkBonus = (hasPkSpec ? 8 : 0) + (hasCalm ? 4 : 0);
     return {
       id: p.id || `${club.id}_${p.name}`,
       name: p.name || '選手',
       pos,
       squadNumber: p.squadNumber || null,
-      pkSkill: ovr * 0.55 + atk * 0.30 + ment * 0.15 + posBias + (isDesignated ? 3 : 0),
-      sortScore: (isDesignated ? 10000 : 0) + atk * 0.65 + ovr * 0.35 + posBias * 2
+      hasPkSpec,
+      hasCalm,
+      pkSkill: ovr * 0.55 + atk * 0.30 + ment * 0.15 + posBias + (isDesignated ? 3 : 0) + traitPkBonus,
+      sortScore: (isDesignated ? 10000 : 0) + (hasPkSpec ? 25 : 0) + (hasCalm ? 8 : 0) + atk * 0.65 + ovr * 0.35 + posBias * 2
     };
   }).sort((a, b) => b.sortScore - a.sortScore);
   return scored.slice(0, Math.min(11, scored.length));
@@ -953,7 +959,10 @@ function getClubGkPkRating(club) {
   const gks = club.players.filter(p => p && !p.isRetired && (p.primaryPosition || p.pos) === 'GK');
   const starterGk = gks.find(p => p.isStarter) || gks[0];
   if (!starterGk) return getClubMatchPowerForSim(club);
-  return typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(starterGk) : (starterGk.ovr || 72);
+  const baseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(starterGk) : (starterGk.ovr || 72);
+  const gkTraits = Array.isArray(starterGk.traits) ? starterGk.traits : [];
+  const gkTraitBonus = (gkTraits.includes('PKストッパー') ? 9 : 0) + (gkTraits.includes('守護神の反射神経') ? 4 : 0) + (gkTraits.includes('冷静沈着') ? 2 : 0);
+  return baseOvr + gkTraitBonus;
 }
 
 function simulatePenaltyShootout(homeClub, awayClub) {
@@ -1007,7 +1016,9 @@ function simulatePenaltyShootout(homeClub, awayClub) {
       pressureTag = 'MATCH POINT';
     }
 
-    const successProb = Math.max(0.58, Math.min(0.89, (basePkRate + skillDiff) * orderMult * pressureMult));
+    const calmPressureMult = (kicker && kicker.hasCalm && pressureMult < 1.0) ? (1.0 - (1.0 - pressureMult) * 0.45) : pressureMult;
+    const pkTraitRateAdd = (kicker && kicker.hasPkSpec ? 0.04 : 0) + (kicker && kicker.hasCalm ? 0.02 : 0);
+    const successProb = Math.max(0.54, Math.min(0.92, (basePkRate + skillDiff + pkTraitRateAdd) * orderMult * calmPressureMult));
     const scored = Math.random() < successProb;
     const outcome = scored ? 'goal' : (Math.random() < savedShareOnMiss ? 'saved' : 'missed');
 

@@ -1354,24 +1354,89 @@ function getPositionOvrWeights(pos) {
 }
 
 /**
- * 6大能力（決定力・ドリブル・パス・スピード・守備・スタミナ）から試合エンジン用の攻撃・守備・スタミナ評価を算出
+ * ポジション別の6能力ベース攻撃貢献ウェイト（各行合計 1.00）
  */
-function getPlayerAttackEval(p) {
-  const a = getPlayerFiveAttributes(p);
-  return a.finishing * 0.36 + a.dribbling * 0.24 + a.passing * 0.22 + a.pace * 0.18;
+const POSITION_ATK_WEIGHTS = {
+  GK:  { finishing: 0.00, dribbling: 0.04, passing: 0.72, pace: 0.12, defending: 0.10, stamina: 0.02 },
+  CB:  { finishing: 0.10, dribbling: 0.10, passing: 0.46, pace: 0.24, defending: 0.04, stamina: 0.06 },
+  LB:  { finishing: 0.06, dribbling: 0.22, passing: 0.30, pace: 0.32, defending: 0.00, stamina: 0.10 },
+  RB:  { finishing: 0.06, dribbling: 0.22, passing: 0.30, pace: 0.32, defending: 0.00, stamina: 0.10 },
+  SB:  { finishing: 0.06, dribbling: 0.22, passing: 0.30, pace: 0.32, defending: 0.00, stamina: 0.10 },
+  LWB: { finishing: 0.06, dribbling: 0.24, passing: 0.30, pace: 0.30, defending: 0.00, stamina: 0.10 },
+  RWB: { finishing: 0.06, dribbling: 0.24, passing: 0.30, pace: 0.30, defending: 0.00, stamina: 0.10 },
+  DM:  { finishing: 0.08, dribbling: 0.18, passing: 0.50, pace: 0.14, defending: 0.04, stamina: 0.06 },
+  CM:  { finishing: 0.14, dribbling: 0.24, passing: 0.42, pace: 0.14, defending: 0.00, stamina: 0.06 },
+  LM:  { finishing: 0.14, dribbling: 0.28, passing: 0.26, pace: 0.26, defending: 0.00, stamina: 0.06 },
+  RM:  { finishing: 0.14, dribbling: 0.28, passing: 0.26, pace: 0.26, defending: 0.00, stamina: 0.06 },
+  SM:  { finishing: 0.14, dribbling: 0.28, passing: 0.26, pace: 0.26, defending: 0.00, stamina: 0.06 },
+  AM:  { finishing: 0.22, dribbling: 0.28, passing: 0.36, pace: 0.12, defending: 0.00, stamina: 0.02 },
+  LW:  { finishing: 0.18, dribbling: 0.34, passing: 0.18, pace: 0.28, defending: 0.00, stamina: 0.02 },
+  RW:  { finishing: 0.18, dribbling: 0.34, passing: 0.18, pace: 0.28, defending: 0.00, stamina: 0.02 },
+  WG:  { finishing: 0.18, dribbling: 0.34, passing: 0.18, pace: 0.28, defending: 0.00, stamina: 0.02 },
+  CF:  { finishing: 0.48, dribbling: 0.16, passing: 0.10, pace: 0.24, defending: 0.00, stamina: 0.02 },
+  ST:  { finishing: 0.48, dribbling: 0.16, passing: 0.10, pace: 0.24, defending: 0.00, stamina: 0.02 }
+};
+
+/**
+ * ポジション別の6能力ベース守備貢献ウェイト（各行合計 1.00）
+ */
+const POSITION_DEF_WEIGHTS = {
+  GK:  { finishing: 0.00, dribbling: 0.00, passing: 0.08, pace: 0.04, defending: 0.88, stamina: 0.00 },
+  CB:  { finishing: 0.00, dribbling: 0.00, passing: 0.06, pace: 0.16, defending: 0.72, stamina: 0.06 },
+  LB:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.58, stamina: 0.14 },
+  RB:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.58, stamina: 0.14 },
+  SB:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.58, stamina: 0.14 },
+  LWB: { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.56, stamina: 0.16 },
+  RWB: { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.56, stamina: 0.16 },
+  DM:  { finishing: 0.00, dribbling: 0.00, passing: 0.08, pace: 0.12, defending: 0.64, stamina: 0.16 },
+  CM:  { finishing: 0.00, dribbling: 0.00, passing: 0.08, pace: 0.14, defending: 0.54, stamina: 0.24 },
+  LM:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.44, stamina: 0.28 },
+  RM:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.44, stamina: 0.28 },
+  SM:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.44, stamina: 0.28 },
+  AM:  { finishing: 0.00, dribbling: 0.00, passing: 0.06, pace: 0.22, defending: 0.42, stamina: 0.30 },
+  LW:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.26, defending: 0.40, stamina: 0.30 },
+  RW:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.26, defending: 0.40, stamina: 0.30 },
+  WG:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.26, defending: 0.40, stamina: 0.30 },
+  CF:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.42, stamina: 0.30 },
+  ST:  { finishing: 0.00, dribbling: 0.00, passing: 0.04, pace: 0.24, defending: 0.42, stamina: 0.30 }
+};
+
+function getPositionAtkWeights(pos) {
+  return POSITION_ATK_WEIGHTS[pos] || POSITION_ATK_WEIGHTS.CM;
 }
 
-function getPlayerDefenseEval(p) {
-  const a = getPlayerFiveAttributes(p);
-  const pos = (p && (p.primaryPosition || p.preferredPosition || p.position || p.pos)) || 'CM';
-  if (pos === 'GK') {
-    return a.defending * 0.88 + a.passing * 0.08 + a.pace * 0.04;
-  }
-  return a.defending * 0.72 + a.pace * 0.16 + a.stamina * 0.12;
+function getPositionDefWeights(pos) {
+  return POSITION_DEF_WEIGHTS[pos] || POSITION_DEF_WEIGHTS.CM;
 }
 
-function getPlayerStaminaVal(p) {
-  const a = getPlayerFiveAttributes(p);
+function _evalWeightedSixAttrs(attrs, weights) {
+  return (
+    (attrs.finishing || 50) * (weights.finishing || 0) +
+    (attrs.dribbling || 50) * (weights.dribbling || 0) +
+    (attrs.passing || 50) * (weights.passing || 0) +
+    (attrs.pace || 50) * (weights.pace || 0) +
+    (attrs.defending || 50) * (weights.defending || 0) +
+    (attrs.stamina || 50) * (weights.stamina || 0)
+  );
+}
+
+/**
+ * 6大能力（決定力・ドリブル・パス・スピード・守備・スタミナ）と配置ポジションから攻撃・守備・スタミナ評価を算出
+ */
+function getPlayerAttackEval(p, slotOverride = null, attrsOverride = null) {
+  const a = attrsOverride || getPlayerFiveAttributes(p);
+  const slot = slotOverride || (p && (p.assignedPos || p.primaryPosition || p.preferredPosition || p.position || p.pos)) || 'CM';
+  return _evalWeightedSixAttrs(a, getPositionAtkWeights(slot));
+}
+
+function getPlayerDefenseEval(p, slotOverride = null, attrsOverride = null) {
+  const a = attrsOverride || getPlayerFiveAttributes(p);
+  const slot = slotOverride || (p && (p.assignedPos || p.primaryPosition || p.preferredPosition || p.position || p.pos)) || 'CM';
+  return _evalWeightedSixAttrs(a, getPositionDefWeights(slot));
+}
+
+function getPlayerStaminaVal(p, attrsOverride = null) {
+  const a = attrsOverride || getPlayerFiveAttributes(p);
   return a.stamina;
 }
 
@@ -2128,81 +2193,777 @@ function generatePlayerHeight(pos) {
 }
 
 /**
- * 選手特徴の定性的効果定義（数値の上昇幅は表示しない）
+ * 選手特徴カテゴリ定義（7カテゴリ）
  */
-const PLAYER_TRAIT_DEFINITIONS = {
-  '万能ユーティリティ': '本適性以外のポジションに配置された際の能力低下を緩和します。',
-  '両足のスペシャリスト': '左右の足による精度差がなく、逆サイド配置時の適応力と決定力・パス精度を高めます。',
-  '空中戦の覇者': 'ハイボールやクロスに対する競り合いに強く、前線・最終ラインの空中戦能力を高めます。',
-  'スピードスター': '爆発的な加速力と突破力で、カウンターやワイドアタック時の攻撃力を引き上げます。',
-  '高精度キッカー': '正確無比なキックとパス精度で、攻撃の組み立てとチャンス創出に貢献します。',
-  'チャンスメイカー': '決定的なパスやドリブル突破で味方の得点機を演出し、チームの攻撃力を高めます。',
-  '決定力の鬼': 'ゴール前での高いシュート精度により、得点期待値と決定力を引き上げます。',
-  'ラインブレイカー': 'DFラインの背後へ抜け出す動きに優れ、前線での得点機会とカウンター時の脅威を高めます。',
-  '鉄壁の対人守備': '1対1のデュエルと粘り強いマークで、相手の攻撃を封じ込め守備を安定させます。',
-  '守護神の反射神経': '鋭い反応速度によるビッグセーブで失点を防ぎ、ゴール前の守備力を高めます。',
-  '無尽蔵のスタミナ': '豊富な運動量とタフネスにより、試合出場による疲労の蓄積を軽減します。',
-  'ビルドアップの起点': '後方・中盤からの落ち着いた配球でプレスを回避し、ポゼッション時の攻守を安定させます。',
-  '戦術理解度◎': '戦術やフォーメーションへの適応力が高く、試合での攻守両面の連携を底上げします。',
-  'ハードワーカー': '攻守の切り替えと献身的なプレスで、チームの守備強度とプレッシング性能を高めます。',
-  '冷静沈着': 'プレッシャーのかかる場面でも実力を安定して発揮し、攻守のパフォーマンスを支えます。'
+const PLAYER_TRAIT_CATEGORIES = {
+  shooting:  { key: 'shooting',  label: 'シュート',       accentClass: 'is-cat-shooting' },
+  dribbling: { key: 'dribbling', label: 'ドリブル・突破', accentClass: 'is-cat-dribbling' },
+  passing:   { key: 'passing',   label: 'パス・SP',       accentClass: 'is-cat-passing' },
+  defending: { key: 'defending', label: '守備・デュエル', accentClass: 'is-cat-defending' },
+  gk:        { key: 'gk',        label: 'GK専用',         accentClass: 'is-cat-gk' },
+  physical:  { key: 'physical',  label: 'フィジカル・適性', accentClass: 'is-cat-physical' },
+  mental:    { key: 'mental',    label: 'メンタル・状況', accentClass: 'is-cat-mental' }
 };
 
+const TRAIT_STAT_LABELS_JA = {
+  finishing: '決定力',
+  dribbling: 'ドリブル',
+  passing:   'パス',
+  pace:      '走力',
+  defending: '守備',
+  stamina:   'スタミナ'
+};
+
+const TRAIT_STAT_BUFF_CAP = 12;
+const PLAYER_TRAIT_SYSTEM_VERSION = 2;
+
+/**
+ * 構造化・選手特徴（スキル）カタログ（UI説明・実効6能力バフ・試合補正の単一ソース）
+ */
+const PLAYER_TRAIT_CATALOG = {
+  '決定力の鬼': {
+    category: 'shooting',
+    condition: '常時',
+    description: 'ゴール前での高いシュート精度により、決定力を大きく引き上げて枠内決定率を高める。',
+    statBuffs: { finishing: 5 },
+    matchMods: { shotAccuracyBonus: 0.04 }
+  },
+  'ラインブレイカー': {
+    category: 'shooting',
+    condition: 'FW・AM配置時（戦術「カウンター」選択時はさらに強化）',
+    description: 'DFラインの背後へ抜け出す動きに優れ、前線での得点機会を増やす。チーム戦術に「カウンター」を選択すると裏抜けの威力がさらに高まる。',
+    slotBuffs: { FW: { finishing: 3, pace: 4 }, AM: { finishing: 3, pace: 4 } },
+    tacticBuffs: { counter: { pace: 3, finishing: 1 } },
+    matchMods: { breakawayBonus: 0.05 }
+  },
+  '空中戦の覇者': {
+    category: 'shooting',
+    condition: 'FW・CB・GK配置時（戦術「ワイドアタック」選択時はFW強化）',
+    description: 'ハイボールやクロスに対する競り合いに強く、前線のヘディング得点力と最終ライン・GKの空中対応力を高める。',
+    slotBuffs: { FW: { finishing: 4 }, CB: { defending: 4 }, GK: { defending: 3 } },
+    tacticBuffs: { wingplay: { finishing: 2 } },
+    matchMods: { headerBonus: 0.14 }
+  },
+  'スピードスター': {
+    category: 'dribbling',
+    condition: '常時（戦術「カウンター」「ワイドアタック」選択時はさらに強化）',
+    description: '爆発的な加速力と突破力で試合中の走行スピードを引き上げる。チーム戦術「カウンター」または「ワイドアタック」選択時に真価を発揮する。',
+    statBuffs: { pace: 5, dribbling: 2 },
+    tacticBuffs: { counter: { pace: 3 }, wingplay: { pace: 3 } },
+    matchMods: { sprintSpeedBonus: 0.04 }
+  },
+  'チャンスメイカー': {
+    category: 'passing',
+    condition: '常時',
+    description: '決定的なパスやドリブル突破で味方の得点機を演出し、攻撃の創造性を高める。',
+    statBuffs: { passing: 4, dribbling: 3 },
+    matchMods: { throughPassBonus: 0.04 }
+  },
+  '高精度キッカー': {
+    category: 'passing',
+    condition: '常時',
+    description: '正確無比なキック精度を備え、流れの中での配球に加えて直接FKやコーナーキックの精度を高める。',
+    statBuffs: { passing: 4, finishing: 2 },
+    matchMods: { freeKickBonus: 0.08, crossBonus: 0.05 }
+  },
+  'ビルドアップの起点': {
+    category: 'passing',
+    condition: '常時（戦術「ポゼッション」選択時はさらに強化）',
+    description: '後方・中盤からの落ち着いた配球でプレスを回避する。チーム戦術に「ポゼッション」を選択すると組み立ての安定感がさらに増す。',
+    statBuffs: { passing: 4, defending: 2 },
+    tacticBuffs: { possession: { passing: 3, dribbling: 2 } },
+    matchMods: { pressResistBonus: 0.04 }
+  },
+  '鉄壁の対人守備': {
+    category: 'defending',
+    condition: '常時',
+    description: '1対1のデュエルと粘り強いマークで相手の突破を封じ込め、守備ラインを安定させる。',
+    statBuffs: { defending: 5 },
+    matchMods: { tackleBonus: 0.05 }
+  },
+  '守護神の反射神経': {
+    category: 'gk',
+    condition: 'GK配置時',
+    description: '鋭い反応速度によるビッグセーブで失点を防ぎ、ゴール前の守備力を大きく高める。',
+    slotBuffs: { GK: { defending: 6 } },
+    matchMods: { gkSaveBonus: 0.05 }
+  },
+  '万能ユーティリティ': {
+    category: 'physical',
+    condition: '本適性以外のポジション配置時',
+    description: '本適性以外のポジションに配置された際の能力低下を大きく緩和し、複数ポジションを高水準でこなす。',
+    matchMods: { utilityFitBonus: true }
+  },
+  '両足のスペシャリスト': {
+    category: 'physical',
+    condition: '常時（逆サイド配置時は適性低下も緩和）',
+    description: '左右の足による精度差がなく、逆サイド配置時の適応力とシュート・パス精度を高める。',
+    statBuffs: { finishing: 2, passing: 2 },
+    matchMods: { bothFootBonus: true }
+  },
+  '無尽蔵のスタミナ': {
+    category: 'physical',
+    condition: '常時',
+    description: '豊富な運動量とタフネスにより、試合出場による疲労の蓄積を大きく軽減し怪我リスクも抑える。',
+    statBuffs: { stamina: 6 },
+    matchMods: { fatigueMult: 0.80, injuryRiskDelta: -6 }
+  },
+  'ハードワーカー': {
+    category: 'physical',
+    condition: '常時（戦術「ゲーゲンプレス」選択時はさらに強化）',
+    description: '攻守の切り替えと献身的なプレスで守備強度を引き上げる。チーム戦術「ゲーゲンプレス」選択時にハイプレス性能が大きく向上する。',
+    statBuffs: { defending: 3, stamina: 4 },
+    tacticBuffs: { gegenpress: { defending: 3, pace: 2 } },
+    matchMods: { pressIntensityBonus: 0.04 }
+  },
+  '戦術理解度◎': {
+    category: 'mental',
+    condition: '常時',
+    description: '戦術やフォーメーションへの適応力が高く、攻守両面のポジショニングと連携を底上げする。',
+    statBuffs: { passing: 2, defending: 2 },
+    matchMods: { tacticalSynergyBonus: 0.025 }
+  },
+  '冷静沈着': {
+    category: 'mental',
+    condition: '常時（準決勝・決勝・欧州CL戦／PK時はさらに強化）',
+    description: 'プレッシャーのかかる準決勝・決勝・欧州CL戦やPK戦でも動じず、安定した判断力と決定力を発揮する。',
+    statBuffs: { finishing: 2, passing: 2 },
+    conditionBuffs: { bigMatch: { finishing: 2, dribbling: 2, passing: 2, pace: 1, defending: 2, stamina: 1 } },
+    matchMods: { pkSuccessBonus: 0.05 }
+  },
+  // --- 新規追加23種（全38種体系） ---
+  'ワンタッチシュート': {
+    category: 'shooting',
+    condition: 'FW・AM配置時',
+    description: 'クロスや折り返しをトラップせずダイレクトで正確に枠へ叩き込み、決定機を逃さない。',
+    slotBuffs: { FW: { finishing: 3 }, AM: { finishing: 3 } },
+    matchMods: { oneTouchBonus: 0.08 }
+  },
+  'ミドルシューター': {
+    category: 'shooting',
+    condition: '常時',
+    description: 'ペナルティエリア外から強烈なミドルシュートを放ち、引いた守備ブロックをこじ開ける。',
+    statBuffs: { finishing: 3, passing: 1 },
+    matchMods: { longShotBonus: 0.12 }
+  },
+  'コントロールカーブ': {
+    category: 'shooting',
+    condition: '常時',
+    description: 'ファーサイドへ大きく曲げて落とすコントロールシュートを得意とし、角度のない位置からも得点を狙う。',
+    statBuffs: { finishing: 3, dribbling: 2 },
+    matchMods: { curveShotBonus: 0.08 }
+  },
+  'アクロバティックシュート': {
+    category: 'shooting',
+    condition: 'FW・AM配置時',
+    description: '体勢を崩した場面や浮き球でもボレーやダイビングで強引に枠へ飛ばす高い身体能力を備える。',
+    slotBuffs: { FW: { finishing: 3, dribbling: 1 }, AM: { finishing: 3, dribbling: 1 } },
+    matchMods: { acrobaticBonus: 0.10 }
+  },
+  'ダブルタッチ': {
+    category: 'dribbling',
+    condition: '常時',
+    description: '素早い左右の足捌きで正面のDFを一瞬でかわし、密集地帯でも前へ運ぶ力を持つ。',
+    statBuffs: { dribbling: 5 },
+    matchMods: { feintBonus: 0.07 }
+  },
+  'カットインマスター': {
+    category: 'dribbling',
+    condition: 'WG・SH・AM配置時（戦術「ワイドアタック」選択時はさらに強化）',
+    description: 'サイドから中央へ鋭く切れ込むカットインドリブルで守備を崩し、シュートやラストパスへ繋げる。',
+    slotBuffs: { LW: { dribbling: 4, finishing: 3 }, RW: { dribbling: 4, finishing: 3 }, WG: { dribbling: 4, finishing: 3 }, LM: { dribbling: 4, finishing: 3 }, RM: { dribbling: 4, finishing: 3 }, SM: { dribbling: 4, finishing: 3 }, AM: { dribbling: 4, finishing: 3 } },
+    tacticBuffs: { wingplay: { dribbling: 2 } },
+    matchMods: { cutInBonus: 0.08 }
+  },
+  'シザース突破': {
+    category: 'dribbling',
+    condition: '常時',
+    description: '鋭いシザースフェイントから一気に縦へ加速し、1対1の局面で相手DFを振り切る。',
+    statBuffs: { dribbling: 4, pace: 3 },
+    matchMods: { feintBonus: 0.05, sprintSpeedBonus: 0.02 }
+  },
+  'マリーシア': {
+    category: 'dribbling',
+    condition: '常時',
+    description: '巧みなボディコンタクトと駆け引きで相手DFのファウルを誘い、危険な位置のFKやPKを引き出す。',
+    statBuffs: { dribbling: 2, finishing: 1 },
+    matchMods: { foulDrawBonus: 0.10 }
+  },
+  'スルーパス': {
+    category: 'passing',
+    condition: '常時（戦術「カウンター」「ポゼッション」選択時はさらに強化）',
+    description: 'DFラインのわずかな隙間を通すキラーパスで、前線選手の決定機を幾度も演出する。',
+    statBuffs: { passing: 5 },
+    tacticBuffs: { counter: { passing: 2 }, possession: { passing: 2 } },
+    matchMods: { throughPassBonus: 0.08 }
+  },
+  'ピンポイントクロス': {
+    category: 'passing',
+    condition: 'WG・SH・SB配置時（戦術「ワイドアタック」選択時はさらに強化）',
+    description: 'サイドから味方FWの頭や足元へピンポイントに合わせる高精度クロスを供給する。',
+    slotBuffs: { LW: { passing: 5 }, RW: { passing: 5 }, WG: { passing: 5 }, LM: { passing: 5 }, RM: { passing: 5 }, SM: { passing: 5 }, LB: { passing: 5 }, RB: { passing: 5 }, SB: { passing: 5 }, LWB: { passing: 5 }, RWB: { passing: 5 } },
+    tacticBuffs: { wingplay: { passing: 3 } },
+    matchMods: { crossBonus: 0.12 }
+  },
+  'ワンタッチパス': {
+    category: 'passing',
+    condition: '常時（戦術「ポゼッション」選択時はさらに強化）',
+    description: 'ダイレクトでの素早いパスワークで相手のプレス網を無効化し、攻撃のテンポを引き上げる。',
+    statBuffs: { passing: 4, dribbling: 1 },
+    tacticBuffs: { possession: { passing: 2 } },
+    matchMods: { oneTouchPassBonus: 0.08, pressResistBonus: 0.03 }
+  },
+  'PKキッカー': {
+    category: 'passing',
+    condition: '常時（PK蹴り手時はさらに強化）',
+    description: 'GKとの駆け引きに長けたペナルティキックの名手。試合中PKやPK戦で極めて高い成功率を誇る。',
+    statBuffs: { finishing: 2 },
+    matchMods: { pkSuccessBonus: 0.10 }
+  },
+  'インターセプト': {
+    category: 'defending',
+    condition: '常時（戦術「ゲーゲンプレス」選択時はさらに強化）',
+    description: '相手のパスコースを先読みして鋭くカットし、そのままショートカウンターの起点になる。',
+    statBuffs: { defending: 4, passing: 2 },
+    tacticBuffs: { gegenpress: { defending: 2 } },
+    matchMods: { interceptBonus: 0.08 }
+  },
+  'ブロッカー': {
+    category: 'defending',
+    condition: 'DF・DM配置時（戦術「ウルトラディフェンス」選択時はさらに強化）',
+    description: 'シュートコースへ体を投げ出してブロックする危機察知能力が高く、被枠内シュートを減らす。',
+    slotBuffs: { DF: { defending: 5 }, DM: { defending: 5 } },
+    tacticBuffs: { parkthebus: { defending: 3 } },
+    matchMods: { blockBonus: 0.09 }
+  },
+  'スライディングタックル': {
+    category: 'defending',
+    condition: '常時',
+    description: '正確なタイミングのスライディングでボールだけをクリーンに刈り取り、反則やカードも抑える。',
+    statBuffs: { defending: 4, pace: 2 },
+    matchMods: { slideTackleBonus: 0.08, cardRiskMult: 0.85 }
+  },
+  'マンマーク': {
+    category: 'defending',
+    condition: 'DF・DM配置時',
+    description: 'マーク対象に粘り強く密着して自由を奪い、相手攻撃陣の決定機を未然に封じる。',
+    slotBuffs: { DF: { defending: 4, stamina: 2 }, DM: { defending: 4, stamina: 2 } },
+    matchMods: { manMarkBonus: 0.07 }
+  },
+  'エアバトル': {
+    category: 'defending',
+    condition: 'DF・DM配置時',
+    description: 'ゴール前へ入るクロスやコーナーキックを高い打点で跳ね返し、空中戦での失点を防ぐ。',
+    slotBuffs: { DF: { defending: 4 }, DM: { defending: 4 } },
+    matchMods: { aerialDefBonus: 0.10 }
+  },
+  'PKストッパー': {
+    category: 'gk',
+    condition: 'GK配置時（PK守備時はさらに強化）',
+    description: 'キッカーの助走と視線を読むPK阻止のスペシャリスト。試合中PKやPK戦で大きな威力を発揮する。',
+    slotBuffs: { GK: { defending: 2 } },
+    matchMods: { pkSaveBonus: 0.12 }
+  },
+  '1対1の守護神': {
+    category: 'gk',
+    condition: 'GK配置時',
+    description: '果敢な飛び出しと的確なコース限定で、裏へ抜け出された1対1のピンチを食い止める。',
+    slotBuffs: { GK: { defending: 4, pace: 3 } },
+    matchMods: { oneOnOneSaveBonus: 0.10 }
+  },
+  '低弾道パントキック': {
+    category: 'gk',
+    condition: 'GK配置時（戦術「カウンター」選択時はさらに強化）',
+    description: '低く鋭い軌道で前線の味方へ正確に届けるフィードにより、セーブ直後から一気に速攻へ繋げる。',
+    slotBuffs: { GK: { passing: 6 } },
+    tacticBuffs: { counter: { passing: 3 } },
+    matchMods: { gkDistributionBonus: 0.08 }
+  },
+  'スーパーサブ': {
+    category: 'mental',
+    condition: 'ベンチから途中出場時',
+    description: 'ベンチからの途中投入でギアを一気に上げ、疲労した相手守備陣を切り裂くジョーカーとして躍動する。',
+    conditionBuffs: { sub: { finishing: 5, dribbling: 5, passing: 4, pace: 5, defending: 3, stamina: 6 } }
+  },
+  'キャプテンシー': {
+    category: 'mental',
+    condition: '主将（キャプテン）として先発出場時',
+    description: '卓越した統率力でピッチ上の仲間を鼓舞し、主将として出場するとチーム全体の疲労と集中力低下を抑える。',
+    conditionBuffs: { captain: { passing: 2, defending: 2, stamina: 2 } },
+    matchMods: { teamFatigueMult: 0.94 }
+  },
+  '闘争心': {
+    category: 'mental',
+    condition: '常時（試合終盤・疲労蓄積時はさらに強化）',
+    description: '苦しい時間帯でも決して足を止めない不屈のメンタリティを備え、疲労時の能力低下を抑えて終盤に粘り強さを発揮する。',
+    statBuffs: { stamina: 3, defending: 1 },
+    conditionBuffs: { lateGame: { finishing: 2, dribbling: 2, passing: 2, pace: 2, defending: 2, stamina: 2 } },
+    matchMods: { fatiguePenaltyMitigation: 0.40 }
+  }
+};
+
+/**
+ * 後方互換マップ（特徴名 -> 説明文）
+ */
+const PLAYER_TRAIT_DEFINITIONS = Object.keys(PLAYER_TRAIT_CATALOG).reduce((acc, k) => {
+  acc[k] = PLAYER_TRAIT_CATALOG[k].description;
+  return acc;
+}, {});
+
+function getPlayerTraitMeta(traitName) {
+  if (!traitName || !Object.prototype.hasOwnProperty.call(PLAYER_TRAIT_CATALOG, traitName)) return null;
+  const entry = PLAYER_TRAIT_CATALOG[traitName];
+  const cat = PLAYER_TRAIT_CATEGORIES[entry.category] || PLAYER_TRAIT_CATEGORIES.mental;
+  return { name: traitName, ...entry, categoryMeta: cat };
+}
+
 function getPlayerTraitDescription(traitName) {
-  return PLAYER_TRAIT_DEFINITIONS[traitName] || '選手固有のプレイスタイルとして試合でのパフォーマンスに影響します。';
+  const meta = getPlayerTraitMeta(traitName);
+  return (meta && meta.description) || '選手固有のプレイスタイルとして試合でのパフォーマンスに影響する。';
+}
+
+function getAllPlayerTraitCatalogList(categoryFilter = null) {
+  const catOrder = ['shooting', 'dribbling', 'passing', 'defending', 'gk', 'physical', 'mental'];
+  return Object.keys(PLAYER_TRAIT_CATALOG)
+    .map(name => getPlayerTraitMeta(name))
+    .filter(m => m && (!categoryFilter || categoryFilter === 'ALL' || m.category === categoryFilter))
+    .sort((a, b) => catOrder.indexOf(a.category) - catOrder.indexOf(b.category));
+}
+
+function getPlayerTraitEffectBadges(traitName) {
+  return [];
+}
+
+function _resolveTraitSlotRoleGroup(slot) {
+  if (!slot) return 'MF';
+  if (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP && POS_ROLE_GROUP[slot]) {
+    return POS_ROLE_GROUP[slot];
+  }
+  if (slot === 'GK') return 'GK';
+  if (['CB', 'LB', 'RB', 'SB', 'LWB', 'RWB'].includes(slot)) return 'DF';
+  if (['CF', 'ST', 'LW', 'RW', 'WG'].includes(slot)) return 'FW';
+  return 'MF';
+}
+
+function createDefaultMatchTraitMods() {
+  return {
+    fatigueMult: 1.0,
+    teamFatigueMult: 1.0,
+    cardRiskMult: 1.0,
+    fatiguePenaltyMitigation: 0,
+    sprintSpeedBonus: 0,
+    shotAccuracyBonus: 0,
+    breakawayBonus: 0,
+    headerBonus: 0,
+    longShotBonus: 0,
+    oneTouchBonus: 0,
+    curveShotBonus: 0,
+    acrobaticBonus: 0,
+    feintBonus: 0,
+    cutInBonus: 0,
+    foulDrawBonus: 0,
+    throughPassBonus: 0,
+    crossBonus: 0,
+    oneTouchPassBonus: 0,
+    freeKickBonus: 0,
+    pkSuccessBonus: 0,
+    pressResistBonus: 0,
+    tackleBonus: 0,
+    slideTackleBonus: 0,
+    interceptBonus: 0,
+    blockBonus: 0,
+    manMarkBonus: 0,
+    aerialDefBonus: 0,
+    gkSaveBonus: 0,
+    pkSaveBonus: 0,
+    oneOnOneSaveBonus: 0,
+    gkDistributionBonus: 0,
+    pressIntensityBonus: 0,
+    tacticalSynergyBonus: 0,
+    injuryRiskDelta: 0,
+    utilityFitBonus: false,
+    bothFootBonus: false
+  };
 }
 
 /**
- * 選手の6大能力・ポジション・サブ適性に応じた特徴タグ（1〜2個）を生成
+ * 試合中実効6能力と特徴モディファイアを算出（match-engine / sim-pitch-engine / UI 共通の単一ソース）
  */
-function generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot) {
+function getMatchEffectiveAttributes(player, ctx = {}) {
+  const baseAttrs = getPlayerFiveAttributes(player);
+  const slot = (ctx && ctx.slot) || (player && (player.assignedPos || player.primaryPosition || player.preferredPosition || player.position || player.pos)) || 'CM';
+  const roleGroup = _resolveTraitSlotRoleGroup(slot);
+  const rawTactic = (ctx && ctx.tactic) || 'balanced';
+  const tactic = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(rawTactic) : String(rawTactic || 'balanced').toLowerCase();
+  const includeCondition = !(ctx && ctx.includeCondition === false);
+  const isSub = Boolean(ctx && ctx.isSub);
+  const isBigMatch = Boolean(ctx && ctx.isBigMatch);
+  const isCaptain = Boolean(ctx && ctx.isCaptain);
+  const isLateGame = Boolean(ctx && ctx.isLateGame);
+
+  const traits = (player && Array.isArray(player.traits)) ? player.traits : [];
+  const traitBuffs = { finishing: 0, dribbling: 0, passing: 0, pace: 0, defending: 0, stamina: 0 };
+  const matchMods = createDefaultMatchTraitMods();
+  const activeTraits = [];
+
+  const addBuffs = (buf) => {
+    if (!buf || typeof buf !== 'object') return false;
+    let added = false;
+    for (let i = 0; i < PLAYER_ATTR_KEYS.length; i++) {
+      const k = PLAYER_ATTR_KEYS[i];
+      const v = buf[k];
+      if (typeof v === 'number' && v !== 0) {
+        traitBuffs[k] += v;
+        added = true;
+      }
+    }
+    return added;
+  };
+
+  for (let tIdx = 0; tIdx < traits.length; tIdx++) {
+    const tName = traits[tIdx];
+    const meta = getPlayerTraitMeta(tName);
+    if (!meta) continue;
+    let triggered = false;
+    if (meta.statBuffs && addBuffs(meta.statBuffs)) triggered = true;
+    if (meta.slotBuffs && typeof meta.slotBuffs === 'object') {
+      let slotMatched = false;
+      if (meta.slotBuffs[slot] && addBuffs(meta.slotBuffs[slot])) { slotMatched = true; triggered = true; }
+      else if (meta.slotBuffs[roleGroup] && addBuffs(meta.slotBuffs[roleGroup])) { slotMatched = true; triggered = true; }
+      else if (slot !== 'GK' && meta.slotBuffs.OUTFIELD && addBuffs(meta.slotBuffs.OUTFIELD)) { slotMatched = true; triggered = true; }
+      // slotBuffs専用スキルでスロット不一致時は戦術追加バフを抑止
+      if (meta.tacticBuffs && meta.tacticBuffs[tactic] && (slotMatched || meta.statBuffs)) {
+        if (addBuffs(meta.tacticBuffs[tactic])) triggered = true;
+      }
+    } else if (meta.tacticBuffs && meta.tacticBuffs[tactic]) {
+      if (addBuffs(meta.tacticBuffs[tactic])) triggered = true;
+    }
+    if (meta.conditionBuffs && typeof meta.conditionBuffs === 'object') {
+      if (isSub && meta.conditionBuffs.sub && addBuffs(meta.conditionBuffs.sub)) triggered = true;
+      if (isBigMatch && meta.conditionBuffs.bigMatch && addBuffs(meta.conditionBuffs.bigMatch)) triggered = true;
+      if (isCaptain && meta.conditionBuffs.captain && addBuffs(meta.conditionBuffs.captain)) triggered = true;
+      if (isLateGame && meta.conditionBuffs.lateGame && addBuffs(meta.conditionBuffs.lateGame)) triggered = true;
+    }
+    if (meta.matchMods && typeof meta.matchMods === 'object') {
+      const allowMods = !meta.slotBuffs || Boolean(meta.slotBuffs[slot] || meta.slotBuffs[roleGroup] || (slot !== 'GK' && meta.slotBuffs.OUTFIELD));
+      if (allowMods) {
+        for (const [mk, mv] of Object.entries(meta.matchMods)) {
+          if (mk === 'fatigueMult' || mk === 'teamFatigueMult' || mk === 'cardRiskMult') {
+            if (typeof mv === 'number') { matchMods[mk] *= mv; triggered = true; }
+          } else if (typeof mv === 'boolean') {
+            if (mv) { matchMods[mk] = true; triggered = true; }
+          } else if (typeof mv === 'number' && typeof matchMods[mk] === 'number') {
+            matchMods[mk] += mv;
+            triggered = true;
+          }
+        }
+      }
+    }
+    if (triggered) activeTraits.push(tName);
+  }
+
+  for (let i = 0; i < PLAYER_ATTR_KEYS.length; i++) {
+    const k = PLAYER_ATTR_KEYS[i];
+    traitBuffs[k] = clamp(Math.round(traitBuffs[k]), -8, TRAIT_STAT_BUFF_CAP);
+  }
+  matchMods.fatigueMult = clamp(matchMods.fatigueMult, 0.65, 1.25);
+  matchMods.teamFatigueMult = clamp(matchMods.teamFatigueMult, 0.85, 1.10);
+  matchMods.cardRiskMult = clamp(matchMods.cardRiskMult, 0.60, 1.40);
+
+  const fitInfo = (player && includeCondition && typeof getPositionFitInfo === 'function')
+    ? getPositionFitInfo(player, slot)
+    : { type: 'main', factor: 1.0, label: '本適性' };
+  const isInjured = Boolean(player && includeCondition && (typeof isPlayerInjured === 'function' ? isPlayerInjured(player) : ((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0)));
+  const injuryFactor = isInjured ? 0.75 : 1.0;
+  let condFactor = (player && includeCondition && typeof getPlayerConditionPerformanceFactor === 'function')
+    ? getPlayerConditionPerformanceFactor(player)
+    : 1.0;
+  if (condFactor < 1.0 && matchMods.fatiguePenaltyMitigation > 0) {
+    condFactor = 1.0 - (1.0 - condFactor) * clamp(1.0 - matchMods.fatiguePenaltyMitigation, 0.35, 1.0);
+  }
+  const effFactor = includeCondition ? (fitInfo.factor * injuryFactor * condFactor) : 1.0;
+  const staScale = includeCondition ? clamp(condFactor, 0.88, 1.05) : 1.0;
+
+  const effAttrs = {
+    finishing: clamp(Math.round((baseAttrs.finishing || 50) * effFactor + traitBuffs.finishing), 1, 99),
+    dribbling: clamp(Math.round((baseAttrs.dribbling || 50) * effFactor + traitBuffs.dribbling), 1, 99),
+    passing:   clamp(Math.round((baseAttrs.passing || 50)   * effFactor + traitBuffs.passing), 1, 99),
+    pace:      clamp(Math.round((baseAttrs.pace || 50)      * effFactor + traitBuffs.pace), 1, 99),
+    defending: clamp(Math.round((baseAttrs.defending || 50) * effFactor + traitBuffs.defending), 1, 99),
+    stamina:   clamp(Math.round((baseAttrs.stamina || 50)   * staScale  + traitBuffs.stamina), 1, 99)
+  };
+
+  return {
+    slot,
+    roleGroup,
+    baseAttrs,
+    traitBuffs,
+    effAttrs,
+    fitInfo,
+    injuryFactor,
+    condFactor,
+    effFactor,
+    matchMods,
+    activeTraits
+  };
+}
+
+/**
+ * 実効6能力ベースの個人試合評価（攻撃・守備・スタミナ・実効OVR）を一括取得
+ */
+function getPlayerMatchRoleEval(player, ctx = {}) {
+  const eff = getMatchEffectiveAttributes(player, ctx);
+  const atk = getPlayerAttackEval(player, eff.slot, eff.effAttrs);
+  const def = getPlayerDefenseEval(player, eff.slot, eff.effAttrs);
+  const sta = eff.effAttrs.stamina;
+  const ovrW = getPositionOvrWeights(eff.slot);
+  const effOvr = clamp(Math.round(_evalWeightedSixAttrs(eff.effAttrs, ovrW)), 1, 99);
+  return { ...eff, atk, def, sta, effOvr };
+}
+
+function _createDeterministicTraitRng(seedStr) {
+  let h = 2166136261 >>> 0;
+  const s = String(seedStr || 'trait_seed');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+}
+
+function resolveTargetTraitCount(ovr, opts = {}) {
+  const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+  const r = rng();
+  const n = Number(ovr) || 65;
+  if (opts && opts.isYouth) {
+    if (n >= 70) return r < 0.45 ? 3 : 2;
+    if (n >= 62) return r < 0.60 ? 2 : 1;
+    return r < 0.35 ? 2 : 1;
+  }
+  if (n >= 85) return r < 0.55 ? 6 : 5;
+  if (n >= 80) return r < 0.50 ? 5 : 4;
+  if (n >= 75) return r < 0.45 ? 4 : 3;
+  if (n >= 70) return r < 0.45 ? 3 : 2;
+  if (n >= 65) return r < 0.25 ? 3 : 2;
+  return r < 0.55 ? 2 : 1;
+}
+
+function buildWeightedTraitCandidatesForPlayer(pos, attributes, secondaryPositions, height, preferredFoot, opts = {}) {
   const a = (attributes && typeof attributes === 'object') ? attributes : {};
-  const candidates = [];
+  const p = String(pos || 'CM').toUpperCase();
+  const age = Number(opts && opts.age) || 24;
+  const isStarter = opts && opts.isStarter === true;
+  const isYouth = Boolean(opts && opts.isYouth);
+  const h = Number(height) || 180;
+  const fin = Number(a.finishing) || 50, dri = Number(a.dribbling) || 50, pas = Number(a.passing) || 50;
+  const pac = Number(a.pace) || 50, def = Number(a.defending) || 50, sta = Number(a.stamina) || 50;
+  const isGk = p === 'GK', isCb = p === 'CB', isDm = p === 'DM', isCm = p === 'CM', isAm = p === 'AM';
+  const isSb = p === 'LB' || p === 'RB' || p === 'SB' || p === 'LWB' || p === 'RWB';
+  const isSh = p === 'LM' || p === 'RM' || p === 'SM';
+  const isWg = p === 'LW' || p === 'RW' || p === 'WG';
+  const isCf = p === 'CF' || p === 'ST';
+  const isWide = isWg || isSh || isSb;
+  const pool = new Map();
+  const addW = (name, weight) => {
+    if (!Object.prototype.hasOwnProperty.call(PLAYER_TRAIT_CATALOG, name) || weight <= 0) return;
+    pool.set(name, (pool.get(name) || 0) + weight);
+  };
+  if (isGk) {
+    if (def >= 62) addW('守護神の反射神経', 26 + Math.max(0, def - 68) * 0.7);
+    addW('1対1の守護神', 20 + Math.max(0, def - 64) * 0.5 + Math.max(0, pac - 50) * 0.3);
+    addW('PKストッパー', 15 + Math.max(0, def - 65) * 0.4);
+    addW('低弾道パントキック', 14 + Math.max(0, pas - 60) * 0.8);
+    if (h >= 188) addW('空中戦の覇者', 18);
+    addW('冷静沈着', 16); addW('戦術理解度◎', 10); addW('闘争心', 10);
+    if (age >= 25) addW('キャプテンシー', 14 + Math.min(10, (age - 25) * 1.5));
+    if (pas >= 68) addW('ビルドアップの起点', 12);
+    return [...pool.entries()].map(([name, weight]) => ({ name, weight }));
+  }
+  if (Array.isArray(secondaryPositions) && secondaryPositions.length >= 2) addW('万能ユーティリティ', 22);
+  if (preferredFoot === 'Both') addW('両足のスペシャリスト', 22);
+  if (sta >= 70) addW('無尽蔵のスタミナ', 14 + (sta - 70) * 0.9);
+  if (sta >= 65 && !isCf) addW('ハードワーカー', 10 + (sta - 65) * 0.6);
+  if (age >= 26) addW('キャプテンシー', 8 + Math.min(12, (age - 25) * 1.5));
+  if (!isStarter && !isYouth && (isCf || isWg || isAm || isSh)) addW('スーパーサブ', 14);
+  else if (isCf || isWg || isAm) addW('スーパーサブ', 5);
+  addW('闘争心', 8 + (sta >= 72 ? 5 : 0));
+  addW('戦術理解度◎', (isCm || isDm || isCb || isAm) ? 14 : 8);
+  addW('冷静沈着', 10 + (fin >= 74 || pas >= 74 ? 5 : 0));
+  if (isCf) {
+    addW('決定力の鬼', 24 + Math.max(0, fin - 66) * 0.8);
+    addW('ラインブレイカー', 20 + Math.max(0, pac - 64) * 0.7);
+    addW('ワンタッチシュート', 18 + Math.max(0, fin - 66) * 0.6);
+    addW('アクロバティックシュート', 13 + Math.max(0, fin - 68) * 0.5);
+    if (h >= 184) addW('空中戦の覇者', 20 + (h - 184) * 1.2);
+    if (fin >= 70) addW('PKキッカー', 12 + (fin - 70) * 0.5);
+    if (fin >= 68 && dri >= 66) addW('コントロールカーブ', 12);
+    if (fin >= 68) addW('ミドルシューター', 10);
+    if (dri >= 68) addW('マリーシア', 10);
+  }
+  if (isWg || isSh) {
+    addW('スピードスター', 20 + Math.max(0, pac - 66) * 0.9);
+    addW('カットインマスター', (isWg ? 20 : 14) + Math.max(0, dri - 66) * 0.7);
+    addW('シザース突破', 17 + Math.max(0, dri - 64) * 0.6 + Math.max(0, pac - 66) * 0.4);
+    addW('ダブルタッチ', 16 + Math.max(0, dri - 66) * 0.7);
+    addW('ピンポイントクロス', (isSh ? 20 : 15) + Math.max(0, pas - 64) * 0.7);
+    if (isWg) { addW('コントロールカーブ', 14 + Math.max(0, fin - 66) * 0.6); addW('ラインブレイカー', 13 + Math.max(0, pac - 68) * 0.5); addW('ワンタッチシュート', 9); addW('アクロバティックシュート', 8); }
+    addW('チャンスメイカー', 13 + Math.max(0, pas - 66) * 0.6); addW('マリーシア', 11 + Math.max(0, dri - 68) * 0.4);
+    if (pas >= 68) addW('高精度キッカー', 11); if (fin >= 68) addW('ミドルシューター', 9);
+  }
+  if (isAm) {
+    addW('チャンスメイカー', 22 + Math.max(0, pas - 66) * 0.7); addW('スルーパス', 20 + Math.max(0, pas - 66) * 0.8);
+    addW('ダブルタッチ', 16 + Math.max(0, dri - 66) * 0.7); addW('ワンタッチパス', 16 + Math.max(0, pas - 66) * 0.6);
+    addW('高精度キッカー', 15 + Math.max(0, pas - 66) * 0.5); addW('コントロールカーブ', 14 + Math.max(0, fin - 66) * 0.5);
+    addW('ミドルシューター', 14 + Math.max(0, fin - 66) * 0.6); addW('カットインマスター', 11); addW('ワンタッチシュート', 10); addW('マリーシア', 10);
+    if (fin >= 70) addW('PKキッカー', 11); if (pac >= 68) addW('ラインブレイカー', 10);
+  }
+  if (isCm) {
+    addW('ビルドアップの起点', 20 + Math.max(0, pas - 64) * 0.7); addW('ワンタッチパス', 18 + Math.max(0, pas - 64) * 0.6);
+    addW('スルーパス', 16 + Math.max(0, pas - 66) * 0.7); addW('チャンスメイカー', 14 + Math.max(0, pas - 66) * 0.5);
+    addW('高精度キッカー', 13 + Math.max(0, pas - 66) * 0.5); addW('ミドルシューター', 12 + Math.max(0, fin - 62) * 0.5);
+    addW('インターセプト', 14 + Math.max(0, def - 62) * 0.6); addW('ハードワーカー', 14 + Math.max(0, sta - 66) * 0.5);
+    if (dri >= 68) addW('ダブルタッチ', 11); if (def >= 66) addW('スライディングタックル', 10);
+  }
+  if (isDm) {
+    addW('インターセプト', 22 + Math.max(0, def - 64) * 0.7); addW('ビルドアップの起点', 20 + Math.max(0, pas - 64) * 0.7);
+    addW('鉄壁の対人守備', 18 + Math.max(0, def - 66) * 0.7); addW('ブロッカー', 16 + Math.max(0, def - 64) * 0.6);
+    addW('マンマーク', 15 + Math.max(0, def - 64) * 0.5); addW('スライディングタックル', 14 + Math.max(0, def - 64) * 0.5);
+    addW('エアバトル', 12 + (h >= 184 ? 8 : 0)); addW('ワンタッチパス', 12 + Math.max(0, pas - 66) * 0.5);
+    if (pas >= 68) addW('スルーパス', 10); if (fin >= 62) addW('ミドルシューター', 8);
+  }
+  if (isSb) {
+    addW('スピードスター', 18 + Math.max(0, pac - 66) * 0.8); addW('ピンポイントクロス', 20 + Math.max(0, pas - 62) * 0.8);
+    addW('スライディングタックル', 16 + Math.max(0, def - 62) * 0.6); addW('インターセプト', 16 + Math.max(0, def - 62) * 0.6);
+    addW('鉄壁の対人守備', 14 + Math.max(0, def - 64) * 0.6); addW('マンマーク', 13 + Math.max(0, def - 62) * 0.5);
+    addW('ブロッカー', 11); addW('シザース突破', 10 + Math.max(0, dri - 64) * 0.5); addW('ハードワーカー', 14 + Math.max(0, sta - 66) * 0.5);
+    if (pas >= 66) addW('高精度キッカー', 10); if (h >= 183) addW('エアバトル', 10);
+  }
+  if (isCb) {
+    addW('鉄壁の対人守備', 24 + Math.max(0, def - 66) * 0.8); addW('ブロッカー', 22 + Math.max(0, def - 64) * 0.7);
+    addW('エアバトル', 20 + (h >= 186 ? 10 : 0)); if (h >= 186) addW('空中戦の覇者', 18 + (h - 186) * 1.2);
+    addW('マンマーク', 18 + Math.max(0, def - 64) * 0.6); addW('インターセプト', 16 + Math.max(0, def - 64) * 0.5);
+    addW('スライディングタックル', 15 + Math.max(0, def - 64) * 0.5);
+    if (pas >= 62) addW('ビルドアップの起点', 14 + (pas - 62) * 0.7);
+  }
+  if (isWide && pac >= 74) addW('スピードスター', 10);
+  if (fin >= 76 && !isCb && !isSb) addW('決定力の鬼', 12);
+  if (pas >= 76 && !isCb) addW('スルーパス', 10);
+  if (def >= 76 && (isCb || isDm || isSb)) addW('鉄壁の対人守備', 10);
+  return [...pool.entries()].map(([name, weight]) => ({ name, weight }));
+}
 
-  if (secondaryPositions && secondaryPositions.length >= 2) {
-    candidates.push('万能ユーティリティ');
-  }
-  if (preferredFoot === 'Both') {
-    candidates.push('両足のスペシャリスト');
-  }
-  if (height >= 189 && (pos === 'CB' || pos === 'CF' || pos === 'GK')) {
-    candidates.push('空中戦の覇者');
-  }
-  if ((pos === 'LW' || pos === 'RW' || pos === 'WG' || pos === 'LM' || pos === 'RM' || pos === 'SM' || pos === 'LB' || pos === 'RB' || pos === 'SB') && (a.pace || 50) >= 68) {
-    candidates.push('スピードスター');
-  }
-  if ((pos === 'AM' || pos === 'CM' || pos === 'LM' || pos === 'RM' || pos === 'SM') && (a.passing || 50) >= 68) {
-    candidates.push('高精度キッカー');
-    candidates.push('チャンスメイカー');
-  }
-  if (pos === 'CF' && (a.finishing || 50) >= 70) {
-    candidates.push('決定力の鬼');
-    candidates.push('ラインブレイカー');
-  }
-  if ((pos === 'CB' || pos === 'DM') && (a.defending || 50) >= 70) {
-    candidates.push('鉄壁の対人守備');
-  }
-  if (pos === 'GK' && (a.defending || 50) >= 68) {
-    candidates.push('守護神の反射神経');
-  }
-  if ((a.stamina || 50) >= 72) {
-    candidates.push('無尽蔵のスタミナ');
-  }
-  if (pos === 'DM' || pos === 'CM') {
-    candidates.push('ビルドアップの起点');
-  }
+/**
+ * 選手の6大能力・ポジション・OVR帯・身長・利き足に応じた特徴タグ（1〜6個）を生成
+ */
+function generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot, opts = {}) {
+  const a = (attributes && typeof attributes === 'object') ? attributes : {};
+  const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+  const approxOvr = (typeof opts.ovr === 'number' && Number.isFinite(opts.ovr))
+    ? opts.ovr
+    : Math.round(_evalWeightedSixAttrs(a, getPositionOvrWeights(pos)));
+  const targetCount = (typeof opts.targetCount === 'number' && opts.targetCount > 0)
+    ? clamp(Math.round(opts.targetCount), 1, 6)
+    : resolveTargetTraitCount(approxOvr, { isYouth: Boolean(opts.isYouth), rng });
 
-  const fallbackPool = [
-    '戦術理解度◎', 'ハードワーカー', '高精度キッカー', 'スピードスター', '空中戦の覇者', '冷静沈着'
-  ];
-  for (const fb of fallbackPool) {
-    if (!candidates.includes(fb)) {
-      candidates.push(fb);
+  const result = [];
+  const existing = Array.isArray(opts.existingTraits) ? opts.existingTraits : [];
+  for (const t of existing) {
+    if (t && Object.prototype.hasOwnProperty.call(PLAYER_TRAIT_CATALOG, t) && !result.includes(t)) {
+      result.push(t);
     }
   }
+  if (result.length >= targetCount) {
+    return result.slice(0, Math.max(result.length, 6));
+  }
 
-  const count = Math.random() < 0.65 ? 2 : 1;
-  return candidates.slice(0, count);
+  const weighted = buildWeightedTraitCandidatesForPlayer(pos, a, secondaryPositions, height, preferredFoot, opts)
+    .filter(item => !result.includes(item.name));
+
+  while (result.length < targetCount && weighted.length > 0) {
+    let totalW = 0;
+    for (let i = 0; i < weighted.length; i++) totalW += weighted[i].weight;
+    if (totalW <= 0) break;
+    let r = rng() * totalW;
+    let pickIdx = weighted.length - 1;
+    for (let i = 0; i < weighted.length; i++) {
+      r -= weighted[i].weight;
+      if (r <= 0) { pickIdx = i; break; }
+    }
+    result.push(weighted[pickIdx].name);
+    weighted.splice(pickIdx, 1);
+  }
+
+  if (result.length === 0) {
+    result.push(pos === 'GK' ? '守護神の反射神経' : '戦術理解度◎');
+  }
+  return result;
+}
+
+/**
+ * 既存セーブの選手に全38種・OVR帯別（1〜6個）の特徴を自動補完する（既存特徴は維持・冪等）
+ */
+function ensurePlayerTraitsExpanded(player, opts = {}) {
+  if (!player || typeof player !== 'object') return false;
+  if (player.traitsVersion === PLAYER_TRAIT_SYSTEM_VERSION && Array.isArray(player.traits) && player.traits.length > 0) {
+    return false;
+  }
+  const pos = player.primaryPosition || player.preferredPosition || player.position || player.pos || 'CM';
+  const attrs = getPlayerFiveAttributes(player);
+  const ovr = getPlayerOverallRating(player);
+  const subPos = Array.isArray(player.subPositions) ? player.subPositions : (Array.isArray(player.secondaryPositions) ? player.secondaryPositions : []);
+  const height = Number(player.height) || 180;
+  const foot = player.preferredFoot || 'Right';
+  const isYouth = Boolean(opts.isYouth || player.isYouth);
+  const rng = _createDeterministicTraitRng(`${player.id || ''}_${player.name || ''}_${pos}_v2`);
+  const existing = Array.isArray(player.traits) ? player.traits : [];
+  player.traits = generatePlayerTraits(pos, attrs, subPos, height, foot, {
+    ovr,
+    age: player.age || 24,
+    isStarter: Boolean(player.isStarter),
+    isYouth,
+    existingTraits: existing,
+    rng
+  });
+  player.traitsVersion = PLAYER_TRAIT_SYSTEM_VERSION;
+  return true;
+}
+
+/**
+ * gameState 配下の全選手（クラブ・ユース・他国・市場・発掘レポート等）の特徴を一括自動補完
+ */
+function expandAllGameStatePlayerTraits(stateObj) {
+  if (!stateObj || typeof stateObj !== 'object') return 0;
+  let expanded = 0;
+  const visitList = (arr, isYouth = false) => {
+    if (!Array.isArray(arr)) return;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] && ensurePlayerTraitsExpanded(arr[i], { isYouth })) expanded++;
+    }
+  };
+  const visitClub = (club) => {
+    if (!club || typeof club !== 'object') return;
+    visitList(club.players, false);
+    visitList(club.youthSquad, true);
+  };
+  if (Array.isArray(stateObj.clubs)) stateObj.clubs.forEach(visitClub);
+  if (stateObj.competitions && typeof stateObj.competitions === 'object') {
+    Object.values(stateObj.competitions).forEach(comp => {
+      if (comp && Array.isArray(comp.clubs)) comp.clubs.forEach(visitClub);
+    });
+  }
+  if (stateObj.foreignLeagues && typeof stateObj.foreignLeagues === 'object') {
+    Object.values(stateObj.foreignLeagues).forEach(fl => {
+      if (!fl || typeof fl !== 'object') return;
+      ['d1', 'd2', 'd3', 'd4'].forEach(dk => {
+        if (Array.isArray(fl[dk])) fl[dk].forEach(visitClub);
+      });
+      if (Array.isArray(fl.clubs)) fl.clubs.forEach(visitClub);
+    });
+  }
+  visitList(stateObj.transferMarket, false);
+  visitList(stateObj.euroTransferList, false);
+  visitList(stateObj.expiredMarketPool, false);
+  visitList(stateObj.preContractPlayers, false);
+  visitList(stateObj.youthCandidates, true);
+  visitList(stateObj.youthScoutReports, true);
+  return expanded;
 }
 
 /**
@@ -2582,7 +3343,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
   const secondaryPositions = subPositions;
   const preferredFoot = generatePreferredFoot(pos);
   const height = generatePlayerHeight(pos);
-  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot);
+  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot, { age, isStarter, isYouth: false });
   const injuryProneness = generatePlayerInjuryProneness(growthCurve, pos, traits);
   const careerStats = generateInitialCareerStats(pos, age, isStarter, center, injuryProneness);
   const defaultSquadNum = (PREFERRED_SQUAD_NUMBERS[pos] || [14])[0];
@@ -2610,6 +3371,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     height,
     squadNumber: defaultSquadNum,
     traits,
+    traitsVersion: PLAYER_TRAIT_SYSTEM_VERSION,
     careerStats,
     attributes,
     assignedPos: isStarter ? pos : null,
@@ -2692,7 +3454,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
   const preferredFoot = generatePreferredFoot(pos);
   const height = generatePlayerHeight(pos);
   const growthCurve = pickRandomGrowthCurve();
-  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot);
+  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot, { age, isStarter: false, isYouth: true });
 
   const wage = randInt(cfg.wageMin, cfg.wageMax); // ディビジョン別ユース週給 £1K〜£3K
 
@@ -2720,6 +3482,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     height,
     squadNumber: null,
     traits,
+    traitsVersion: PLAYER_TRAIT_SYSTEM_VERSION,
     careerStats: { appearances: 0, goals: 0, assists: 0 },
     seasonHistory: [],
     attributes,

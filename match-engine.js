@@ -72,7 +72,7 @@ function resolveClubPkKicker(club, activePool = []) {
   return cands.slice().sort((a, b) => scoreOf(b) - scoreOf(a))[0] || cands[0];
 }
 
-function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
+function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList, options = {}) {
   const formKey = (club && club.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[club.formation])
     ? club.formation
     : '4-3-3';
@@ -83,6 +83,9 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
     : (club ? ensureClubStartersForMatch(club) : []);
   const rawOvrs = starters.map(p => (p && typeof getPlayerOverallRating === 'function') ? getPlayerOverallRating(p) : ((p && p.ovr) || calibratedOvr));
   const avgRawOvr = rawOvrs.length > 0 ? (rawOvrs.reduce((s, v) => s + v, 0) / rawOvrs.length) : calibratedOvr;
+  const captainId = (club && club.roles && club.roles.captainId) ? String(club.roles.captainId) : null;
+  const isBigMatch = Boolean(options && options.isBigMatch);
+  const teamCalibShift = clamp((calibratedOvr - avgRawOvr) * 0.45, -7, 7);
 
   const players = starters.map((p, idx) => {
     const slot = slots ? slots[idx] : null;
@@ -96,6 +99,19 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
       : undefined;
     const diff = clamp((rawOvrs[idx] - avgRawOvr) * 0.45, -6, 6);
     const effOvr = clamp(Math.round(calibratedOvr + diff), 48, 99);
+    const isCaptain = Boolean(captainId && p && p.id != null && String(p.id) === captainId);
+    const effData = (p && typeof getMatchEffectiveAttributes === 'function')
+      ? getMatchEffectiveAttributes(p, { slot: role, tactic, isCaptain, isBigMatch })
+      : null;
+    const rawEffAttrs = effData ? effData.effAttrs : (p && typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : null);
+    const attrs = rawEffAttrs ? {
+      finishing: clamp(Math.round(rawEffAttrs.finishing + teamCalibShift), 30, 99),
+      dribbling: clamp(Math.round(rawEffAttrs.dribbling + teamCalibShift), 30, 99),
+      passing:   clamp(Math.round(rawEffAttrs.passing   + teamCalibShift), 30, 99),
+      pace:      clamp(Math.round(rawEffAttrs.pace      + teamCalibShift), 30, 99),
+      defending: clamp(Math.round(rawEffAttrs.defending + teamCalibShift), 30, 99),
+      stamina:   clamp(Math.round(rawEffAttrs.stamina), 30, 99)
+    } : { finishing: effOvr, dribbling: effOvr, passing: effOvr, pace: effOvr, defending: effOvr, stamina: effOvr };
     const rawName = p && p.name ? String(p.name).trim() : '';
     const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
     return {
@@ -103,6 +119,9 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
       name: shortName || `P${idx + 1}`,
       role,
       ovr: effOvr,
+      attrs,
+      traits: (p && Array.isArray(p.traits)) ? p.traits.slice() : [],
+      skillMods: effData ? effData.matchMods : null,
       baseX,
       baseY
     };
@@ -161,9 +180,16 @@ function pickWeightedGoalType(tactic = 'balanced', scorer = null, options = {}) 
   for (const [key, info] of Object.entries(baseTypes)) {
     if (opts.excludePenalty && key === 'penalty') continue;
     let w = Math.max(0.005, Number(info.share) || 0.05) * (Number(tacMults[key]) || 1.0);
+    const scorerTraits = (scorer && Array.isArray(scorer.traits)) ? scorer.traits : [];
     if ((key === 'crossHeader' || key === 'corner') && height >= 186) w *= 1.38;
     if ((key === 'crossHeader' || key === 'corner') && pos === 'CB') w *= 2.4;
+    if ((key === 'crossHeader' || key === 'corner') && scorerTraits.includes('空中戦の覇者')) w *= 1.35;
     if (key === 'longShot' && (pos === 'CM' || pos === 'AM' || pos === 'DM')) w *= 1.45;
+    if (key === 'longShot' && scorerTraits.includes('ミドルシューター')) w *= 1.65;
+    if (key === 'freeKick' && scorerTraits.includes('高精度キッカー')) w *= 1.55;
+    if (key === 'counter' && (scorerTraits.includes('ラインブレイカー') || scorerTraits.includes('スピードスター'))) w *= 1.32;
+    if ((key === 'rebound' || key === 'crossHeader') && (scorerTraits.includes('ワンタッチシュート') || scorerTraits.includes('アクロバティックシュート'))) w *= 1.25;
+    if (key === 'penalty' && (scorerTraits.includes('PKキッカー') || scorerTraits.includes('マリーシア'))) w *= 1.28;
     entries.push({ key, w, avgXg: Number(info.avgXg) || 0.16 });
     total += w;
   }
@@ -205,7 +231,9 @@ function pickWeightedCardPlayer(pool) {
   let total = 0;
   const weights = pool.map(p => {
     const k = mapToCardPos(p);
-    const w = Math.max(0.02, Number(posW[k]) || 0.12);
+    const pTraits = (p && Array.isArray(p.traits)) ? p.traits : [];
+    const riskMult = pTraits.includes('スライディングタックル') ? 0.85 : 1.0;
+    const w = Math.max(0.02, (Number(posW[k]) || 0.12) * riskMult);
     total += w;
     return w;
   });
@@ -1571,14 +1599,24 @@ function selectWeightedMatchScorer(starters, rawTactic = 'balanced') {
       else if (['LW', 'RW', 'WG'].includes(pos)) w *= 1.06;
     }
 
-    const playerOvr = (typeof getPlayerOverallRating === 'function')
-      ? getPlayerOverallRating(p)
-      : (typeof p.ovr === 'number' ? p.ovr : 70);
-    const atkVal = typeof getPlayerAttackEval === 'function' ? getPlayerAttackEval(p) : playerOvr;
-    const skillVal = playerOvr * 0.60 + atkVal * 0.40;
-    const attrFactor = Math.max(0.72, Math.min(1.26, 0.78 + (skillVal - 74) * 0.020));
+    const isSubPlayer = typeof p._subWeightMul === 'number' && p._subWeightMul < 1.0;
+    const roleEval = typeof getPlayerMatchRoleEval === 'function'
+      ? getPlayerMatchRoleEval(p, { slot: pos, tactic, isSub: isSubPlayer, includeCondition: false })
+      : null;
+    const playerOvr = roleEval ? roleEval.effOvr : ((typeof getPlayerOverallRating === 'function') ? getPlayerOverallRating(p) : (typeof p.ovr === 'number' ? p.ovr : 70));
+    const atkVal = roleEval ? roleEval.atk : (typeof getPlayerAttackEval === 'function' ? getPlayerAttackEval(p, pos) : playerOvr);
+    const effFin = roleEval ? roleEval.effAttrs.finishing : atkVal;
+    const skillVal = playerOvr * 0.40 + atkVal * 0.35 + effFin * 0.25;
+    const pTraits = Array.isArray(p.traits) ? p.traits : [];
+    let traitScorerMult = 1.0;
+    if (pTraits.includes('決定力の鬼')) traitScorerMult *= 1.12;
+    if (pTraits.includes('ラインブレイカー') && (roleGroup === 'FW' || pos === 'AM')) traitScorerMult *= 1.08;
+    if (pTraits.includes('ワンタッチシュート') || pTraits.includes('アクロバティックシュート')) traitScorerMult *= 1.06;
+    if (pTraits.includes('ミドルシューター') || pTraits.includes('コントロールカーブ')) traitScorerMult *= 1.05;
+    if (isSubPlayer && pTraits.includes('スーパーサブ')) traitScorerMult *= 1.25;
+    const attrFactor = Math.max(0.72, Math.min(1.30, 0.78 + (skillVal - 74) * 0.020));
     const subMul = (typeof p._subWeightMul === 'number') ? p._subWeightMul : 1.0;
-    const finalW = Math.max(0.1, w * attrFactor * subMul);
+    const finalW = Math.max(0.1, w * attrFactor * traitScorerMult * subMul);
     totalWeight += finalW;
     return finalW;
   });
@@ -1622,9 +1660,19 @@ function selectWeightedMatchAssister(pool, scorer, rawTactic = 'balanced') {
     } else if (tactic === 'possession' && (pos === 'AM' || pos === 'CM')) {
       baseW *= 1.12;
     }
+    const eff = typeof getMatchEffectiveAttributes === 'function'
+      ? getMatchEffectiveAttributes(p, { slot: pos, tactic, includeCondition: false })
+      : null;
     const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (typeof p.ovr === 'number' ? p.ovr : 70);
-    const skillMult = clamp(0.70 + ((ovr - 70) * 0.025), 0.65, 1.35);
-    const w = Math.max(0.2, baseW * skillMult);
+    const passDri = eff ? (eff.effAttrs.passing * 0.65 + eff.effAttrs.dribbling * 0.35) : ovr;
+    const pTraits = Array.isArray(p.traits) ? p.traits : [];
+    let traitAssistMult = 1.0;
+    if (pTraits.includes('チャンスメイカー')) traitAssistMult *= 1.12;
+    if (pTraits.includes('スルーパス')) traitAssistMult *= 1.10;
+    if (pTraits.includes('ピンポイントクロス')) traitAssistMult *= (tactic === 'wingplay' ? 1.16 : 1.09);
+    if (pTraits.includes('高精度キッカー') || pTraits.includes('ワンタッチパス')) traitAssistMult *= 1.06;
+    const skillMult = clamp(0.70 + (((ovr * 0.45 + passDri * 0.55) - 70) * 0.025), 0.65, 1.38);
+    const w = Math.max(0.2, baseW * skillMult * traitAssistMult);
     totalW += w;
     return w;
   });
@@ -2153,20 +2201,26 @@ function applyPostMatchPlayerFatigue(club, playedStarters = null, playedSubs = [
   const preseasonMult = isPreseasonMatch ? 0.5 : 1.0;
   const etMult = options && options.isExtraTime ? 1.28 : 1.0;
   const mgrFatigueMult = (club.manager && typeof getManagerRankEffects === 'function') ? getManagerRankEffects(club.manager).fatigueMult : 1.0;
-  const drainMult = tacticMult * (coaching.staDrainMult || 1.0) * mgrFatigueMult * preseasonMult * etMult;
+  const captainId = (club.roles && club.roles.captainId) ? String(club.roles.captainId) : null;
+  const captainPlayed = captainId ? starters.find(p => p && String(p.id) === captainId) : null;
+  const captainHasLeadership = Boolean(captainPlayed && Array.isArray(captainPlayed.traits) && captainPlayed.traits.includes('キャプテンシー'));
+  const teamTraitFatigueMult = captainHasLeadership ? 0.94 : 1.0;
+  const drainMult = tacticMult * (coaching.staDrainMult || 1.0) * mgrFatigueMult * preseasonMult * etMult * teamTraitFatigueMult;
 
   starters.forEach(p => {
-    const staVal = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70;
-    const staFactor = clamp(1.12 - ((staVal - 65) * 0.006), 0.85, 1.18);
-    const traitFatigueMult = (Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0;
+    const eff = typeof getMatchEffectiveAttributes === 'function' ? getMatchEffectiveAttributes(p, { tactic: tKey, includeCondition: false }) : null;
+    const staVal = eff ? eff.effAttrs.stamina : (typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70);
+    const staFactor = clamp(1.12 - ((staVal - 65) * 0.006), 0.82, 1.18);
+    const traitFatigueMult = eff ? eff.matchMods.fatigueMult : ((Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0);
     const fatigueDelta = Math.round(randInt(22, 27) * staFactor * drainMult * traitFatigueMult);
     p.fatigue = clamp((p.fatigue || 0) + fatigueDelta, 0, 100);
   });
 
   (playedSubs || []).forEach(p => {
-    const staVal = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70;
-    const staFactor = clamp(1.10 - ((staVal - 65) * 0.005), 0.85, 1.15);
-    const traitFatigueMult = (Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0;
+    const eff = typeof getMatchEffectiveAttributes === 'function' ? getMatchEffectiveAttributes(p, { tactic: tKey, isSub: true, includeCondition: false }) : null;
+    const staVal = eff ? eff.effAttrs.stamina : (typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70);
+    const staFactor = clamp(1.10 - ((staVal - 65) * 0.005), 0.82, 1.15);
+    const traitFatigueMult = eff ? eff.matchMods.fatigueMult : ((Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0);
     const fatigueDelta = Math.round(randInt(10, 15) * staFactor * drainMult * traitFatigueMult);
     p.fatigue = clamp((p.fatigue || 0) + fatigueDelta, 0, 100);
   });
@@ -3949,121 +4003,78 @@ function getTeamStarterStats(club) {
   const WIDE_POSITIONS = ['LW', 'RW', 'LM', 'RM', 'LB', 'RB', 'LWB', 'RWB'];
   const FW_POSITIONS = ['CF', 'LW', 'RW'];
 
+  const captainId = (club && club.roles && club.roles.captainId) ? String(club.roles.captainId) : null;
+  const curDayForMatch = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const isBigMatchCtx = Boolean(curDayForMatch && (curDayForMatch.cupRoundKey === 'FINAL' || curDayForMatch.cupRoundKey === 'SF' || curDayForMatch.cupCompType === 'championsCup'));
+
   for (const p of starters) {
     const slot = p.assignedPos || p.pos;
     const roleGroup = POS_ROLE_GROUP[slot] || 'MF';
+    const isCaptain = Boolean(captainId && p && p.id != null && String(p.id) === captainId);
 
-    // メイン適性(1.00)・サブ適性(0.92)・適性外(0.80)の補正
-    const fitInfo = getPositionFitInfo(p, slot);
-    const posPenaltyFactor = fitInfo.factor;
-    // 怪我人を強行出場させている場合は25%低下
-    const injuryFactor = (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)) ? 0.75 : 1.0;
-    // 疲労・調子・士気によるパフォーマンス倍率
-    const condFactor = typeof getPlayerConditionPerformanceFactor === 'function' ? getPlayerConditionPerformanceFactor(p) : 1.0;
-    const effFactor = posPenaltyFactor * injuryFactor * condFactor;
-
-    const attrs = getPlayerFiveAttributes(p);
-    const effOvr = getEffectivePlayerRatingForSlot(p, slot);
+    const roleEval = typeof getPlayerMatchRoleEval === 'function'
+      ? getPlayerMatchRoleEval(p, { slot, tactic, isCaptain, isBigMatch: isBigMatchCtx })
+      : null;
+    const effAttrs = roleEval ? roleEval.effAttrs : getPlayerFiveAttributes(p);
+    const matchMods = roleEval ? roleEval.matchMods : null;
+    const effOvr = roleEval ? roleEval.effOvr : getEffectivePlayerRatingForSlot(p, slot);
     totalEffOvr += effOvr;
 
-    let pAtk = getPlayerAttackEval(p) * effFactor;
-    let pDef = getPlayerDefenseEval(p) * effFactor;
+    let pAtk = roleEval ? roleEval.atk : (getPlayerAttackEval(p, slot) * getPositionFitInfo(p, slot).factor);
+    let pDef = roleEval ? roleEval.def : (getPlayerDefenseEval(p, slot) * getPositionFitInfo(p, slot).factor);
 
-    // ポジション別・6能力指標の集計（戦術スタイル連動用）
     if (CENTRAL_MIDS.includes(slot)) {
-      cmDmPassSum += ((attrs.passing * 0.6 + effOvr * 0.4) * effFactor);
+      cmDmPassSum += (effAttrs.passing * 0.6 + effOvr * 0.4);
       cmDmCount += 1;
     }
     if (FW_POSITIONS.includes(slot) || roleGroup === 'FW') {
-      fwPaceSum += ((attrs.pace * 0.65 + attrs.finishing * 0.35) * effFactor);
+      fwPaceSum += (effAttrs.pace * 0.65 + effAttrs.finishing * 0.35);
       fwCount += 1;
     }
     if (WIDE_POSITIONS.includes(slot)) {
-      wideOvrSum += ((effOvr * 0.5 + attrs.dribbling * 0.25 + attrs.passing * 0.25) * effFactor);
+      wideOvrSum += (effOvr * 0.5 + effAttrs.dribbling * 0.25 + effAttrs.passing * 0.25);
       wideCount += 1;
     }
 
-    // 5大戦術スタイル別の選手能力反映補正（適性・能力構成とのシナジーをマイルドに反映）
     if (tactic === 'possession') {
-      // ① ポゼッション：中盤（CM/DM/AM）のパス・OVRが高いほど攻守に安定貢献
       if (CENTRAL_MIDS.includes(slot) || roleGroup === 'MF') {
-        const passBonus = 1.08 + Math.max(0, (attrs.passing - 65) * 0.003);
+        const passBonus = 1.08 + Math.max(0, (effAttrs.passing - 68) * 0.0028);
         pAtk *= passBonus;
         pDef *= (passBonus + 0.02);
       }
     } else if (tactic === 'gegenpress') {
-      // ② ゲーゲンプレス：前線から激しく奪い決定機UP（攻撃+8%、前線・中盤の守備貢献UP）
       pAtk *= 1.08;
-      if (roleGroup === 'FW' || roleGroup === 'MF') {
-        pDef *= 1.07;
-      } else {
-        pDef *= 0.96; // ハイライン裏のスペースリスク
-      }
+      if (roleGroup === 'FW' || roleGroup === 'MF') pDef *= 1.07;
+      else pDef *= 0.96;
     } else if (tactic === 'counter') {
-      // ③ ダイレクトカウンター：自陣ブロック守備強化＋快足FW（Pace）の得点力UP
-      if (roleGroup === 'DF' || slot === 'DM') {
-        pDef *= 1.06;
-      }
+      if (roleGroup === 'DF' || slot === 'DM') pDef *= 1.06;
       if (roleGroup === 'FW' || FW_POSITIONS.includes(slot)) {
-        const paceBoost = 1.04 + Math.max(0, (attrs.pace - 65) * 0.003);
-        pAtk *= paceBoost;
+        pAtk *= (1.04 + Math.max(0, (effAttrs.pace - 68) * 0.0028));
       }
     } else if (tactic === 'wingplay') {
-      // ④ ワイドアタック：両翼（WG/SB/WB/LM/RM）の総合値が攻撃力に反映
       if (WIDE_POSITIONS.includes(slot)) {
-        const wideBoost = 1.08 + Math.max(0, (effOvr - 65) * 0.003);
-        pAtk *= wideBoost;
+        pAtk *= (1.08 + Math.max(0, (effOvr - 68) * 0.0028));
         pDef *= 1.02;
       } else if (slot === 'CF') {
-        pAtk *= 1.04; // クロスに合わせるCFの得点力ボーナス
+        pAtk *= 1.04;
       }
     } else if (tactic === 'parkthebus') {
-      // ⑤ ウルトラディフェンス：全員でバイタルを埋め守備強化、攻撃参加を抑制
       pDef *= 1.20;
       pAtk *= 0.85;
     }
 
+    if (matchMods) {
+      if (matchMods.tacticalSynergyBonus > 0) {
+        pAtk *= (1 + matchMods.tacticalSynergyBonus);
+        pDef *= (1 + matchMods.tacticalSynergyBonus);
+      }
+      if (matchMods.pressIntensityBonus > 0 && tactic === 'gegenpress') pDef *= (1 + matchMods.pressIntensityBonus * 0.5);
+      if (matchMods.gkSaveBonus > 0 && slot === 'GK') pDef *= (1 + matchMods.gkSaveBonus * 0.5);
+    }
+
     totalAtk += pAtk;
     totalDef += pDef;
-    const traits = Array.isArray(p.traits) ? p.traits : [];
-    if (traits.length > 0) {
-      let traitAtkMult = 1.0;
-      let traitDefMult = 1.0;
-      if (traits.includes('決定力の鬼')) traitAtkMult *= 1.04;
-      if (traits.includes('スピードスター')) traitAtkMult *= (tactic === 'counter' || tactic === 'wingplay') ? 1.04 : 1.02;
-      if (traits.includes('チャンスメイカー')) traitAtkMult *= 1.03;
-      if (traits.includes('高精度キッカー')) traitAtkMult *= 1.025;
-      if (traits.includes('ラインブレイカー') && (roleGroup === 'FW' || slot === 'AM')) {
-        traitAtkMult *= (tactic === 'counter' ? 1.055 : 1.035);
-      }
-      if (traits.includes('空中戦の覇者')) {
-        if (slot === 'CF' || roleGroup === 'FW') traitAtkMult *= (tactic === 'wingplay' ? 1.06 : 1.04);
-        if (slot === 'CB') traitDefMult *= 1.04;
-      }
-      if (traits.includes('両足のスペシャリスト')) traitAtkMult *= 1.02;
-      if (traits.includes('鉄壁の対人守備')) traitDefMult *= 1.04;
-      if (traits.includes('守護神の反射神経') && slot === 'GK') traitDefMult *= 1.06;
-      if (traits.includes('ビルドアップの起点')) {
-        traitDefMult *= (tactic === 'possession' ? 1.03 : 1.015);
-        if (tactic === 'possession') traitAtkMult *= 1.03;
-      }
-      if (traits.includes('戦術理解度◎')) {
-        traitAtkMult *= 1.02;
-        traitDefMult *= 1.02;
-      }
-      if (traits.includes('ハードワーカー')) {
-        traitDefMult *= (tactic === 'gegenpress' ? 1.05 : 1.03);
-        if (tactic === 'gegenpress') traitAtkMult *= 1.02;
-      }
-      if (traits.includes('冷静沈着')) {
-        traitAtkMult *= 1.02;
-        traitDefMult *= 1.02;
-      }
-      totalAtk += pAtk * (traitAtkMult - 1.0);
-      totalDef += pDef * (traitDefMult - 1.0);
-    }
-    const pSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : (attrs.stamina || 70);
-    totalSta += traits.includes('無尽蔵のスタミナ') ? Math.min(99, pSta + 3) : pSta;
+    totalSta += (roleEval ? roleEval.sta : (effAttrs.stamina || 70));
   }
 
   // フォーメーション構造特性によるボーナス
@@ -4868,6 +4879,8 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
       ? getEffectivePlayerRatingForSlot(b, outPos)
       : getPlayerOverallRating(b);
     const rawOvr = getPlayerOverallRating(b);
+    const isSuperSub = Array.isArray(b.traits) && b.traits.includes('スーパーサブ');
+    const superSubBonus = isSuperSub ? (scoreDiff <= 0 ? 12 : 6) : 0;
 
     // 戦術的な守備固め・攻撃投入の1人目（例：リード時にFW/AM→DF/DM、ビハインド時にSB/DM→FW/AM）
     if (tacticalSwapMode === 'defensive_lead') {
@@ -4883,10 +4896,10 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
 
     const fit = isPlayerNaturalOrSubForPos(b, outPos);
     if (fit.type === 'main') {
-      return 200 + ovr;
+      return 200 + ovr + superSubBonus;
     }
     if (fit.type === 'sub') {
-      return 145 + ovr;
+      return 145 + ovr + superSubBonus;
     }
     // CB枠にSB/DM、SB枠に反対SB/CB等、明確な同系列近接のみ限定的に許容（完全不適性や別ライン選手は投入しない）
     if (fit.type === 'semi' || fit.type === 'adjacent') {

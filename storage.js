@@ -2787,6 +2787,7 @@ function loadGameFromStorage(targetSlot = null) {
             if (typeof normalizePlayerRatedAppearances === 'function') normalizePlayerRatedAppearances(p._clubSeasonStats, true);
           }
           if (typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(p);
+          if (typeof ensurePlayerTraitsExpanded === 'function') ensurePlayerTraitsExpanded(p, { isYouth: false });
         });
       }
       if (Array.isArray(c.youthSquad)) {
@@ -2794,11 +2795,15 @@ function loadGameFromStorage(targetSlot = null) {
           if (typeof yp.fatigue !== 'number') yp.fatigue = 0;
           if (typeof normalizePlayerRatedAppearances === 'function') normalizePlayerRatedAppearances(yp, false);
           if (typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(yp);
+          if (typeof ensurePlayerTraitsExpanded === 'function') ensurePlayerTraitsExpanded(yp, { isYouth: true });
         });
       }
       if (!Array.isArray(c.retiredNumbers)) c.retiredNumbers = [];
       if (!Array.isArray(c.activeDramaPromises)) c.activeDramaPromises = [];
     });
+    if (typeof expandAllGameStatePlayerTraits === 'function') {
+      expandAllGameStatePlayerTraits(gameState);
+    }
     if (typeof normalizePlayerRatedAppearances === 'function') {
       (gameState.transferMarket || []).forEach(p => normalizePlayerRatedAppearances(p, false));
       (gameState.euroTransferList || []).forEach(p => normalizePlayerRatedAppearances(p, false));
