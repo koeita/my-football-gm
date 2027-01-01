@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270102_0040">
+  <link rel="stylesheet" href="style.css?v=20270102_0125">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1757,39 +1757,12 @@
           <div id="settings-mobile-header-summary" class="settings-mobile-header-summary hidden" aria-label="クラブステータス詳細"></div>
 
           <div class="settings-nav-list" role="menu" aria-label="メニュー一覧">
-            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="sound">
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="settings">
               <span class="settings-label-col">
-                <span class="settings-label">サウンド</span>
+                <span class="settings-label">設定</span>
               </span>
               <span class="settings-control-col">
-                <span class="settings-nav-summary" id="settings-nav-summary-sound">ON<span class="settings-nav-sep" aria-hidden="true">・</span>BGM 60%</span>
-                <span class="settings-row-chevron" aria-hidden="true">›</span>
-              </span>
-            </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="match">
-              <span class="settings-label-col">
-                <span class="settings-label">試合・演出</span>
-              </span>
-              <span class="settings-control-col">
-                <span class="settings-nav-summary" id="settings-nav-summary-match">3D 標準<span class="settings-nav-sep" aria-hidden="true">・</span>TV</span>
-                <span class="settings-row-chevron" aria-hidden="true">›</span>
-              </span>
-            </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" data-settings-nav="data">
-              <span class="settings-label-col">
-                <span class="settings-label">データ管理</span>
-              </span>
-              <span class="settings-control-col">
-                <span class="settings-nav-summary">書き出し<span class="settings-nav-sep" aria-hidden="true">・</span>初期化</span>
-                <span class="settings-row-chevron" aria-hidden="true">›</span>
-              </span>
-            </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item hidden" id="btn-settings-nav-owners" data-settings-nav="owners">
-              <span class="settings-label-col">
-                <span class="settings-label">オーナーズ設定</span>
-              </span>
-              <span class="settings-control-col">
-                <span class="settings-nav-summary mono accent-green">有効</span>
+                <span class="settings-nav-summary" id="settings-nav-summary-root">サウンド<span class="settings-nav-sep" aria-hidden="true">・</span>試合</span>
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
@@ -1839,6 +1812,48 @@
           </div>
 
           <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
+        </div>
+
+        <!-- サブ画面0：設定カテゴリ一覧（サウンド・試合・演出・データ管理・オーナーズ設定） -->
+        <div class="settings-subpanel hidden" data-settings-panel="settings">
+          <div class="settings-nav-list" role="menu" aria-label="設定項目一覧">
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="sound">
+              <span class="settings-label-col">
+                <span class="settings-label">サウンド</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary" id="settings-nav-summary-sound">ON<span class="settings-nav-sep" aria-hidden="true">・</span>BGM 60%</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="match">
+              <span class="settings-label-col">
+                <span class="settings-label">試合・演出</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary" id="settings-nav-summary-match">3D 標準<span class="settings-nav-sep" aria-hidden="true">・</span>TV</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" data-settings-nav="data">
+              <span class="settings-label-col">
+                <span class="settings-label">データ管理</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary">書き出し<span class="settings-nav-sep" aria-hidden="true">・</span>初期化</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item hidden" id="btn-settings-nav-owners" data-settings-nav="owners">
+              <span class="settings-label-col">
+                <span class="settings-label">オーナーズ設定</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary mono accent-green">有効</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- サブ画面1：オーナーズ設定（オーナーズ購入済み時） -->
@@ -2027,7 +2042,7 @@
         </button>
         <button type="button" class="settings-sub-back-footer-btn hidden" id="btn-settings-footer-back">
           <span aria-hidden="true">‹</span>
-          <span>メニューへ戻る</span>
+          <span id="settings-footer-back-label">メニューへ戻る</span>
         </button>
       </div>
     </div>
@@ -2910,7 +2925,7 @@
   <script src="monetization.js?v=20261230_2224"></script>
   <script src="sim-pitch-engine.js?v=20270101_1630"></script>
   <script src="match-engine.js?v=20270102_0020"></script>
-  <script src="storage.js?v=20270102_0040"></script>
+  <script src="storage.js?v=20270102_0105"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <!-- 各タブ案内チュートリアル オーバーレイ（軽量コーチマーク） -->

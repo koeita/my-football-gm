@@ -3727,16 +3727,30 @@ function syncSkipStopCheckboxes() {
 }
 
 const SETTINGS_PANEL_TITLES = {
+  settings: '設定',
   owners: 'オーナーズ設定',
   sound: 'サウンド',
   match: '試合・演出',
   data: 'データ管理'
 };
 
+const SETTINGS_PANEL_PARENTS = {
+  settings: null,
+  sound: 'settings',
+  match: 'settings',
+  data: 'settings',
+  owners: 'settings'
+};
+
 let activeSettingsPanelKey = null;
 
 function isSettingsSubpanelOpen() {
   return Boolean(activeSettingsPanelKey);
+}
+
+function getParentSettingsPanelKey(panelKey) {
+  if (!panelKey || !(panelKey in SETTINGS_PANEL_PARENTS)) return null;
+  return SETTINGS_PANEL_PARENTS[panelKey];
 }
 
 function syncSoundVolumeRowsDisabled(enabled) {
@@ -3775,6 +3789,14 @@ function updateSettingsNavSummaries() {
       ? `3D ${qLbl}<span class="settings-nav-sep" aria-hidden="true">・</span>${cLbl}`
       : '2D表示';
   }
+  const rootSum = document.getElementById('settings-nav-summary-root');
+  if (rootSum) {
+    const overlay = document.getElementById('settings-modal-overlay');
+    const isPause = Boolean(overlay && overlay.classList.contains('is-match-pause-menu'));
+    rootSum.innerHTML = isPause
+      ? 'サウンド<span class="settings-nav-sep" aria-hidden="true">・</span>試合・演出'
+      : 'サウンド<span class="settings-nav-sep" aria-hidden="true">・</span>試合<span class="settings-nav-sep" aria-hidden="true">・</span>データ';
+  }
 }
 
 function setSettingsModalPanel(panelKey = null, options = {}) {
@@ -3809,11 +3831,20 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
   });
   if (backBtn) backBtn.classList.toggle('hidden', !isSub);
   if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : 'メニュー';
+  const parentKey = isSub ? getParentSettingsPanelKey(panelKey) : null;
+  const parentTitle = parentKey ? SETTINGS_PANEL_TITLES[parentKey] : 'メニュー';
   const footerEl = document.getElementById('settings-modal-footer');
   const titleBtn = document.getElementById('btn-settings-return-title');
   const resumeMatchBtn = document.getElementById('btn-settings-resume-match');
   const footerBackBtn = document.getElementById('btn-settings-footer-back');
+  const footerBackLabel = document.getElementById('settings-footer-back-label');
   const isMatchPauseMenu = overlay.classList.contains('is-match-pause-menu');
+  if (backBtn) {
+    backBtn.setAttribute('aria-label', `${parentTitle}へ戻る`);
+  }
+  if (footerBackLabel) {
+    footerBackLabel.textContent = `${parentTitle}へ戻る`;
+  }
   if (footerEl) {
     const mainMenuEl = document.getElementById('main-menu-screen');
     const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
@@ -3829,7 +3860,7 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
       if (footerBackBtn) footerBackBtn.classList.add('hidden');
     }
   }
-  if (!isSub) {
+  if (!isSub || panelKey === 'settings') {
     const resetBar = document.getElementById('settings-reset-confirm-bar');
     if (resetBar) resetBar.classList.add('hidden');
     updateSettingsNavSummaries();
@@ -4000,7 +4031,7 @@ function openSettingsModal() {
         if (e.target === overlay) {
           saveSettingsToStorage();
           if (activeSettingsPanelKey) {
-            setSettingsModalPanel(null);
+            setSettingsModalPanel(getParentSettingsPanelKey(activeSettingsPanelKey));
           } else {
             closeSettingsModal();
           }
@@ -4015,13 +4046,13 @@ function openSettingsModal() {
       const backBtn = document.getElementById('btn-settings-back');
       if (backBtn) {
         backBtn.addEventListener('click', () => {
-          setSettingsModalPanel(null);
+          setSettingsModalPanel(getParentSettingsPanelKey(activeSettingsPanelKey));
         });
       }
       const footerBackBtn = document.getElementById('btn-settings-footer-back');
       if (footerBackBtn) {
         footerBackBtn.addEventListener('click', () => {
-          setSettingsModalPanel(null);
+          setSettingsModalPanel(getParentSettingsPanelKey(activeSettingsPanelKey));
         });
       }
       document.addEventListener('keydown', (e) => {
@@ -4031,7 +4062,7 @@ function openSettingsModal() {
         if (activeSettingsPanelKey) {
           e.preventDefault();
           e.stopPropagation();
-          setSettingsModalPanel(null);
+          setSettingsModalPanel(getParentSettingsPanelKey(activeSettingsPanelKey));
         }
       }, true);
     }
@@ -4503,27 +4534,10 @@ function initMainMenuAndModals() {
   if (btnCloseSet) {
     btnCloseSet.addEventListener('click', () => {
       saveSettingsToStorage();
-      if (activeSettingsPanelKey) {
-        setSettingsModalPanel(null);
-      } else {
-        closeSettingsModal();
-      }
+      closeSettingsModal();
     });
   }
   if (btnCloseSetFooter) btnCloseSetFooter.addEventListener('click', () => { saveSettingsToStorage(); closeSettingsModal(); });
-  const setOverlayEl = document.getElementById('settings-modal-overlay');
-  if (setOverlayEl) {
-    setOverlayEl.addEventListener('click', (e) => {
-      if (e.target === setOverlayEl) {
-        saveSettingsToStorage();
-        if (activeSettingsPanelKey) {
-          setSettingsModalPanel(null);
-        } else {
-          closeSettingsModal();
-        }
-      }
-    });
-  }
 }
 
 const SAVE_BACKUP_APP_ID = 'my-football-gm';
