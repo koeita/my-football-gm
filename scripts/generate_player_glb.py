@@ -274,10 +274,10 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
     """
     Builds a single continuous all-quad soccer jersey shell:
       - Torso with longer natural untucked hem (Z=0.224) + inner hem return
-      - Smooth seamless set-in shoulders & longer sleeves reaching just above elbow (d=0.059)
-      - Crisp, slim ribbed V-dip collar (Mat_Collar) — zero wide bib look
-      - Thin sleeve cuff trim (Mat_Collar) + hollow inner sleeve return
-    Applied with Catmull-Clark Subsurf (level=1) so shoulders & armpits are 100% seamless!
+      - Smoothly rounded set-in shoulders (2-ring deltoid curve, zero boxy corner!)
+      - Longer sleeves reaching just above elbow (d=0.059) with clean cuff clearance
+      - Crisp, slim ribbed V-dip collar (Mat_Collar)
+    Applied with Catmull-Clark Subsurf (level=1).
     """
     bm = bmesh.new()
     n_t = 12
@@ -285,14 +285,14 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
     # (z, rx, ry, y_off, front_bulge, back_bulge, v_dip, strip_mat_to_next)
     torso_rings_spec = [
         (0.236, 0.059, 0.043,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 0: Inner hem fold lining
-        (0.224, 0.067, 0.049,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
-        (0.229, 0.069, 0.050,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
-        (0.252, 0.065, 0.047, -0.001, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
-        (0.276, 0.062, 0.045, -0.001, 0.003, 0.002, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
-        (0.298, 0.068, 0.048, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
-        (0.313, 0.074, 0.050, -0.002, 0.008, 0.004, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
-        (0.333, 0.077, 0.049, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
-        (0.350, 0.067, 0.042,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (clavicle/deltoid crest)
+        (0.224, 0.066, 0.048,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
+        (0.229, 0.068, 0.049,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
+        (0.252, 0.064, 0.046, -0.001, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
+        (0.276, 0.061, 0.044, -0.001, 0.003, 0.002, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
+        (0.298, 0.067, 0.047, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
+        (0.312, 0.073, 0.049, -0.002, 0.008, 0.004, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
+        (0.332, 0.076, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
+        (0.348, 0.062, 0.041,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (sloped shoulder crest)
         (0.357, 0.036, 0.033, -0.001, 0.000, 0.000, 0.0055, "Mat_Collar"),  # 9: Slim collar base seam
         (0.364, 0.033, 0.030, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 10: Slim ribbed collar outer crest
         (0.364, 0.029, 0.026, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 11: Collar inner top rim
@@ -304,10 +304,14 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         pts = make_ellipse_ring(0.0, cy, z, rx, ry, n=n_t, front_bulge=fb, back_bulge=bb, v_dip=vd)
         v_rings.append([bm.verts.new(p) for p in pts])
 
-    # Armhole quad skip sets: rings 6..8 (strips ri=6 and ri=7) x segments j=2,3 (Left) & j=8,9 (Right)
+    # Gently slope outer shoulder-top verts (ring 8 at j=3 and j=9) for a natural rounded shoulder silhouette
+    for j_sh in (3, 9):
+        p = getattr(v_rings[8][j_sh], "co")
+        p.z -= 0.004
+
     skip_quads = {
-        (6, 2), (6, 3), (7, 2), (7, 3),   # Left armhole (8 boundary verts)
-        (6, 8), (6, 9), (7, 8), (7, 9),   # Right armhole (8 boundary verts)
+        (6, 2), (6, 3), (7, 2), (7, 3),
+        (6, 8), (6, 9), (7, 8), (7, 9),
     }
 
     for ri in range(len(v_rings) - 1):
@@ -347,16 +351,17 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
                 v_rings[8][8], v_rings[8][9], v_rings[8][10], v_rings[7][10],
             ]
 
-        # (dist_along_arm, r_fwd, r_up, up_offset, strip_mat_into_this_ring)
-        # Sleeve reaches d=0.059 (just above elbow at d=0.068) with smooth sloped shoulder!
+        # Extra intermediate shoulder cap ring (d=0.006 -> d=0.018) rounds out the shoulder cleanly
+        # and keeps full sleeve diameter all the way to the cuff (zero inner-arm poke-through!)
         sleeve_specs = [
-            (0.015, 0.0260, 0.0225, -0.0020, "Mat_Sleeve"),  # Smooth rounded deltoid transition
-            (0.030, 0.0255, 0.0235, -0.0010, "Mat_Sleeve"),  # Upper sleeve
-            (0.045, 0.0250, 0.0235,  0.0000, "Mat_Sleeve"),  # Mid-lower sleeve
-            (0.054, 0.0252, 0.0238,  0.0000, "Mat_Sleeve"),  # Cuff seam
-            (0.059, 0.0258, 0.0244,  0.0000, "Mat_Collar"),  # Slim 5mm sleeve cuff trim
-            (0.059, 0.0230, 0.0218,  0.0000, "Mat_Collar"),  # Cuff thickness edge
-            (0.046, 0.0212, 0.0202,  0.0000, "Mat_Sleeve"),  # Hollow inner sleeve return
+            (0.006, 0.0285, 0.0255, -0.0025, "Mat_Sleeve"),  # Smooth rounded deltoid cap
+            (0.019, 0.0272, 0.0252, -0.0015, "Mat_Sleeve"),  # Upper deltoid slope
+            (0.034, 0.0265, 0.0250, -0.0005, "Mat_Sleeve"),  # Mid sleeve
+            (0.048, 0.0262, 0.0250,  0.0000, "Mat_Sleeve"),  # Lower sleeve
+            (0.055, 0.0264, 0.0252,  0.0000, "Mat_Sleeve"),  # Cuff seam
+            (0.060, 0.0268, 0.0256,  0.0000, "Mat_Collar"),  # Slim sleeve cuff trim
+            (0.060, 0.0238, 0.0228,  0.0000, "Mat_Collar"),  # Cuff thickness edge
+            (0.046, 0.0218, 0.0210,  0.0000, "Mat_Sleeve"),  # Hollow inner sleeve return
         ]
 
         prev_loop = hole_loop
@@ -380,7 +385,6 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
 
     sub_bm = _subdivide_bmesh_object(bm, "Seamless_Jersey", mat_list, levels=1)
 
-    # Recompute exact seamless cylindrical UV on all torso/collar faces (matches createKitPatternTexture3d)
     uv_layer = sub_bm.loops.layers.uv.verify()
     z_uv_min, z_uv_max = 0.224, 0.357
     m_sleeve = mat_idx["Mat_Sleeve"]
@@ -422,21 +426,23 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
 
 def _build_seamless_shorts_bm(mat_idx, mat_list):
     """
-    Builds a single continuous Y-split all-quad soccer shorts shell:
-      - Waistband tucked neatly inside untucked jersey hem (Z=0.252)
-      - Smooth anatomical hips, glutes & crotch bridge (zero diaper/cylinder intersection!)
-      - Longer relaxed athletic legs reaching just above the knee (Z=0.144) + hem thickness return
+    Builds a single continuous 100%-manifold Y-split all-quad soccer shorts shell:
+      - 16-vert pelvis rings splitting cleanly via a 3-vert front-to-back crotch bridge
+        into TWO full 12-vert circular leg tubes (360-degree uniform wrap around both thighs!)
+      - Longer relaxed athletic legs reaching just above the knee (Z=0.142) + hem thickness return
+      - Zero thigh poke-through in any pose & clean tailored outer drape
     Applied with Catmull-Clark Subsurf (level=1).
     """
     bm = bmesh.new()
-    n_s = 12
+    n_s = 16
     m_shorts = mat_idx["Mat_Shorts"]
 
+    # Upper pelvis rings (16 verts: j=0 front center, j=4 left, j=8 back center, j=12 right)
     pelvis_specs = [
-        (0.252, 0.056, 0.041, 0.000, 0.000, 0.002),  # 0: Waistband inside jersey
-        (0.232, 0.063, 0.046, 0.001, 0.001, 0.004),  # 1: Upper hip
-        (0.214, 0.067, 0.049, 0.002, 0.002, 0.006),  # 2: Full glutes / hip joint level
-        (0.197, 0.068, 0.049, 0.002, 0.001, 0.005),  # 3: Crotch fork level
+        (0.250, 0.058, 0.043, 0.000, 0.000, 0.002),  # 0: Waistband tucked inside jersey hem
+        (0.232, 0.065, 0.048, 0.001, 0.001, 0.004),  # 1: Upper hip
+        (0.214, 0.072, 0.050, 0.001, 0.002, 0.006),  # 2: Full hips / glutes
+        (0.197, 0.076, 0.049, 0.001, 0.001, 0.005),  # 3: Crotch fork perimeter
     ]
     p_rings = []
     for (z, rx, ry, cy, fb, bb) in pelvis_specs:
@@ -452,47 +458,55 @@ def _build_seamless_shorts_bm(mat_idx, mat_list):
             f.material_index = m_shorts
             f.smooth = True
 
-    v_crotch = bm.verts.new(Vector((0.0, 0.003, 0.182)))
+    # 3-vertex front-to-back crotch bridge at x=0:
+    # Splits 16-vert pelvis ring into Left 12-gon & Right 12-gon with full front-inner & back-inner vertices!
+    v_cf = bm.verts.new(Vector((0.0, -0.025, 0.188)))  # Front crotch
+    v_cm = bm.verts.new(Vector((0.0,  0.000, 0.184)))  # Center crotch saddle
+    v_cb = bm.verts.new(Vector((0.0,  0.026, 0.188)))  # Back crotch
 
-    leg_angles = [
-        ( 0.00, -1.00),  # 0: front
-        ( 0.68, -0.73),  # 1: front-outer
-        ( 0.96, -0.28),  # 2: outer-front
-        ( 1.00,  0.00),  # 3: outer
-        ( 0.96,  0.28),  # 4: outer-back
-        ( 0.68,  0.73),  # 5: back-outer
-        ( 0.00,  1.00),  # 6: back
-        (-0.88,  0.00),  # 7: inner thigh
+    # 12 evenly spaced angles (every 30 deg) matching loop order:
+    # k=0: front-inner (-30 deg), k=1: front (0 deg), k=2..6: front-out -> out -> back-out,
+    # k=7: back (180 deg), k=8: back-inner (210 deg), k=9: inner-back (240 deg),
+    # k=10: inner (270 deg), k=11: inner-front (300 deg)
+    leg_angles_deg = [-30.0, 0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0, 210.0, 240.0, 270.0, 300.0]
+    leg_unit_pts = [
+        (math.sin(math.radians(a)), -math.cos(math.radians(a)))
+        for a in leg_angles_deg
     ]
 
+    # Full circular shorts legs around each thigh (thigh at Z=0.144..0.180 has rx=0.0285..0.032, ry=0.0305..0.034)
+    # Using rx=0.0395, ry=0.0425 gives ~8-11mm uniform 360-deg clearance all around the thigh!
+    # (z, cx_val, cy, rx, ry)
     leg_tube_specs = [
-        (0.180, 0.98,  0.001, 0.0385, 0.0420),  # Upper leg under crotch
-        (0.162, 1.02,  0.000, 0.0395, 0.0415),  # Mid shorts leg
-        (0.144, 1.04, -0.001, 0.0410, 0.0425),  # Longer shorts hem bottom edge
-        (0.144, 1.04, -0.001, 0.0372, 0.0388),  # Hem thickness lip
-        (0.160, 1.01, -0.001, 0.0345, 0.0365),  # Hollow inner hem return
+        (0.180, HIP_X * 1.00,  0.000, 0.0395, 0.0430),  # Upper leg directly under crotch
+        (0.161, HIP_X * 1.00, -0.001, 0.0395, 0.0425),  # Mid shorts leg
+        (0.142, HIP_X * 1.01, -0.001, 0.0402, 0.0428),  # Longer shorts hem bottom edge (just above knee)
+        (0.142, HIP_X * 1.01, -0.001, 0.0365, 0.0390),  # Hem thickness lip
+        (0.158, HIP_X * 1.00, -0.001, 0.0342, 0.0368),  # Hollow inner hem lining
     ]
 
     for side in (1, -1):
         p3 = p_rings[-1]
         if side > 0:
-            prev_loop = [p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], p3[6], v_crotch]
+            # p3[0] front-center -> p3[1..7] around Left outer -> p3[8] back-center -> crotch bridge back-to-front
+            prev_loop = [p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], p3[6], p3[7], p3[8], v_cb, v_cm, v_cf]
         else:
-            prev_loop = [p3[0], p3[11], p3[10], p3[9], p3[8], p3[7], p3[6], v_crotch]
+            prev_loop = [p3[0], p3[15], p3[14], p3[13], p3[12], p3[11], p3[10], p3[9], p3[8], v_cb, v_cm, v_cf]
 
-        for (z, cx_s, cy, rx, ry) in leg_tube_specs:
-            cx = side * HIP_X * cx_s
+        for (z, cx_abs, cy, rx, ry) in leg_tube_specs:
+            cx = side * cx_abs
             cur_loop = []
-            for (sx_u, sy_u) in leg_angles:
+            for (sx_u, sy_u) in leg_unit_pts:
                 x = cx + side * sx_u * rx
+                # Keep tiny centerline gap so L and R inner walls never self-intersect
                 if side > 0:
-                    x = max(0.0045, x)
+                    x = max(0.0020, x)
                 else:
-                    x = min(-0.0045, x)
+                    x = min(-0.0020, x)
                 y = cy + sy_u * ry
                 cur_loop.append(bm.verts.new(Vector((x, y, z))))
-            for k in range(8):
-                kn = (k + 1) % 8
+            for k in range(12):
+                kn = (k + 1) % 12
                 if side > 0:
                     verts = (prev_loop[k], prev_loop[kn], cur_loop[kn], cur_loop[k])
                 else:
@@ -514,7 +528,7 @@ def _build_seamless_shorts_bm(mat_idx, mat_list):
             pos = getattr(lp.vert, "co")
             dx = (pos.x - ref_x) if use_leg else pos.x
             u = (math.atan2(dx, -pos.y) / math.tau) % 1.0
-            v = max(0.0, min(1.0, (pos.z - 0.144) / (0.252 - 0.144)))
+            v = max(0.0, min(1.0, (pos.z - 0.142) / (0.250 - 0.142)))
             us.append(u)
             vs.append(v)
         if max(us) - min(us) > 0.5:
@@ -782,8 +796,8 @@ def build_player_meshes(mats):
         bm_arm = bmesh.new()
 
         skin_arm_profile = [
-            (0.032, 0.0195, 0.0195,  0.0000,  0.0000, 0.000, 0.00),  # Embedded inside sleeve
-            (0.050, 0.0192, 0.0192,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging from cuff
+            (0.034, 0.0172, 0.0172,  0.0000,  0.0000, 0.000, 0.00),  # Embedded inside sleeve
+            (0.054, 0.0184, 0.0184,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging cleanly from cuff
             (0.060, 0.0185, 0.0185,  0.0000,  0.0000, 0.000, 0.00),  # Above elbow (bend ring 1)
             (0.068, 0.0180, 0.0180,  0.0000,  0.0000, 0.000, 0.00),  # Elbow center (bend ring 2)
             (0.076, 0.0182, 0.0178,  0.0000,  0.0000, 0.000, 0.00),  # Below elbow (bend ring 3)

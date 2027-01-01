@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2300';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2330';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
