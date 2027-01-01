@@ -154,6 +154,8 @@
         oneTouchReadyTicks: 0,
         feintCooldown: 0,
         holdTicks: 0,
+        minHoldTicks: 0,
+        receivePlan: 'settle',
         gkHoldTimer: 0,
         stamina: 1.0
       };
@@ -230,6 +232,8 @@
       p.breakawayTicks = 0;
       p.oneTouchReadyTicks = 0;
       p.feintCooldown = 0;
+      p.minHoldTicks = 0;
+      p.receivePlan = 'settle';
     }
     if (kicker) {
       kicker.x = kickSide === 'home' ? (cx - 0.8) : (cx + 0.8);
@@ -395,6 +399,43 @@
         p.y = clamp(p.y + p.vy * DT, 1.5, PITCH_H - 1.5);
       }
       p.act = Math.hypot(p.vx, p.vy) > p.maxSpeed * 0.72 ? 'sprint' : 'jog';
+    }
+
+    // 重力加速度 g と芝反発係数 e に従う厳密な解析的多段バウンド積分（再生補間と同一の物理法則）
+    const BALL_RESTITUTION = 0.58;
+    const BALL_MIN_BOUNCE_V = 0.95;
+    function stepBallVerticalExact(z0, vz0, dt) {
+      const g = cfg.ballGravity;
+      let z = Math.max(0, z0 || 0);
+      let vz = vz0 || 0;
+      let rem = dt;
+      let bounces = 0;
+      for (let iter = 0; iter < 5 && rem > 1e-6; iter++) {
+        if (z <= 1e-6 && vz <= 1e-6) {
+          z = 0; vz = 0; break;
+        }
+        const disc = Math.max(0, vz * vz + 2 * g * z);
+        const tHit = (vz + Math.sqrt(disc)) / g;
+        if (rem < tHit) {
+          z = Math.max(0, z + vz * rem - 0.5 * g * rem * rem);
+          vz = vz - g * rem;
+          rem = 0;
+          break;
+        }
+        // 正確な接地瞬間 tHit で衝突速度を算出し、自然法則の反発係数で即座に跳ね返す
+        const vImp = Math.sqrt(disc);
+        rem -= tHit;
+        z = 0;
+        bounces++;
+        if (vImp > BALL_MIN_BOUNCE_V) {
+          vz = vImp * BALL_RESTITUTION;
+        } else {
+          vz = 0;
+          rem = 0;
+          break;
+        }
+      }
+      return { z, vz, bounces };
     }
 
     function calcAirLoftZ(dist, horizSpeed, targetZ = 1.55) {
@@ -693,8 +734,12 @@
         }
       }
 
+      const isSettling = !p.isGk && (p.minHoldTicks || 0) > 0;
+      const isOneTouchWindow = !p.isGk && p.receivePlan === 'one_touch' && (p.holdTicks || 0) <= 2;
+
       // 1. シュート判断（至近距離・ボックス内・カットイン・バイタルミドルへ距離を分散）
-      if (!p.isGk && distGoal <= Math.max(cfg.shootMaxDist, 29.0)) {
+      // トラップ溜め中は至近距離ゴール前(8.5m以内)を除き、しっかり収めて顔を上げてから打つ
+      if (!p.isGk && distGoal <= Math.max(cfg.shootMaxDist, 29.0) && (!isSettling || distGoal <= 8.5)) {
         const inGoalArea = oppDistX <= 8.5 && Math.abs(p.y - oppGoalY) <= 10.5;
         const inBox = distGoal <= 17.5 && Math.abs(p.y - oppGoalY) <= 19;
         const isCutInShot = p.cutInTicks > 0 && distGoal >= 9.5 && distGoal <= 25.0 && Math.abs(p.y - oppGoalY) <= 20.0;
@@ -765,7 +810,7 @@
 
       // 1.4. サイド深い位置からのクロス／マイナス折り返し（カットバック）
       const inWideCrossingZone = !p.isGk && oppDistX < 24 && Math.abs(p.y - oppGoalY) > 14.5;
-      if (inWideCrossingZone) {
+      if (inWideCrossingZone && (!isSettling || isOneTouchWindow || oppDistX < 9.0)) {
         const boxTargets = [];
         const cutbackTargets = [];
         for (const m of mates) {
@@ -813,7 +858,7 @@
       }
 
       // 1.45. 裏抜けスルーパス（カウンター・トランジション時や相手最終ライン背後が空いているとき）
-      if (!p.isGk && oppDistX > 16 && oppDistX < 76) {
+      if (!p.isGk && oppDistX > 16 && oppDistX < 76 && (!isSettling || isOneTouchWindow)) {
         // 相手最終DFライン（CB/SBの中で最もゴール寄りのライン）を推定
         let oppDefLineX = isHome ? PITCH_W - 18 : 18;
         const oppDefXs = opps.filter(o => isRoleDef(o.role)).map(o => o.x);
@@ -987,14 +1032,24 @@
         return;
       }
 
-      // 連続保持ブレーキ：1人での長距離直進ドリブル連発を抑え、DFが寄った時・2秒以上保持時はパス／ワンツー／サイド展開へ繋ぐ
+      // 連続保持＆ワンタッチ/溜めのメリハリ制御：
+      // ・one_touch枠は受けた瞬間に高確率でパンッとダイレクト捌き
+      // ・settle/carry枠は minHoldTicks の間しっかり収めて1〜2歩運ぶ（超密着時のみ緊急パス許可）
       const holdSec = (p.holdTicks || 0) * DT;
       const isCleanBreakaway = p.breakawayTicks > 0 && frontOppD > 3.5;
       const passScaleStyle = isCleanBreakaway ? 0.16 : (p.cutInTicks > 0 ? 0.48 : 1.0);
-      const holdRamp = holdSec >= 3.0 ? 0.14 : (holdSec >= 2.0 ? 0.075 : (holdSec >= 1.2 ? 0.038 : 0.014));
-      const pressBoost = frontOppD < 4.2 ? 0.085 : (nearestOppD < 4.0 ? 0.052 : 0);
-      const passTendency = clamp((holdRamp + pressBoost) * tac.passTendency * passScaleStyle, 0.010, 0.34);
-      if (bestMate && rng() < passTendency) {
+      let passTendency = 0;
+      if (isOneTouchWindow) {
+        passTendency = clamp(0.56 * tac.passTendency * passScaleStyle, 0.25, 0.72);
+      } else if (isSettling) {
+        // 溜め期間中は1.7m以内の超密着プレッシャー時のみ逃げパスを許可
+        passTendency = nearestOppD < 1.75 ? 0.18 : 0;
+      } else {
+        const holdRamp = holdSec >= 2.8 ? 0.17 : (holdSec >= 1.8 ? 0.105 : (holdSec >= 1.0 ? 0.062 : 0.025));
+        const pressBoost = frontOppD < 4.2 ? 0.095 : (nearestOppD < 4.0 ? 0.058 : 0);
+        passTendency = clamp((holdRamp + pressBoost) * tac.passTendency * passScaleStyle, 0.014, 0.38);
+      }
+      if (bestMate && passTendency > 0 && rng() < passTendency) {
         const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
         const leadX = bestMate.x + bestMate.vx * 0.28;
         const leadY = bestMate.y + bestMate.vy * 0.28;
@@ -1180,18 +1235,14 @@
         ball.x = clamp(ball.x + ball.vx * DT, -5.8, PITCH_W + 5.8);
         ball.y = clamp(ball.y + ball.vy * DT, -3.2, PITCH_H + 3.2);
         if (ball.z > 0 || ball.vz > 0) {
-          const prevZ0 = ball.z;
-          const prevVz0 = ball.vz;
-          const nextVz0 = prevVz0 - cfg.ballGravity * DT;
-          ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * DT;
-          if (ball.z <= 0) {
-            ball.z = 0;
-            const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
-            ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
-            ball.vx *= 0.84;
-            ball.vy *= 0.84;
+          const vStep = stepBallVerticalExact(ball.z, ball.vz, DT);
+          ball.z = vStep.z;
+          ball.vz = vStep.vz;
+          if (vStep.bounces > 0) {
+            const skid = Math.pow(0.84, vStep.bounces);
+            ball.vx *= skid;
+            ball.vy *= skid;
           } else {
-            ball.vz = nextVz0;
             ball.vx *= 0.94;
             ball.vy *= 0.94;
           }
@@ -1703,8 +1754,13 @@
 
       const holder = ball.holderId ? playerById.get(ball.holderId) : null;
       for (const p of allPlayers) {
-        if (holder && p.id === holder.id) p.holdTicks = (p.holdTicks || 0) + 1;
-        else p.holdTicks = 0;
+        if (holder && p.id === holder.id) {
+          p.holdTicks = (p.holdTicks || 0) + 1;
+          if (p.minHoldTicks > 0) p.minHoldTicks -= 1;
+        } else {
+          p.holdTicks = 0;
+          p.minHoldTicks = 0;
+        }
       }
       const possSide = holder ? holder.side : ball.lastTouchSide;
       if (possSide === 'home' || possSide === 'away') {
@@ -1751,19 +1807,15 @@
           ball.x += ball.vx * subDt;
           ball.y += ball.vy * subDt;
           if (ball.z > 0 || ball.vz > 0) {
-            const prevZ0 = ball.z;
-            const prevVz0 = ball.vz;
-            const nextVz0 = prevVz0 - cfg.ballGravity * subDt;
-            ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * subDt;
-            if (ball.z <= 0) {
-              ball.z = 0;
-              const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
-              ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
-              // 芝へ接地した瞬間のスキッド減速（自然なバウンドの伸びと転がり減衰）
-              ball.vx *= 0.945;
-              ball.vy *= 0.945;
+            const vStep = stepBallVerticalExact(ball.z, ball.vz, subDt);
+            ball.z = vStep.z;
+            ball.vz = vStep.vz;
+            if (vStep.bounces > 0) {
+              // 芝へ接地した瞬間の自然なスキッド減速（バウンド回数分だけ僅かに水平減衰）
+              const skid = Math.pow(0.925, vStep.bounces);
+              ball.vx *= skid;
+              ball.vy *= skid;
             } else {
-              ball.vz = nextVz0;
               ball.vx *= subAirDrag;
               ball.vy *= subAirDrag;
             }
@@ -2393,76 +2445,101 @@
                 : clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? -3.5 : 3.5), 14, PITCH_H - 14));
             movePlayerToward(p, runX, runY, 1.02);
           } else if (!isAtk && inOwnFinalThird) {
-            // 守備側ファイナルサード密集ブロック（ボックス内〜バイタルをコンパクトに固める）
-            const ballSideShiftY = (ball.y - PITCH_H / 2) * 0.34;
+            // 守備側ファイナルサードブロック（3バック含めCBは中央を堅固に締め、中央CB飛び出し時は左右CBが中央へ絞ってカバー）
+            const ballSideShiftY = (ball.y - PITCH_H / 2) * 0.24;
             let tx, ty;
             if (isRoleCb(p.role)) {
-              tx = ownGx + dir * (8.5 + (p.idx % 2) * 2.2);
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.42 + ballSideShiftY * 0.65, 14, PITCH_H - 14);
+              const cbMates = team.filter(m => !m.isGk && isRoleCb(m.role));
+              const isBack3 = cbMates.length >= 3;
+              const aCbPressing = cbMates.some(m => m.id !== p.id && ((nearest1 && m.id === nearest1.id) || (nearest2 && m.id === nearest2.id)));
+              const cbSpread = isBack3 ? (aCbPressing ? 0.36 : 0.46) : (aCbPressing ? 0.34 : 0.48);
+              tx = ownGx + dir * (9.0 + (p.idx % 2) * 2.2);
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * cbSpread + ballSideShiftY * 0.65, 16, PITCH_H - 16);
             } else if (isRoleFb(p.role)) {
-              tx = ownGx + dir * 11.5;
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.56 + ballSideShiftY * 0.75, 10, PITCH_H - 10);
+              tx = ownGx + dir * 12.5;
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.72 + ballSideShiftY * 0.65, 7, PITCH_H - 7);
             } else if (isRoleDm(p.role) || isRoleCm(p.role) || isRoleWideMid(p.role)) {
-              tx = ownGx + dir * (isRoleDm(p.role) ? 16.5 : 19.5);
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.52 + ballSideShiftY * 0.85, 12, PITCH_H - 12);
+              tx = ownGx + dir * (isRoleDm(p.role) ? 18.0 : 22.0);
+              const ySpread = isRoleWideMid(p.role) ? 0.76 : 0.60;
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * ySpread + ballSideShiftY * 0.70, 8, PITCH_H - 8);
             } else {
-              // FW/WG/AMも中盤付近まで戻ってカウンター待機
-              tx = ownGx + dir * (isRoleFw(p.role) ? 38 : 28);
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.72 + ballSideShiftY * 0.4, 8, PITCH_H - 8);
+              // FW/WG/AMは中盤〜ハーフライン付近まで張ってカウンターの奥行きを確保
+              tx = ownGx + dir * (isRoleFw(p.role) ? 44 : 33);
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.85 + ballSideShiftY * 0.30, 6, PITCH_H - 6);
             }
             movePlayerToward(p, tx, ty, 0.86);
           } else if (isAtk && inOppFinalThird) {
-            // 攻撃側ファイナルサード密集（CF・逆サイドWG・インサイドハーフがバランス良くボックス内へ飛び込む）
+            // 攻撃側ファイナルサード：サイドは幅いっぱいに張り、深いクロス局面のみファーへ絞り込んでピッチ全体を広く使う
             const ballIsTop = ball.y < PITCH_H / 2;
+            const ballDeepWide = Math.abs(oppGx - ball.x) < 22 && Math.abs(ball.y - PITCH_H / 2) > 15;
             const teamHasAm = team.some(m => !m.isGk && isRoleAm(m.role));
             let tx, ty;
             if (isRoleFw(p.role)) {
-              tx = oppGx - dir * 10.6;
-              ty = clamp(p.anchorY * 0.48 + (PITCH_H / 2 + (ballIsTop ? -2.8 : 2.8)) * 0.52, GOAL_Y_MIN - 6.5, GOAL_Y_MAX + 6.5);
+              tx = oppGx - dir * 10.4;
+              ty = clamp(p.anchorY * 0.45 + (PITCH_H / 2 + (ballIsTop ? -3.2 : 3.2)) * 0.55, GOAL_Y_MIN - 7.5, GOAL_Y_MAX + 7.5);
             } else if (isRoleWideAtk(p.role) || isRoleWideMid(p.role)) {
               const isSameSide = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              // 逆サイドWG/SHはファーポスト前へ絞り込み、クロスや折り返しを押し込む
-              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 15.5 : 11.2) : (isSameSide ? 13.0 : 8.8);
+              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 16.5 : 13.0) : (isSameSide ? 13.5 : (ballDeepWide ? 9.2 : 14.0));
               tx = oppGx - dir * wideDepth;
-              ty = isSameSide
-                ? clamp(ballIsTop ? 13.5 : PITCH_H - 13.5, 6, PITCH_H - 6)
-                : clamp(PITCH_H / 2 + (ballIsTop ? 5.6 : -5.6), 14, PITCH_H - 14);
+              if (isSameSide) {
+                ty = clamp(ballIsTop ? 7.5 : PITCH_H - 7.5, 4.5, PITCH_H - 4.5);
+              } else if (ballDeepWide) {
+                // サイド深い位置からのクロス時だけ逆サイドWGがファーポスト前へ飛び込む
+                ty = clamp(PITCH_H / 2 + (ballIsTop ? 7.5 : -7.5), 12, PITCH_H - 12);
+              } else {
+                // 中央ビルドアップ時は逆サイド大外に張ってサイドチェンジの受け口を作る
+                ty = clamp(ballIsTop ? PITCH_H - 8.5 : 8.5, 5, PITCH_H - 5);
+              }
             } else if (isRoleAm(p.role)) {
-              tx = oppGx - dir * 13.8;
-              ty = clamp(PITCH_H / 2 + (ballIsTop ? -2.5 : 2.5), 14, PITCH_H - 14);
+              tx = oppGx - dir * 14.5;
+              ty = clamp(PITCH_H / 2 + (ballIsTop ? -3.5 : 3.5), 12, PITCH_H - 12);
             } else if (isRoleCm(p.role)) {
               const isNearCm = (p.anchorY < PITCH_H / 2) === ballIsTop;
               const ballWide = Math.abs(ball.y - PITCH_H / 2) > 14;
-              // 4-3-3等のAM不在時はボール側CMが積極的にボックス内へ飛び込み、もう1枚はバイタル中央へ
-              const nearDepth = teamHasAm ? (ballWide ? 14.0 : 15.5) : (ballWide ? 11.5 : 12.8);
-              const farDepth = teamHasAm ? (ballWide ? 19.0 : 20.0) : (ballWide ? 16.5 : 17.5);
+              const nearDepth = teamHasAm ? (ballWide ? 14.5 : 16.5) : (ballWide ? 12.0 : 13.5);
+              const farDepth = teamHasAm ? (ballWide ? 20.5 : 22.0) : (ballWide ? 17.5 : 19.0);
               tx = oppGx - dir * (isNearCm ? nearDepth : farDepth);
               ty = ballWide
-                ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -2.2 : 2.2), 16, PITCH_H - 16) : clamp(PITCH_H / 2 + (ballIsTop ? 6.0 : -6.0), 14, PITCH_H - 14))
-                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.48 + (ball.y - PITCH_H / 2) * 0.22, 12, PITCH_H - 12);
+                ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -3.5 : 3.5), 14, PITCH_H - 14) : clamp(PITCH_H / 2 + (ballIsTop ? 8.5 : -8.5), 12, PITCH_H - 12))
+                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.62 + (ball.y - PITCH_H / 2) * 0.16, 10, PITCH_H - 10);
             } else if (isRoleDm(p.role)) {
-              tx = oppGx - dir * 24.5;
-              ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.35, 16, PITCH_H - 16);
-            } else if (isRoleFb(p.role)) {
               tx = oppGx - dir * 27.5;
-              ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.15, 6, PITCH_H - 6);
+              ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.25, 14, PITCH_H - 14);
+            } else if (isRoleFb(p.role)) {
+              tx = oppGx - dir * 29.0;
+              ty = clamp(p.anchorY < PITCH_H / 2 ? 7.0 : (PITCH_H - 7.0), 4.5, PITCH_H - 4.5);
             } else {
-              // CBはハーフウェイ付近まで押し上げてリスク管理
-              tx = oppGx - dir * 44;
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.65, 16, PITCH_H - 16);
+              // CBはハーフウェイ付近へ広めに構えてリスク管理
+              tx = oppGx - dir * 48;
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.80, 12, PITCH_H - 12);
             }
             movePlayerToward(p, tx, ty, 0.89);
           } else if (isAtk && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) && ballXRatio * dir > 0.1) {
-            // 前線サポートラン
-            const tx = clamp(p.anchorX + ballXRatio * 20, 12, PITCH_W - 12);
-            const ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.25, 6, PITCH_H - 6);
+            // 前線サポートラン（WGは幅いっぱいに張り、CF/AMは縦の奥行きを作る）
+            const tx = clamp(p.anchorX + ballXRatio * 23, 10, PITCH_W - 10);
+            const ty = isRoleWideAtk(p.role)
+              ? clamp(p.anchorY < PITCH_H / 2 ? 7.5 : (PITCH_H - 7.5), 4.5, PITCH_H - 4.5)
+              : clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.16, 6, PITCH_H - 6);
             movePlayerToward(p, tx, ty, 0.82);
           } else {
-            // アンカー + ボール位置連動スライド
-            const shiftX = ballXRatio * 22 * (isAtk ? 0.88 : 0.72);
+            // アンカー + ボール位置連動スライド（攻撃サイドは幅いっぱい、守備CB・特に3バックは中央を締めてチャレンジ＆カバー）
+            const shiftX = ballXRatio * 22 * (isAtk ? 0.90 : 0.72);
             const tx = clamp(p.anchorX + shiftX, 6, PITCH_W - 6);
-            const ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.28, 5, PITCH_H - 5);
-            movePlayerToward(p, tx, ty, 0.72);
+            let ty;
+            if (isAtk && (isRoleWideAtk(p.role) || isRoleWideMid(p.role) || isRoleFb(p.role))) {
+              const railY = p.anchorY < PITCH_H / 2 ? 7.0 : (PITCH_H - 7.0);
+              ty = clamp(railY * 0.70 + (p.anchorY + (ball.y - PITCH_H / 2) * 0.12) * 0.30, 4.5, PITCH_H - 4.5);
+            } else if (!isAtk && isRoleCb(p.role)) {
+              const cbMates = team.filter(m => !m.isGk && isRoleCb(m.role));
+              const isBack3 = cbMates.length >= 3;
+              const aCbPressing = cbMates.some(m => m.id !== p.id && ((nearest1 && m.id === nearest1.id) || (nearest2 && m.id === nearest2.id)));
+              // 守備中のCBは自陣ゴール正面を絶対に空けないよう中央へ絞る（3バックで1枚プレスに出た時は残りが強く中央カバー）
+              const cbCompact = isBack3 ? (aCbPressing ? 0.44 : 0.62) : (aCbPressing ? 0.42 : 0.68);
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * cbCompact + (ball.y - PITCH_H / 2) * 0.24, 14, PITCH_H - 14);
+            } else {
+              ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.15, 5, PITCH_H - 5);
+            }
+            movePlayerToward(p, tx, ty, (!isAtk && isRoleCb(p.role)) ? 0.80 : 0.72);
           }
         }
       }
@@ -2635,13 +2712,46 @@
               const isPassLike = (recvKind === 'pass' || recvKind === 'cutback' || recvKind === 'through' || recvKind === 'one_two_return' || recvKind === 'throw_in' || isAerialCross);
               if (isPassLike && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
                 stats[taker.side].passCompleted += 1;
+                // 受取瞬間の周囲プレッシャー＆特性から「ワンタッチ」「トラップ→展開」「持ち運び」を明確に出し分け
+                let recvOppD = 99;
                 if (!taker.isGk) {
-                  taker.act = 'trap';
-                  taker.actAnimName = 'trap';
-                  taker.actAnimTicks = 2;
-                  const trAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
-                  taker.faceX = Math.cos(trAng);
-                  taker.faceY = Math.sin(trAng);
+                  const recvOpps = taker.side === 'home' ? awayPlayers : homePlayers;
+                  for (let oi = 0; oi < recvOpps.length; oi++) {
+                    const op = recvOpps[oi];
+                    if (op.isGk) continue;
+                    const od = dist2(taker.x, taker.y, op.x, op.y);
+                    if (od < recvOppD) recvOppD = od;
+                  }
+                  const isOneTwoTarget = Boolean(oneTwoState && oneTwoState.side === taker.side && oneTwoState.receiverId === taker.id && timeSec <= oneTwoState.expireT);
+                  const isDirectBoxChance = (recvKind === 'cutback' || recvKind === 'one_two_return') && Math.abs(oppGx - taker.x) < 22;
+                  const otPassMod = Number(taker.skillMods && taker.skillMods.oneTouchPassBonus) || 0;
+                  const otShotMod = Number(taker.skillMods && taker.skillMods.oneTouchBonus) || 0;
+                  const driStatR = (taker.attrs && taker.attrs.dribbling) || taker.ovr;
+                  const isCarrierRole = isRoleWideAtk(taker.role) || isRoleAm(taker.role) || isRoleFw(taker.role) || isRoleWideMid(taker.role);
+
+                  // ① 真のワンタッチ枠（約18〜24%）：ワンツー・カットバック・猛プレス下の落とし・ダイレクト巧者
+                  const oneTouchProb = clamp(0.13 + otPassMod * 1.6 + otShotMod * 0.9 + (recvOppD < 2.6 ? 0.34 : 0), 0.12, 0.58);
+                  if (isOneTwoTarget || isDirectBoxChance || rng() < oneTouchProb) {
+                    taker.receivePlan = 'one_touch';
+                    taker.minHoldTicks = 0;
+                  } else if (recvOppD >= 3.8 && (isCarrierRole || driStatR >= 75) && rng() < (isCarrierRole ? 0.40 : 0.24)) {
+                    // ③ ホールド＆仕掛け枠（約15〜22%）：スペースがある時に1.2〜2.0秒持ち運んでDFを引きつける
+                    taker.receivePlan = 'carry';
+                    taker.minHoldTicks = 6 + Math.floor(rng() * 5); // 1.2〜2.0秒
+                  } else {
+                    // ② スタンダード（約55〜65%）：しっかりトラップ→顔を上げて1〜2歩運んでから展開（0.6〜1.0秒）
+                    taker.receivePlan = 'settle';
+                    taker.minHoldTicks = 3 + Math.floor(rng() * 3); // 0.6〜1.0秒
+                  }
+
+                  if (taker.receivePlan !== 'one_touch') {
+                    taker.act = 'trap';
+                    taker.actAnimName = 'trap';
+                    taker.actAnimTicks = 2;
+                    const trAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
+                    taker.faceX = Math.cos(trAng);
+                    taker.faceY = Math.sin(trAng);
+                  }
                 }
                 if (!taker.isGk && (recvKind === 'cutback' || recvKind === 'one_two_return') && Math.abs(oppGx - taker.x) < 22) {
                   taker.oneTouchReadyTicks = 2;
@@ -2656,6 +2766,8 @@
                 const ibAng = Math.atan2(ball.y - taker.y, ball.x - taker.x);
                 taker.faceX = Math.cos(ibAng);
                 taker.faceY = Math.sin(ibAng);
+                taker.receivePlan = 'settle';
+                taker.minHoldTicks = 2 + Math.floor(rng() * 3); // 奪取後も0.4〜0.8秒落ち着いて展開
               }
               snapContactToTaker(taker.isGk ? clamp(bestHit.z, 0.55, 1.65) : 0);
               if (taker.isGk) {
@@ -2775,11 +2887,13 @@
         }
       }
 
-      // 6. フレーム記録（再生機用：蹴り・投げ方向やボールスピンがあるときのみ追加要素を付与）
+      // 6. フレーム記録（再生機用：スピン・垂直速度vzを記録し60fps再生側で厳密なニュートン放物線・バウンドを再現）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
-        const bArr = Math.abs(ball.spin || 0) > 0.1
-          ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))]
-          : [ball.x, ball.y, ball.z];
+        const hasSpin = Math.abs(ball.spin || 0) > 0.1;
+        const hasVert = (!ball.holderId) && (ball.z > 0.005 || Math.abs(ball.vz || 0) > 0.05);
+        const bArr = hasVert
+          ? [ball.x, ball.y, ball.z, hasSpin ? Number(ball.spin.toFixed(2)) : 0, Number((ball.vz || 0).toFixed(2))]
+          : (hasSpin ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))] : [ball.x, ball.y, ball.z]);
         const recFrame = {
           t: timeSec,
           min: minute,

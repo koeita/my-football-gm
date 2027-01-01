@@ -87,6 +87,7 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList, opt
   const isBigMatch = Boolean(options && options.isBigMatch);
   const teamCalibShift = clamp((calibratedOvr - avgRawOvr) * 0.45, -7, 7);
 
+  const cbSlotCount = slots ? slots.filter(s => s && s.pos === 'CB').length : 2;
   const players = starters.map((p, idx) => {
     const slot = slots ? slots[idx] : null;
     const role = (slot && slot.pos) || (p && (p.assignedPos || p.primaryPosition || p.pos)) || (idx === 0 ? 'GK' : 'CM');
@@ -94,9 +95,14 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList, opt
     const baseX = slot
       ? (isGk ? 0.04 : clamp(0.10 + ((86 - slot.y) / 76) * 0.64, 0.14, 0.76))
       : undefined;
-    const baseY = slot
+    let baseY = slot
       ? clamp(slot.x / 100, 0.12, 0.88)
       : undefined;
+    if (baseY != null && role === 'CB') {
+      // 戦術UI上の広い配置(3バック17%/83%等)を試合ピッチ上の現実的なCB幅へ補正（3バック=31.5%/50%/68.5%、4バック=36%/64%）
+      const cbWidthScale = cbSlotCount >= 3 ? 0.56 : 0.80;
+      baseY = clamp(0.50 + (baseY - 0.50) * cbWidthScale, 0.28, 0.72);
+    }
     const diff = clamp((rawOvrs[idx] - avgRawOvr) * 0.45, -6, 6);
     const effOvr = clamp(Math.round(calibratedOvr + diff), 48, 99);
     const isCaptain = Boolean(captainId && p && p.id != null && String(p.id) === captainId);
@@ -15334,19 +15340,50 @@ function playSimPitchMatchOn3d(options = {}) {
             instVx = dx1 / dtStep;
             instVy = dy1 / dtStep;
           }
-          // 高さZ: 空中滞空・落下着地・バウンド跳ね上がりを物理形状で厳密分岐（UFO的なフワつき着地を完全解消）
+          // 高さZ: 厳密なニュートン重力・多段バウンド解析解（g=9.8, 反発係数e=0.58）で自然法則通りの落下加速とV字バウンドを完全再現
           const z0 = Math.max(0, b0[2] || 0);
           const z1 = Math.max(0, b1[2] || 0);
-          if (z0 > 0.04 && z1 > 0.04) {
-            // 純粋な空中放物線：重力アーチを加算
-            const airArch = 0.5 * 9.8 * dtStep * dtStep * u * (1 - u);
-            rawBz = Math.max(0, z0 + (z1 - z0) * u + airArch);
-          } else if (z0 > 0.04 && z1 <= 0.04) {
-            // 落下着地ステップ：重力加速で地面へシャープに着地（V字バウンドの下り）
-            rawBz = Math.max(0, z0 * Math.pow(1 - u, 1.38));
-          } else if (z0 <= 0.04 && z1 > 0.04) {
-            // 蹴り出し・バウンド上昇ステップ：初速が速く頂点へ減速する自然な放物線（V字バウンドの上り）
-            rawBz = Math.max(0, z1 * (1 - Math.pow(1 - u, 1.55)));
+          const hasVz0 = (!isKickReleaseStep) && (curFrame.holderId == null) && (b0.length >= 5) && (b0[4] != null);
+          const evalExactZ = (startZ, startVz, elapsed) => {
+            const g = 9.8;
+            const e = 0.58;
+            const minV = 0.95;
+            let z = Math.max(0, startZ);
+            let vz = startVz;
+            let rem = elapsed;
+            for (let it = 0; it < 5 && rem > 1e-6; it++) {
+              if (z <= 1e-6 && vz <= 1e-6) return 0;
+              const disc = Math.max(0, vz * vz + 2 * g * z);
+              const tHit = (vz + Math.sqrt(disc)) / g;
+              if (rem < tHit) {
+                return Math.max(0, z + vz * rem - 0.5 * g * rem * rem);
+              }
+              const vImp = Math.sqrt(disc);
+              rem -= tHit;
+              z = 0;
+              if (vImp > minV) {
+                vz = vImp * e;
+              } else {
+                return 0;
+              }
+            }
+            return Math.max(0, z);
+          };
+          const tau = u * dtStep;
+          if (hasVz0 && (z0 > 0.004 || Math.abs(b0[4]) > 0.04)) {
+            const vz0 = Number(b0[4]) || 0;
+            const predEnd = evalExactZ(z0, vz0, dtStep);
+            const predNow = evalExactZ(z0, vz0, tau);
+            // 途中のブロック・トラップ等で終端高さが物理軌道から逸れた時だけ緩やかに終端整合
+            const endErr = z1 - predEnd;
+            rawBz = Math.max(0, Math.abs(endErr) > 0.14 ? (predNow + endErr * u) : predNow);
+          } else if (isKickReleaseStep && (z0 > 0.004 || z1 > 0.004)) {
+            // 蹴り出し直後の0.2秒間：発射初速から放物線 (z0 + vz*tau - 0.5*g*tau^2) を厳密評価
+            const vzLaunch = (z1 - z0 + 0.5 * 9.8 * dtStep * dtStep) / dtStep;
+            rawBz = evalExactZ(z0, vzLaunch, tau);
+          } else if (z0 > 0.004 || z1 > 0.004) {
+            const vzEst = (z1 - z0 + 0.5 * 9.8 * dtStep * dtStep) / dtStep;
+            rawBz = evalExactZ(z0, vzEst, tau);
           } else {
             rawBz = 0;
           }
@@ -15395,10 +15432,10 @@ function playSimPitchMatchOn3d(options = {}) {
               const m = metaList && metaList[i];
               const isKickingNow = isKickReleaseStep && Boolean(m && curFrame.holderId === m.id) && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5;
               const doWindupNext = !isKickingNow && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5 && alpha > 0.12;
-              const doWindup2 = !isKickingNow && !doWindupNext && !isStrikeAct(curAct) && !isStrikeAct(nextAct) && isStrikeAct(next2Act) && Boolean(m && curFrame.holderId === m.id) && pStepDist <= 6.5 && alpha > 0.25;
+              const doWindup2 = !isKickingNow && !doWindupNext && !isStrikeAct(curAct) && !isStrikeAct(nextAct) && isStrikeAct(next2Act) && Boolean(m && curFrame.holderId === m.id) && pStepDist <= 6.5 && alpha > 0.05;
               pObj.act = isKickingNow ? nextAct : curAct;
               pObj.preKickAct = doWindupNext ? nextAct : (doWindup2 ? next2Act : null);
-              pObj.preKickAlpha = doWindupNext ? Math.min(1, (alpha - 0.12) / 0.88) : (doWindup2 ? Math.min(1, (alpha - 0.25) / 0.75) : 0);
+              pObj.preKickAlpha = doWindupNext ? Math.min(1, (alpha - 0.12) / 0.88) : (doWindup2 ? Math.min(1, (alpha - 0.05) / 0.95) : 0);
               if (isKickingNow && p1 && p1.length >= 5 && p1[3] != null) {
                 pObj.faceX = p1[3] * signFlip;
                 pObj.faceY = p1[4] * signFlip;
