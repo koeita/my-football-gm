@@ -92,13 +92,13 @@
       "source_fps": 30
     },
     "kick_r": {
-      "file": "kick_r.fbx",
+      "file": "_pack_raw/soccer penalty kick.fbx",
       "mirror_to": "kick_l",
       "loop": false,
       "in_place": "xy",
       "ground_clamp": true,
-      "start_frame": 4,
-      "end_frame": 34,
+      "start_frame": 14,
+      "end_frame": 36,
       "speed_scale": 1.25,
       "source_fps": 30
     },
@@ -114,13 +114,13 @@
       "source_fps": 30
     },
     "kick_power_r": {
-      "file": "_pack_raw/soccer penalty kick.fbx",
+      "file": "kick_r.fbx",
       "mirror_to": "kick_power_l",
       "loop": false,
       "in_place": "xy",
       "ground_clamp": true,
-      "start_frame": 16,
-      "end_frame": 40,
+      "start_frame": 4,
+      "end_frame": 33,
       "speed_scale": 1.25,
       "source_fps": 30
     },

@@ -670,20 +670,28 @@
           ballMesh.position.set((vL.x + vR.x) * 0.5, (vL.y + vR.y) * 0.5 + 0.015, (vL.z + vR.z) * 0.5 + 0.015);
         } else if (curClipName === 'double_touch') {
           let lx = 0, lz = 0.16;
-          if (p < 0.42) {
-            const u = p / 0.42, s = u * u * (3 - 2 * u);
-            lx = -0.052 + 0.148 * s;
+          if (p < 0.38) {
+            const u = p / 0.38, s = u * u * (3 - 2 * u);
+            lx = -0.048 + 0.138 * s;
             lz = 0.155 + 0.025 * s;
-          } else if (p < 0.78) {
-            const u = (p - 0.42) / 0.36, s = u * u * (3 - 2 * u);
-            lx = 0.096 - 0.028 * s;
-            lz = 0.180 + 0.130 * s;
+          } else if (p < 0.76) {
+            const u = (p - 0.38) / 0.38, s = u * u * (3 - 2 * u);
+            lx = 0.090 - 0.028 * s;
+            lz = 0.180 + 0.145 * s;
           } else {
-            const u = (p - 0.78) / 0.22;
-            lx = 0.068;
-            lz = 0.310 + 0.18 * u;
+            const u = (p - 0.76) / 0.24;
+            lx = 0.062;
+            lz = 0.325 + 0.18 * u;
           }
           ballMesh.position.set(lx, 0.044, lz);
+        } else if (curClipName === 'scissors') {
+          if (p < 0.72) {
+            ballMesh.position.set(0.0, 0.044, 0.165);
+          } else {
+            const u = (p - 0.72) / 0.28;
+            const s = u * u * (3 - 2 * u);
+            ballMesh.position.set(-0.08 * s, 0.044, 0.165 + 0.26 * s);
+          }
         } else if (curClipName === 'header' || curClipName === 'header_stand') {
           const baseH = curClipName === 'header' ? 0.54 : 0.44;
           ballMesh.position.set(0, baseH - Math.abs(p - 0.5) * 0.12, 0.14);

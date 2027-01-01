@@ -637,19 +637,20 @@ def compute_bone_world_to_local_euler(pb, target_world_euler):
     return local_mat.to_euler("XYZ")
 
 
-def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0), prev_quats=None):
+def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0), prev_quats=None, ground_clamp=True, snap_to_ground=False):
     """
     pose_dict: { bone_name: (pitch_X, roll_Y, yaw_Z) in radians (world-intuitive!) }
       Unified QUATERNION rotation_mode across both procedural and mocap clips so glTF
       exporter evaluates every NLA track cleanly without mode mismatch.
     """
+    hips_pb = None
+    hips_rest = None
     for pb in arm_obj.pose.bones:
         pb.rotation_mode = "QUATERNION"
         if pb.name == "Hips":
-            rest_mat = pb.bone.matrix_local.to_3x3()
-            loc_local = rest_mat.transposed() @ Vector(hips_loc)
-            pb.location = loc_local
-            pb.keyframe_insert(data_path="location", frame=frame)
+            hips_pb = pb
+            hips_rest = pb.bone.matrix_local.to_3x3()
+            pb.location = hips_rest.transposed() @ Vector(hips_loc)
         rot_tuple = pose_dict.get(pb.name, (0.0, 0.0, 0.0))
         rx, ry, rz = rot_tuple
         if pb.name.startswith(("Thigh_", "Shin_", "Foot_")):
@@ -665,10 +666,74 @@ def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0), prev_qua
                 q = -q
             prev_quats[pb.name] = q.copy()
         pb.rotation_quaternion = q
+
+    # Keep planted foot cleanly on the grass (zero underground sinking, optional ground lock for footwork)
+    if (ground_clamp or snap_to_ground) and hips_pb is not None:
+        bpy.context.view_layer.update()
+        min_foot_z = 999.0
+        for fn in ("Foot_L", "Foot_R"):
+            pbf = arm_obj.pose.bones.get(fn)
+            if pbf:
+                min_foot_z = min(min_foot_z, pbf.head.z - 0.032, pbf.tail.z - 0.008)
+        if min_foot_z < 900.0:
+            adj_z = 0.0
+            if snap_to_ground:
+                # Snap lowest foot solidly to turf (allowing small intentional air hop if hips_loc[2] > 0.015)
+                target_z = max(0.0, hips_loc[2] - 0.010) if hips_loc[2] > 0.012 else 0.0
+                adj_z = target_z - min_foot_z
+            elif min_foot_z < 0.0:
+                adj_z = -min_foot_z
+            if abs(adj_z) > 1e-5:
+                adj_world = Vector((hips_loc[0], hips_loc[1], hips_loc[2] + adj_z))
+                hips_pb.location = hips_rest.transposed() @ adj_world
+
+    if hips_pb is not None:
+        hips_pb.keyframe_insert(data_path="location", frame=frame)
+    for pb in arm_obj.pose.bones:
         pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
 
-def build_action(arm_obj, name, n_frames, pose_fn, cyclic=True):
+def eval_key_poses(key_poses, t):
+    """
+    Smooth C1 cubic-Hermite interpolation across a list of (time_0_to_1, pose_dict, hips_loc_tuple).
+    Guarantees zero discontinuous snaps and organic snappy timing between football skill phases.
+    """
+    if t <= key_poses[0][0]:
+        return dict(key_poses[0][1]), key_poses[0][2]
+    if t >= key_poses[-1][0]:
+        return dict(key_poses[-1][1]), key_poses[-1][2]
+
+    idx = 0
+    for i in range(len(key_poses) - 1):
+        if key_poses[i][0] <= t <= key_poses[i + 1][0]:
+            idx = i
+            break
+
+    t0, p0, h0 = key_poses[idx]
+    t1, p1, h1 = key_poses[idx + 1]
+    u = max(0.0, min(1.0, (t - t0) / max(1e-5, t1 - t0)))
+    # Smoothstep ease-in-out per segment (C1 velocity=0 at key extremes -> crisp anticipation & snap)
+    s = u * u * (3.0 - 2.0 * u)
+
+    all_bones = set(p0.keys()) | set(p1.keys())
+    out_pose = {}
+    for bn in all_bones:
+        a = p0.get(bn, (0.0, 0.0, 0.0))
+        b = p1.get(bn, (0.0, 0.0, 0.0))
+        out_pose[bn] = (
+            a[0] + (b[0] - a[0]) * s,
+            a[1] + (b[1] - a[1]) * s,
+            a[2] + (b[2] - a[2]) * s,
+        )
+    out_hips = (
+        h0[0] + (h1[0] - h0[0]) * s,
+        h0[1] + (h1[1] - h0[1]) * s,
+        h0[2] + (h1[2] - h0[2]) * s,
+    )
+    return out_pose, out_hips
+
+
+def build_action(arm_obj, name, n_frames, pose_fn, cyclic=True, ground_clamp=True, snap_to_ground=False):
     act = bpy.data.actions.new(name=name)
     if not arm_obj.animation_data:
         arm_obj.animation_data_create()
@@ -680,7 +745,12 @@ def build_action(arm_obj, name, n_frames, pose_fn, cyclic=True):
     for f in range(n_frames + 1):
         t = f / n_frames  # 0.0 .. 1.0
         pose_dict, hips_loc = pose_fn(t)
-        set_pose_frame(arm_obj, f, pose_dict, hips_loc, prev_quats=prev_quats)
+        set_pose_frame(
+            arm_obj, f, pose_dict, hips_loc,
+            prev_quats=prev_quats,
+            ground_clamp=ground_clamp,
+            snap_to_ground=snap_to_ground,
+        )
 
     for tr in arm_obj.animation_data.nla_tracks:
         tr.mute = False
@@ -883,116 +953,279 @@ def build_all_animations(arm_obj):
             "ForeArm_R":  (0.65, 0.0, 0.0),
         }, (0.0, 0.0, -0.012 * w)
 
-    # 10. DOUBLE_TOUCH (authentic Iniesta "La Croqueta":
-    #     Phase 1 (0..0.42): Right foot inside drags ball cleanly across to the LEFT (+X)
-    #     Phase 2 (0.42..0.78): Weight shifts left, Left foot inside pushes ball FORWARD (-Y)
-    #     Phase 3 (0.78..1.00): Explosive forward burst out of the feint!)
-    def anim_double_touch(t):
-        if t < 0.42:
-            p = smoothstep(0.0, 0.42, t)
-            arc = math.sin(p * math.pi)
-            hx = 0.022 * p
-            hz = -0.032 * arc - 0.014
-            roll = -0.22 * arc
-            r_leg = 0.48 * arc
-            r_lat = -0.34 * arc  # right leg sweeps inward toward left (+X)!
-            r_knee = -0.58 * arc - 0.25
-            l_leg = 0.25 * arc
-            l_lat = -0.10
-            l_knee = -0.55 - 0.25 * arc
-            yaw_h = 0.28 * arc
-        elif t < 0.78:
-            p = smoothstep(0.42, 0.78, t)
-            arc = math.sin(p * math.pi)
-            hx = 0.022 + 0.026 * p
-            hz = -0.028 * (1.0 - p) - 0.010
-            roll = 0.26 * arc
-            r_leg = -0.32 * p
-            r_lat = 0.14 * p
-            r_knee = -0.65 * (1.0 - p) - 0.20
-            l_leg = 0.20 + 0.72 * arc  # left foot pushes ball cleanly forward!
-            l_lat = -0.24 * arc
-            l_knee = -0.45 * (1.0 - arc * 0.5) - 0.15
-            yaw_h = -0.24 * arc
-        else:
-            p = smoothstep(0.78, 1.0, t)
-            hx = 0.048 * (1.0 - p)
-            hz = -0.010 * (1.0 - p)
-            roll = 0.0
-            r_leg = -0.32 + 0.95 * p
-            r_lat = 0.0
-            r_knee = -0.85 * math.sin(p * math.pi) - 0.18
-            l_leg = 0.20 - 0.55 * p
-            l_lat = 0.0
-            l_knee = -0.22
-            yaw_h = 0.0
-        return {
-            "Hips":       (0.20, roll * 0.6, yaw_h),
-            "Spine":      (0.18, roll * 0.5, -yaw_h * 0.7),
-            "Chest":      (0.14, roll * 0.6, -yaw_h * 0.9),
-            "Head":       (-0.22, -roll * 0.4, 0.0),
-            "Thigh_R":    (r_leg, r_lat, -0.28 if t < 0.42 else 0.0),
-            "Shin_R":     (r_knee, 0.0, 0.0),
-            "Foot_R":     (0.15, 0.0, -0.32 if t < 0.42 else 0.0),
-            "Thigh_L":    (l_leg, l_lat, 0.26 if 0.42 <= t < 0.78 else 0.0),
-            "Shin_L":     (l_knee, 0.0, 0.0),
-            "Foot_L":     (0.12, 0.0, 0.28 if 0.42 <= t < 0.78 else 0.0),
-            "UpperArm_L": (0.25, ARM_DOWN_L + 0.58, 0.0),
-            "ForeArm_L":  (0.88, 0.0, 0.0),
-            "UpperArm_R": (0.25, ARM_DOWN_R - 0.58, 0.0),
-            "ForeArm_R":  (0.88, 0.0, 0.0),
-        }, (hx, -0.020 * t, hz)
+    # 10. DOUBLE_TOUCH (authentic Iniesta "La Croqueta" — key-pose spline with dynamic arm counter-swing,
+    #     shoulder-drop feint, grounded plant foot & zero discontinuous snaps:
+    #     0.00->0.16: Low anticipation dip & subtle right-shoulder fake
+    #     0.16->0.38: Crisp Touch 1 — Right inside foot drags ball across to LEFT (+X)
+    #     0.38->0.56: Rapid weight shift left onto right foot, left knee cocks behind ball
+    #     0.56->0.76: Crisp Touch 2 — Left inside foot pushes ball cleanly FORWARD (-Y)
+    #     0.76->1.00: Explosive sprint burst exit)
+    dt_keys = [
+        (0.00, {
+            "Hips":       (0.14,  0.04,  0.06),
+            "Spine":      (0.12,  0.02, -0.05),
+            "Chest":      (0.10,  0.02, -0.06),
+            "Neck":       (-0.08, 0.00,  0.00),
+            "Head":       (-0.14, -0.02, 0.00),
+            "Thigh_L":    (0.32, -0.08,  0.00),
+            "Shin_L":     (-0.50, 0.00,  0.00),
+            "Foot_L":     (0.16,  0.00,  0.00),
+            "Thigh_R":    (0.10,  0.10, -0.10),
+            "Shin_R":     (-0.42, 0.00,  0.00),
+            "Foot_R":     (0.08,  0.00, -0.12),
+            "UpperArm_L": (-0.18, ARM_DOWN_L + 0.24,  0.00),
+            "ForeArm_L":  (0.76,  0.00,  0.00),
+            "UpperArm_R": (0.34,  ARM_DOWN_R - 0.26,  0.00),
+            "ForeArm_R":  (0.84,  0.00,  0.00),
+        }, (0.000, 0.000, 0.000)),
+        (0.16, {
+            # Anticipation dip + quick right shoulder drop to sell right fake
+            "Hips":       (0.22,  0.14, -0.10),
+            "Spine":      (0.18,  0.12,  0.12),
+            "Chest":      (0.14,  0.14,  0.18),
+            "Neck":       (-0.10, -0.08, -0.06),
+            "Head":       (-0.18, -0.10, -0.08),
+            "Thigh_L":    (0.42, -0.14,  0.04),
+            "Shin_L":     (-0.76, 0.00,  0.00),
+            "Foot_L":     (0.28,  0.00,  0.00),
+            "Thigh_R":    (0.26,  0.18, -0.34),
+            "Shin_R":     (-0.62, 0.00,  0.00),
+            "Foot_R":     (0.14,  0.00, -0.34),
+            "UpperArm_L": (-0.28, ARM_DOWN_L + 0.44,  0.00),
+            "ForeArm_L":  (0.82,  0.00,  0.00),
+            "UpperArm_R": (0.48,  ARM_DOWN_R - 0.30,  0.00),
+            "ForeArm_R":  (0.96,  0.00,  0.00),
+        }, (-0.012, -0.003, 0.000)),
+        (0.38, {
+            # Touch 1: Right foot sweeps cleanly INWARD (+X) across the ball with strong upper-body counter-twist
+            "Hips":       (0.20, -0.16,  0.24),
+            "Spine":      (0.16, -0.12, -0.18),
+            "Chest":      (0.14, -0.14, -0.26),
+            "Neck":       (-0.10, 0.08,  0.10),
+            "Head":       (-0.16, 0.12,  0.12),
+            "Thigh_L":    (0.28, -0.16,  0.06),
+            "Shin_L":     (-0.54, 0.00,  0.00),
+            "Foot_L":     (0.22,  0.00,  0.00),
+            "Thigh_R":    (0.56, -0.46, -0.38),
+            "Shin_R":     (-0.34, 0.00,  0.00),
+            "Foot_R":     (0.18,  0.00, -0.36),
+            "UpperArm_L": (-0.42, ARM_DOWN_L + 0.52,  0.00),
+            "ForeArm_L":  (0.88,  0.00,  0.00),
+            "UpperArm_R": (0.64,  ARM_DOWN_R - 0.42,  0.00),
+            "ForeArm_R":  (1.06,  0.00,  0.00),
+        }, (0.024, -0.008, 0.000)),
+        (0.56, {
+            # Weight shifts decisively LEFT onto planted right foot; left inside cocks behind ball
+            "Hips":       (0.22, -0.20, -0.14),
+            "Spine":      (0.18, -0.10,  0.14),
+            "Chest":      (0.16, -0.08,  0.20),
+            "Neck":       (-0.10, 0.10, -0.06),
+            "Head":       (-0.18, 0.12, -0.08),
+            "Thigh_R":    (0.32,  0.10, -0.06),
+            "Shin_R":     (-0.58, 0.00,  0.00),
+            "Foot_R":     (0.24,  0.00,  0.00),
+            "Thigh_L":    (0.26, -0.10,  0.34),
+            "Shin_L":     (-0.68, 0.00,  0.00),
+            "Foot_L":     (0.14,  0.00,  0.32),
+            "UpperArm_L": (0.44,  ARM_DOWN_L + 0.36,  0.00),
+            "ForeArm_L":  (0.96,  0.00,  0.00),
+            "UpperArm_R": (-0.36, ARM_DOWN_R - 0.50,  0.00),
+            "ForeArm_R":  (0.84,  0.00,  0.00),
+        }, (0.056, -0.012, 0.000)),
+        (0.75, {
+            # Touch 2: Left inside foot crisply pushes ball FORWARD into space & body leans to sprint
+            "Hips":       (0.22,  0.10, -0.24),
+            "Spine":      (0.22,  0.08,  0.18),
+            "Chest":      (0.18,  0.08,  0.26),
+            "Neck":       (-0.12, -0.06, -0.08),
+            "Head":       (-0.20, -0.08, -0.10),
+            "Thigh_R":    (-0.16, 0.06,  0.00),
+            "Shin_R":     (-0.40, 0.00,  0.00),
+            "Foot_R":     (-0.14, 0.00,  0.00),
+            "Thigh_L":    (0.76,  0.16,  0.24),
+            "Shin_L":     (-0.24, 0.00,  0.00),
+            "Foot_L":     (0.14,  0.00,  0.24),
+            "UpperArm_L": (-0.48, ARM_DOWN_L + 0.40,  0.00),
+            "ForeArm_L":  (0.98,  0.00,  0.00),
+            "UpperArm_R": (0.68,  ARM_DOWN_R - 0.34,  0.00),
+            "ForeArm_R":  (1.12,  0.00,  0.00),
+        }, (0.048, -0.018, 0.016)),
+        (0.90, {
+            # Explosive acceleration exit stride (right knee drives high forward)
+            "Hips":       (0.18, -0.04,  0.16),
+            "Spine":      (0.20,  0.00, -0.12),
+            "Chest":      (0.16,  0.02, -0.18),
+            "Neck":       (-0.12, 0.00,  0.04),
+            "Head":       (-0.18, 0.00,  0.04),
+            "Thigh_R":    (0.76,  0.03,  0.00),
+            "Shin_R":     (-0.66, 0.00,  0.00),
+            "Foot_R":     (0.14,  0.00,  0.00),
+            "Thigh_L":    (-0.42, -0.04, 0.00),
+            "Shin_L":     (-0.34, 0.00,  0.00),
+            "Foot_L":     (-0.24, 0.00,  0.00),
+            "UpperArm_L": (0.62,  ARM_DOWN_L + 0.28,  0.00),
+            "ForeArm_L":  (1.08,  0.00,  0.00),
+            "UpperArm_R": (-0.46, ARM_DOWN_R - 0.26,  0.00),
+            "ForeArm_R":  (0.90,  0.00,  0.00),
+        }, (0.018, -0.022, 0.018)),
+        (1.00, {
+            "Hips":       (0.14,  0.00,  0.04),
+            "Spine":      (0.14,  0.00, -0.04),
+            "Chest":      (0.12,  0.00, -0.04),
+            "Neck":       (-0.08, 0.00,  0.00),
+            "Head":       (-0.14, 0.00,  0.00),
+            "Thigh_R":    (0.32,  0.04,  0.00),
+            "Shin_R":     (-0.48, 0.00,  0.00),
+            "Foot_R":     (0.14,  0.00,  0.00),
+            "Thigh_L":    (-0.12, -0.04, 0.00),
+            "Shin_L":     (-0.46, 0.00,  0.00),
+            "Foot_L":     (-0.08, 0.00,  0.00),
+            "UpperArm_L": (0.34,  ARM_DOWN_L + 0.22,  0.00),
+            "ForeArm_L":  (0.86,  0.00,  0.00),
+            "UpperArm_R": (-0.20, ARM_DOWN_R - 0.22,  0.00),
+            "ForeArm_R":  (0.76,  0.00,  0.00),
+        }, (0.000, -0.024, 0.000)),
+    ]
 
-    # 11. SCISSORS (step-over feint R -> L -> explosive exit)
+    def anim_double_touch(t):
+        return eval_key_poses(dt_keys, t)
+
+    # 11. SCISSORS (authentic double step-over feint R -> L -> explosive right-outside burst:
+    #     0.00->0.15: Right foot sweeps inside-over ball, head & shoulders drop hard RIGHT
+    #     0.15->0.32: Right foot plants wide outside right, deep coil selling the right fake
+    #     0.32->0.50: Rapid whip left — Left foot sweeps inside-over ball, shoulders drop LEFT
+    #     0.50->0.66: Left foot plants wide outside left, coiled to explode right
+    #     0.66->0.84: Right foot pushes ball outside-forward with full sprint arm drive
+    #     0.84->1.00: Smooth sprint exit stride)
+    sc_keys = [
+        (0.00, {
+            "Hips":       (0.16,  0.00,  0.00),
+            "Spine":      (0.14,  0.00,  0.00),
+            "Chest":      (0.12,  0.00,  0.00),
+            "Neck":       (-0.08, 0.00,  0.00),
+            "Head":       (-0.14, 0.00,  0.00),
+            "Thigh_L":    (0.32, -0.10,  0.00),
+            "Shin_L":     (-0.56, 0.00,  0.00),
+            "Foot_L":     (0.18,  0.00,  0.00),
+            "Thigh_R":    (0.28,  0.10,  0.00),
+            "Shin_R":     (-0.54, 0.00,  0.00),
+            "Foot_R":     (0.18,  0.00,  0.00),
+            "UpperArm_L": (0.14,  ARM_DOWN_L + 0.30,  0.00),
+            "ForeArm_L":  (0.82,  0.00,  0.00),
+            "UpperArm_R": (0.14,  ARM_DOWN_R - 0.30,  0.00),
+            "ForeArm_R":  (0.82,  0.00,  0.00),
+        }, (0.000, 0.000, 0.000)),
+        (0.16, {
+            # Step-over 1 lift: Right boot arcs cleanly OVER the ball (high knee lift) while right shoulder drops!
+            "Hips":       (0.18,  0.18, -0.20),
+            "Spine":      (0.18,  0.16,  0.22),
+            "Chest":      (0.16,  0.18,  0.30),
+            "Neck":       (-0.12, -0.10, -0.08),
+            "Head":       (-0.16, -0.14, -0.10),
+            "Thigh_L":    (0.20, -0.10,  0.00),
+            "Shin_L":     (-0.36, 0.00,  0.00),
+            "Foot_L":     (0.16,  0.00,  0.00),
+            "Thigh_R":    (1.06, -0.16,  0.16),
+            "Shin_R":     (-0.82, 0.00,  0.00),
+            "Foot_R":     (-0.18, 0.00,  0.00),
+            "UpperArm_L": (-0.24, ARM_DOWN_L + 0.62,  0.00),
+            "ForeArm_L":  (0.92,  0.00,  0.00),
+            "UpperArm_R": (0.58,  ARM_DOWN_R - 0.34,  0.00),
+            "ForeArm_R":  (1.06,  0.00,  0.00),
+        }, (-0.014, -0.004, 0.000)),
+        (0.32, {
+            # Step-over 1 outside plant: Right foot plants wide right, heavy right shoulder drop fake!
+            "Hips":       (0.24,  0.26, -0.12),
+            "Spine":      (0.22,  0.18,  0.14),
+            "Chest":      (0.20,  0.22,  0.20),
+            "Neck":       (-0.14, -0.12, -0.08),
+            "Head":       (-0.22, -0.16, -0.08),
+            "Thigh_L":    (0.30, -0.16,  0.00),
+            "Shin_L":     (-0.62, 0.00,  0.00),
+            "Foot_L":     (0.24,  0.00,  0.00),
+            "Thigh_R":    (0.36,  0.36,  0.10),
+            "Shin_R":     (-0.64, 0.00,  0.00),
+            "Foot_R":     (0.24,  0.00,  0.00),
+            "UpperArm_L": (0.36,  ARM_DOWN_L + 0.56,  0.00),
+            "ForeArm_L":  (0.98,  0.00,  0.00),
+            "UpperArm_R": (-0.32, ARM_DOWN_R - 0.44,  0.00),
+            "ForeArm_R":  (0.86,  0.00,  0.00),
+        }, (-0.036, -0.006, 0.000)),
+        (0.50, {
+            # Step-over 2 lift: Whip left! Left boot arcs cleanly OVER the ball while left shoulder drops!
+            "Hips":       (0.18, -0.20,  0.22),
+            "Spine":      (0.18, -0.16, -0.24),
+            "Chest":      (0.16, -0.20, -0.32),
+            "Neck":       (-0.12, 0.12,  0.10),
+            "Head":       (-0.16, 0.16,  0.10),
+            "Thigh_R":    (0.20,  0.12,  0.00),
+            "Shin_R":     (-0.36, 0.00,  0.00),
+            "Foot_R":     (0.16,  0.00,  0.00),
+            "Thigh_L":    (1.08,  0.16, -0.18),
+            "Shin_L":     (-0.84, 0.00,  0.00),
+            "Foot_L":     (-0.18, 0.00,  0.00),
+            "UpperArm_L": (0.60,  ARM_DOWN_L + 0.34,  0.00),
+            "ForeArm_L":  (1.08,  0.00,  0.00),
+            "UpperArm_R": (-0.28, ARM_DOWN_R - 0.64,  0.00),
+            "ForeArm_R":  (0.92,  0.00,  0.00),
+        }, (0.016, -0.010, 0.000)),
+        (0.66, {
+            # Step-over 2 outside plant: Left foot plants wide left, coiled spring ready to explode right!
+            "Hips":       (0.24, -0.26,  0.16),
+            "Spine":      (0.22, -0.18, -0.16),
+            "Chest":      (0.20, -0.22, -0.22),
+            "Neck":       (-0.14, 0.12,  0.08),
+            "Head":       (-0.22, 0.16,  0.08),
+            "Thigh_L":    (0.36, -0.36, -0.10),
+            "Shin_L":     (-0.66, 0.00,  0.00),
+            "Foot_L":     (0.24,  0.00,  0.00),
+            "Thigh_R":    (0.18,  0.12,  0.00),
+            "Shin_R":     (-0.64, 0.00,  0.00),
+            "Foot_R":     (0.14,  0.00,  0.00),
+            "UpperArm_L": (-0.36, ARM_DOWN_L + 0.44,  0.00),
+            "ForeArm_L":  (0.86,  0.00,  0.00),
+            "UpperArm_R": (0.42,  ARM_DOWN_R - 0.56,  0.00),
+            "ForeArm_R":  (1.02,  0.00,  0.00),
+        }, (0.036, -0.012, 0.000)),
+        (0.84, {
+            # Explosive outside-right touch & burst forward-right!
+            "Hips":       (0.22,  0.14, -0.20),
+            "Spine":      (0.22,  0.10,  0.16),
+            "Chest":      (0.18,  0.10,  0.22),
+            "Neck":       (-0.12, -0.06, -0.06),
+            "Head":       (-0.20, -0.08, -0.08),
+            "Thigh_R":    (0.76,  0.16, -0.14),
+            "Shin_R":     (-0.34, 0.00,  0.00),
+            "Foot_R":     (-0.10, 0.00, -0.16),
+            "Thigh_L":    (-0.46, -0.06, 0.00),
+            "Shin_L":     (-0.38, 0.00,  0.00),
+            "Foot_L":     (-0.26, 0.00,  0.00),
+            "UpperArm_L": (0.66,  ARM_DOWN_L + 0.34,  0.00),
+            "ForeArm_L":  (1.10,  0.00,  0.00),
+            "UpperArm_R": (-0.48, ARM_DOWN_R - 0.36,  0.00),
+            "ForeArm_R":  (0.92,  0.00,  0.00),
+        }, (-0.024, -0.020, 0.018)),
+        (1.00, {
+            "Hips":       (0.16,  0.00,  0.04),
+            "Spine":      (0.14,  0.00, -0.04),
+            "Chest":      (0.12,  0.00, -0.04),
+            "Neck":       (-0.08, 0.00,  0.00),
+            "Head":       (-0.14, 0.00,  0.00),
+            "Thigh_R":    (0.28,  0.04,  0.00),
+            "Shin_R":     (-0.48, 0.00,  0.00),
+            "Foot_R":     (0.14,  0.00,  0.00),
+            "Thigh_L":    (-0.12, -0.04, 0.00),
+            "Shin_L":     (-0.44, 0.00,  0.00),
+            "Foot_L":     (-0.08, 0.00,  0.00),
+            "UpperArm_L": (0.28,  ARM_DOWN_L + 0.24,  0.00),
+            "ForeArm_L":  (0.84,  0.00,  0.00),
+            "UpperArm_R": (-0.18, ARM_DOWN_R - 0.24,  0.00),
+            "ForeArm_R":  (0.76,  0.00,  0.00),
+        }, (0.000, -0.024, 0.000)),
+    ]
+
     def anim_scissors(t):
-        if t < 0.36:
-            p = smoothstep(0.0, 0.36, t)
-            arc = math.sin(p * math.pi)
-            r_leg = 0.68 * arc
-            r_lat = 0.42 * math.sin(p * math.tau)
-            r_knee = -0.78 * arc - 0.18
-            l_leg = 0.15
-            l_lat = -0.08
-            l_knee = -0.45
-            roll = 0.24 * arc
-            hx = -0.018 * arc
-        elif t < 0.70:
-            p = smoothstep(0.36, 0.70, t)
-            arc = math.sin(p * math.pi)
-            r_leg = 0.15
-            r_lat = 0.08
-            r_knee = -0.45
-            l_leg = 0.72 * arc
-            l_lat = -0.44 * math.sin(p * math.tau)
-            l_knee = -0.82 * arc - 0.18
-            roll = -0.26 * arc
-            hx = 0.018 * arc
-        else:
-            p = smoothstep(0.70, 1.0, t)
-            r_leg = 0.82 * p
-            r_lat = 0.18 * (1.0 - p)
-            r_knee = -0.55 * (1.0 - p) - 0.18
-            l_leg = -0.52 * p
-            l_lat = -0.06
-            l_knee = -0.35
-            roll = 0.16 * (1.0 - p)
-            hx = -0.022 * p
-        return {
-            "Hips":       (0.22, roll * 0.5, -roll * 0.6),
-            "Spine":      (0.18, roll * 0.5, roll * 0.8),
-            "Chest":      (0.16, roll * 0.6, roll * 1.0),
-            "Head":       (-0.24, -roll * 0.4, 0.0),
-            "Thigh_R":    (r_leg, r_lat, 0.0),
-            "Shin_R":     (r_knee, 0.0, 0.0),
-            "Foot_R":     (-0.18, 0.0, 0.0),
-            "Thigh_L":    (l_leg, l_lat, 0.0),
-            "Shin_L":     (l_knee, 0.0, 0.0),
-            "Foot_L":     (-0.18, 0.0, 0.0),
-            "UpperArm_L": (0.28, ARM_DOWN_L + 0.62, 0.0),
-            "ForeArm_L":  (0.92, 0.0, 0.0),
-            "UpperArm_R": (0.28, ARM_DOWN_R - 0.62, 0.0),
-            "ForeArm_R":  (0.92, 0.0, 0.0),
-        }, (hx, -0.016 * t, -0.028)
+        return eval_key_poses(sc_keys, t)
 
     # 12. TRAP (cushioned first-touch control)
     def anim_trap(t):
@@ -1221,8 +1454,8 @@ def build_all_animations(arm_obj):
         ("kick_l",       14, lambda t: mirror_pose(*anim_kick_r(t))),
         ("pass_r",       12, anim_pass_r),
         ("pass_l",       12, lambda t: mirror_pose(*anim_pass_r(t))),
-        ("double_touch", 14, anim_double_touch),
-        ("scissors",     14, anim_scissors),
+        ("double_touch", 18, anim_double_touch),
+        ("scissors",     20, anim_scissors),
         ("trap",         12, anim_trap),
         ("header",       14, anim_header),
         ("volley",       14, anim_volley),
@@ -1242,10 +1475,15 @@ def build_all_animations(arm_obj):
     mocap_clips = mocap_retarget.load_and_apply_mocap_overrides(arm_obj, MOCAP_DIR, target_fps=FPS)
 
     # 2. Fill remaining clips with procedural fallback animations
+    grounded_skills = {"double_touch", "scissors", "throw_hold"}
     for name, nf, fn in clips:
         if name in mocap_clips:
             continue
-        build_action(arm_obj, name, nf, fn)
+        build_action(
+            arm_obj, name, nf, fn,
+            ground_clamp=True,
+            snap_to_ground=(name in grounded_skills),
+        )
 
     # Reset pose to clean rest pose before exporting
     for pb in arm_obj.pose.bones:

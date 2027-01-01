@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2000';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2030';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -7252,9 +7252,9 @@ const Stadium3DViewer = (() => {
             } else if (act === 'volley') {
               clipName = 'volley'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'double_touch') {
-              clipName = 'double_touch'; clipSpeed = 1.24; clipFade = 0.06; loopOnce = true;
+              clipName = 'double_touch'; clipSpeed = 1.28; clipFade = 0.06; loopOnce = true;
             } else if (act === 'scissors' || act === 'feint') {
-              clipName = 'scissors'; clipSpeed = 1.22; clipFade = 0.06; loopOnce = true;
+              clipName = 'scissors'; clipSpeed = 1.30; clipFade = 0.06; loopOnce = true;
             } else if (act === 'trap') {
               if (n.isGk) {
                 clipName = (ballCurYNow < b.y + 0.22 && hasClip('gk_scoop'))
@@ -7743,22 +7743,21 @@ const Stadium3DViewer = (() => {
               db.x += (spotX - db.x) * settlePull;
               db.z += (spotZ - db.z) * settlePull;
             } else if (hAct === 'double_touch') {
-              // ダブルタッチ（ラ・クロケータ）：左右暴走の二重オフセットを廃止し、
-              // Phase1(右足インサイドで左へ運ぶ) -> Phase2(左足インサイドで前方へ抜く)の自然な足元幅へ1:1同期
-              const dtP = Math.min(1, (hNode._kickElapsed || 0) / 0.46);
-              if (dtP < 0.78) {
+              // ダブルタッチ（ラ・クロケータ）：新18fクリップのフェーズ(0..0.38右足横運び -> 0.38..0.76左足前方押し出し -> 0.76..1.0抜き去り)へ1:1同期
+              const dtP = Math.min(1, (hNode._kickElapsed || 0) / 0.56);
+              if (dtP < 0.76) {
                 let latDt = 0;
                 let aheadDt = 0.165 * ps;
-                if (dtP < 0.42) {
-                  const u1 = dtP / 0.42;
+                if (dtP < 0.38) {
+                  const u1 = dtP / 0.38;
                   const s1 = u1 * u1 * (3 - 2 * u1);
-                  latDt = (-0.052 + 0.148 * s1) * ps; // 右足(-0.052) -> 左足(+0.096)へスッと横スライド
+                  latDt = (-0.048 + 0.138 * s1) * ps; // 右足(-0.048) -> 左足(+0.090)へスッと横スライド
                   aheadDt = (0.155 + 0.025 * s1) * ps;
                 } else {
-                  const u2 = (dtP - 0.42) / 0.36;
+                  const u2 = (dtP - 0.38) / 0.38;
                   const s2 = u2 * u2 * (3 - 2 * u2);
-                  latDt = (0.096 - 0.028 * s2) * ps; // 左足インサイドで前へ押し出す
-                  aheadDt = (0.180 + 0.130 * s2) * ps;
+                  latDt = (0.090 - 0.028 * s2) * ps; // 左足インサイドで前方へ押し出す
+                  aheadDt = (0.180 + 0.145 * s2) * ps;
                 }
                 const ptX = baseX + fwdX * aheadDt + leftX * latDt;
                 const ptZ = baseZ + fwdZ * aheadDt + leftZ * latDt;
