@@ -44,13 +44,13 @@ PREVIEW_PNG = os.path.join(ROOT_DIR, "_tmp_player_preview.png")
 #    ~4.1-head stylized athletic chibi proportion (total height ~ 0.484)
 #    Head matches stadium-3d.js shapeHeadGeo() at scale 0.89 for zero-gap hair/face fit
 # ==============================================================================
-HIP_X = 0.041
-SHOULDER_X = 0.078
-SHOULDER_Z = 0.342
-ARM_DROP_DEG = 34.0  # A-pose arm angle downward from horizontal (clean shoulder weights)
+HIP_X = 0.040
+SHOULDER_X = 0.068
+SHOULDER_Z = 0.330
+ARM_DROP_DEG = 48.0  # Relaxed athletic A-pose (minimizes shoulder fold & armpit pinch in idle/run)
 ARM_DROP_RAD = math.radians(ARM_DROP_DEG)
-UPPER_ARM_LEN = 0.068
-FORE_ARM_LEN = 0.062
+UPPER_ARM_LEN = 0.066
+FORE_ARM_LEN = 0.060
 HAND_LEN = 0.032
 
 Z_SOLE = 0.000
@@ -59,12 +59,12 @@ Z_KNEE = 0.128
 Z_HIP = 0.214
 Z_HIPS_ROOT = 0.224
 Z_SPINE = 0.264
-Z_CHEST = 0.312
-Z_NECK_BASE = 0.354
-Z_HEAD_BASE = 0.368
-Z_HEAD_CENTER = 0.426
-Z_HEAD_TOP = 0.484
-HEAD_DECOR_SCALE = 0.89  # exact scale factor shared with stadium-3d.js headDecorGroup
+Z_CHEST = 0.310
+Z_NECK_BASE = 0.350
+Z_HEAD_BASE = 0.362
+Z_HEAD_CENTER = 0.440
+Z_HEAD_TOP = 0.517
+HEAD_DECOR_SCALE = 1.18  # 3.2-head chibi diorama proportion (shared 1:1 with stadium-3d.js headDecorGroup)
 
 
 def clear_scene():
@@ -288,19 +288,19 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips, long_sleeve=Fals
 
     # Clean outward drape at untucked hem (Z=0.224..0.252) so shorts waistband never clips through back hem!
     torso_rings_spec = [
-        (0.236, 0.062, 0.046,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 0: Inner hem fold lining
-        (0.224, 0.068, 0.051,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
-        (0.229, 0.070, 0.052,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
-        (0.252, 0.066, 0.049, -0.001, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
-        (0.276, 0.063, 0.046, -0.001, 0.003, 0.003, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
-        (0.298, 0.068, 0.048, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
-        (0.312, 0.073, 0.049, -0.002, 0.008, 0.004, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
-        (0.330, 0.074, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
-        (0.344, 0.055, 0.039,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (rounded trapezius slope)
-        (0.357, 0.036, 0.033, -0.001, 0.000, 0.000, 0.0055, "Mat_Collar"),  # 9: Slim collar base seam
-        (0.364, 0.033, 0.030, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 10: Slim ribbed collar outer crest
-        (0.364, 0.029, 0.026, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 11: Collar inner top rim
-        (0.353, 0.026, 0.024, -0.001, 0.000, 0.000, 0.0030, "Mat_Collar"),  # 12: Collar inner recess down to neck
+        (0.236, 0.057, 0.043,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 0: Inner hem fold lining
+        (0.224, 0.063, 0.047,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
+        (0.229, 0.065, 0.048,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
+        (0.252, 0.061, 0.045, -0.001, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
+        (0.276, 0.058, 0.043, -0.001, 0.003, 0.003, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
+        (0.295, 0.062, 0.045, -0.002, 0.005, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
+        (0.307, 0.065, 0.045, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
+        (0.324, 0.066, 0.044, -0.002, 0.005, 0.003, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
+        (0.341, 0.047, 0.036,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (sloped trapezius line)
+        (0.353, 0.036, 0.033, -0.001, 0.000, 0.000, 0.0055, "Mat_Collar"),  # 9: Slim collar base seam
+        (0.360, 0.033, 0.030, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 10: Slim ribbed collar outer crest
+        (0.360, 0.029, 0.026, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 11: Collar inner top rim
+        (0.349, 0.026, 0.024, -0.001, 0.000, 0.000, 0.0030, "Mat_Collar"),  # 12: Collar inner recess down to neck
     ]
 
     v_rings = []
@@ -308,8 +308,8 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips, long_sleeve=Fals
         pts = make_ellipse_ring(0.0, cy, z, rx, ry, n=n_t, front_bulge=fb, back_bulge=bb, v_dip=vd)
         v_rings.append([bm.verts.new(p) for p in pts])
 
-    # Smooth natural downward shoulder slope so shoulders look rounded even with arms straight down in idle
-    for j_sh, dz in ((3, 0.010), (9, 0.010), (2, 0.005), (4, 0.005), (8, 0.005), (10, 0.005)):
+    # Smooth natural downward trapezius-to-deltoid slope (eliminates coat-hanger shoulder shelf!)
+    for j_sh, dz in ((3, 0.008), (9, 0.008), (2, 0.004), (4, 0.004), (8, 0.004), (10, 0.004)):
         p = getattr(v_rings[8][j_sh], "co")
         p.z -= dz
 
@@ -344,30 +344,30 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips, long_sleeve=Fals
 
     if long_sleeve:
         sleeve_specs = [
-            (0.008, 0.0265, 0.0222, -0.0045, "Mat_LongSleeve"),      # Smooth sloped deltoid cap
-            (0.022, 0.0260, 0.0235, -0.0025, "Mat_LongSleeve"),      # Upper deltoid
-            (0.038, 0.0252, 0.0236, -0.0010, "Mat_LongSleeve"),      # Mid bicep
-            (0.054, 0.0246, 0.0234,  0.0000, "Mat_LongSleeve"),      # Lower bicep
-            (0.064, 0.0238, 0.0228,  0.0000, "Mat_LongSleeve"),      # Above elbow (bend ring 1)
-            (0.072, 0.0232, 0.0222,  0.0000, "Mat_LongSleeve"),      # Elbow center (bend ring 2)
-            (0.082, 0.0226, 0.0216,  0.0000, "Mat_LongSleeve"),      # Below elbow (bend ring 3)
-            (0.098, 0.0210, 0.0198,  0.0000, "Mat_LongSleeve"),      # Mid forearm taper
-            (0.114, 0.0184, 0.0170,  0.0000, "Mat_LongSleeve"),      # Lower forearm
-            (0.120, 0.0168, 0.0152,  0.0000, "Mat_LongSleeveCuff"),  # Ribbed wrist cuff seam
-            (0.126, 0.0166, 0.0150,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff outer rim
-            (0.126, 0.0142, 0.0124,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff thickness edge
-            (0.116, 0.0136, 0.0118,  0.0000, "Mat_LongSleeve"),      # Inner wrist cuff return
+            (0.006, 0.0242, 0.0210, -0.0022, "Mat_LongSleeve"),      # Smooth rounded deltoid cap
+            (0.019, 0.0244, 0.0222, -0.0012, "Mat_LongSleeve"),      # Upper deltoid curve
+            (0.035, 0.0240, 0.0226, -0.0005, "Mat_LongSleeve"),      # Mid bicep
+            (0.051, 0.0236, 0.0224,  0.0000, "Mat_LongSleeve"),      # Lower bicep
+            (0.061, 0.0228, 0.0218,  0.0000, "Mat_LongSleeve"),      # Above elbow (bend ring 1)
+            (0.069, 0.0222, 0.0212,  0.0000, "Mat_LongSleeve"),      # Elbow center (bend ring 2)
+            (0.079, 0.0216, 0.0206,  0.0000, "Mat_LongSleeve"),      # Below elbow (bend ring 3)
+            (0.094, 0.0202, 0.0190,  0.0000, "Mat_LongSleeve"),      # Mid forearm taper
+            (0.110, 0.0178, 0.0164,  0.0000, "Mat_LongSleeve"),      # Lower forearm
+            (0.116, 0.0162, 0.0148,  0.0000, "Mat_LongSleeveCuff"),  # Ribbed wrist cuff seam
+            (0.122, 0.0160, 0.0146,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff outer rim
+            (0.122, 0.0138, 0.0122,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff thickness edge
+            (0.112, 0.0132, 0.0116,  0.0000, "Mat_LongSleeve"),      # Inner wrist cuff return
         ]
     else:
         sleeve_specs = [
-            (0.008, 0.0265, 0.0222, -0.0045, "Mat_Sleeve"),          # Smooth sloped deltoid cap
-            (0.022, 0.0260, 0.0235, -0.0025, "Mat_Sleeve"),          # Upper deltoid
-            (0.036, 0.0258, 0.0242, -0.0010, "Mat_Sleeve"),          # Mid sleeve
-            (0.049, 0.0258, 0.0246,  0.0000, "Mat_Sleeve"),          # Lower sleeve
-            (0.056, 0.0260, 0.0248,  0.0000, "Mat_Sleeve"),          # Cuff seam
-            (0.061, 0.0264, 0.0252,  0.0000, "Mat_SleeveCuff"),      # Slim sleeve cuff trim
-            (0.061, 0.0236, 0.0226,  0.0000, "Mat_SleeveCuff"),      # Cuff thickness edge
-            (0.048, 0.0216, 0.0208,  0.0000, "Mat_Sleeve"),          # Hollow inner sleeve return
+            (0.006, 0.0242, 0.0210, -0.0022, "Mat_Sleeve"),          # Smooth rounded deltoid cap
+            (0.019, 0.0244, 0.0222, -0.0012, "Mat_Sleeve"),          # Upper deltoid curve
+            (0.034, 0.0244, 0.0230, -0.0005, "Mat_Sleeve"),          # Mid sleeve
+            (0.047, 0.0246, 0.0234,  0.0000, "Mat_Sleeve"),          # Lower sleeve
+            (0.053, 0.0248, 0.0236,  0.0000, "Mat_Sleeve"),          # Cuff seam
+            (0.058, 0.0252, 0.0240,  0.0000, "Mat_SleeveCuff"),      # Slim sleeve cuff trim
+            (0.058, 0.0224, 0.0214,  0.0000, "Mat_SleeveCuff"),      # Cuff thickness edge
+            (0.045, 0.0206, 0.0198,  0.0000, "Mat_Sleeve"),          # Hollow inner sleeve return
         ]
 
     for side in (1, -1):
@@ -484,10 +484,10 @@ def _build_seamless_shorts_bm(mat_idx, mat_list):
 
     # Upper pelvis rings (16 verts: j=0 front center, j=4 left, j=8 back center, j=12 right)
     pelvis_specs = [
-        (0.250, 0.054, 0.038, 0.000, 0.000, 0.001),  # 0: Waistband tucked deeply inside jersey
-        (0.232, 0.060, 0.042, 0.000, 0.001, 0.002),  # 1: Upper hip tucked cleanly inside jersey hem
-        (0.214, 0.070, 0.048, 0.001, 0.002, 0.005),  # 2: Full hips / glutes below jersey hem
-        (0.197, 0.075, 0.049, 0.001, 0.001, 0.005),  # 3: Crotch fork perimeter
+        (0.250, 0.050, 0.036, 0.000, 0.000, 0.001),  # 0: Waistband tucked deeply inside slim jersey
+        (0.232, 0.056, 0.040, 0.000, 0.001, 0.002),  # 1: Upper hip tucked cleanly inside jersey hem
+        (0.214, 0.067, 0.046, 0.001, 0.002, 0.005),  # 2: Full hips / glutes below jersey hem
+        (0.197, 0.073, 0.048, 0.001, 0.001, 0.005),  # 3: Crotch fork perimeter
     ]
     p_rings = []
     for (z, rx, ry, cy, fb, bb) in pelvis_specs:
@@ -677,10 +677,10 @@ def build_player_meshes(mats):
     # 3. NECK + HEAD + EARS (Head exact match to stadium-3d.js HEAD_DECOR_SCALE=0.89)
     bm_hn = bmesh.new()
     neck_profile = [
-        (0.336, 0.029, 0.027,  0.000),  # Embedded cleanly inside collar
-        (0.352, 0.024, 0.024, -0.001),  # Collar base
-        (0.366, 0.023, 0.023, -0.001),  # Mid neck
-        (0.382, 0.023, 0.023, -0.001),  # Neck into jaw/head
+        (0.334, 0.028, 0.026,  0.000),  # Embedded cleanly inside collar
+        (0.349, 0.024, 0.023, -0.001),  # Collar base
+        (0.362, 0.023, 0.023, -0.001),  # Short chibi neck
+        (0.384, 0.025, 0.024, -0.001),  # Embedded smoothly into 3.2-head jaw
     ]
     neck_rings = [make_ellipse_ring(0.0, cy, z, rx, ry, n=16) for (z, rx, ry, cy) in neck_profile]
     add_lofted_tube(
@@ -717,13 +717,13 @@ def build_player_meshes(mats):
             f.smooth = True
 
     for side in (1, -1):
-        res_ear = bmesh.ops.create_icosphere(bm_hn, subdivisions=1, radius=0.0105)
+        res_ear = bmesh.ops.create_icosphere(bm_hn, subdivisions=1, radius=0.0115 * HEAD_DECOR_SCALE)
         ear_set = set(res_ear["verts"])
         for v in res_ear["verts"]:
             p = getattr(v, "co")
-            p.x = p.x * 0.50 + side * (0.055 * HEAD_DECOR_SCALE)
+            p.x = p.x * 0.54 + side * (0.0555 * HEAD_DECOR_SCALE)
             p.y = p.y * 0.78 + 0.002
-            p.z = p.z * 1.15 + (Z_HEAD_CENTER - 0.002)
+            p.z = p.z * 1.15 + (Z_HEAD_CENTER - 0.003)
         for f in bm_hn.faces:
             if all(v in ear_set for v in f.verts):
                 f.material_index = mat_idx["Mat_Skin"]
@@ -867,19 +867,19 @@ def build_player_meshes(mats):
         bm_arm = bmesh.new()
 
         skin_arm_profile = [
-            (0.044, 0.0160, 0.0160,  0.0000,  0.0000, 0.000, 0.00),  # Tapered top inside sleeve (zero poke-through!)
-            (0.054, 0.0182, 0.0182,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging cleanly from cuff
-            (0.060, 0.0185, 0.0185,  0.0000,  0.0000, 0.000, 0.00),  # Above elbow (bend ring 1)
-            (0.068, 0.0180, 0.0180,  0.0000,  0.0000, 0.000, 0.00),  # Elbow center (bend ring 2)
-            (0.076, 0.0182, 0.0178,  0.0000,  0.0000, 0.000, 0.00),  # Below elbow (bend ring 3)
-            (0.094, 0.0180, 0.0168,  0.0000,  0.0000, 0.000, 0.00),  # Muscular upper forearm
-            (0.112, 0.0156, 0.0142,  0.0000,  0.0000, 0.000, 0.00),  # Lower forearm taper
-            (0.125, 0.0134, 0.0114,  0.0000,  0.0000, 0.000, 0.00),  # Solid athletic wrist
-            (0.134, 0.0156, 0.0118,  0.0008, -0.0004, 0.000, 0.08),  # Palm base / thenar heel
-            (0.144, 0.0170, 0.0118,  0.0002, -0.0014, 0.025, 0.12),  # Solid knuckles / broad palm
-            (0.153, 0.0158, 0.0108, -0.0006, -0.0038, 0.042, 0.14),  # Relaxed curved proximal fingers
-            (0.160, 0.0134, 0.0092, -0.0012, -0.0070, 0.040, 0.10),  # Rounded curled mid-fingers
-            (0.164, 0.0086, 0.0066, -0.0016, -0.0090, 0.020, 0.05),  # Soft rounded finger tips
+            (0.041, 0.0152, 0.0152,  0.0000,  0.0000, 0.000, 0.00),  # Tapered top inside sleeve (zero poke-through!)
+            (0.052, 0.0174, 0.0174,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging cleanly from cuff
+            (0.058, 0.0178, 0.0178,  0.0000,  0.0000, 0.000, 0.00),  # Above elbow (bend ring 1)
+            (0.066, 0.0174, 0.0174,  0.0000,  0.0000, 0.000, 0.00),  # Elbow center (bend ring 2)
+            (0.074, 0.0175, 0.0171,  0.0000,  0.0000, 0.000, 0.00),  # Below elbow (bend ring 3)
+            (0.091, 0.0172, 0.0160,  0.0000,  0.0000, 0.000, 0.00),  # Muscular upper forearm
+            (0.109, 0.0150, 0.0136,  0.0000,  0.0000, 0.000, 0.00),  # Lower forearm taper
+            (0.122, 0.0130, 0.0110,  0.0000,  0.0000, 0.000, 0.00),  # Solid athletic wrist
+            (0.131, 0.0152, 0.0115,  0.0008, -0.0004, 0.000, 0.08),  # Palm base / thenar heel
+            (0.141, 0.0166, 0.0115,  0.0002, -0.0014, 0.025, 0.12),  # Solid knuckles / broad palm
+            (0.150, 0.0154, 0.0105, -0.0006, -0.0038, 0.042, 0.14),  # Relaxed curved proximal fingers
+            (0.157, 0.0130, 0.0090, -0.0012, -0.0070, 0.040, 0.10),  # Rounded curled mid-fingers
+            (0.161, 0.0084, 0.0064, -0.0016, -0.0090, 0.020, 0.05),  # Soft rounded finger tips
         ]
         arm_rings = [
             make_limb_ring(
@@ -902,7 +902,7 @@ def build_player_meshes(mats):
         )
 
         # Natural Curved Thumb rooted smoothly inside thenar pad
-        t_p0 = sh_pos + arm_dir * 0.132 + fwd_v * 0.0065 - up_v * 0.0020
+        t_p0 = sh_pos + arm_dir * 0.129 + fwd_v * 0.0065 - up_v * 0.0020
         t_d1 = (arm_dir * 0.62 + fwd_v * 0.66 - up_v * 0.42).normalized()
         t_p1 = t_p0 + t_d1 * 0.0095
         t_d2 = (arm_dir * 0.78 + fwd_v * 0.36 - up_v * 0.50).normalized()
@@ -952,14 +952,14 @@ def build_player_meshes(mats):
     for side in (1, -1):
         sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
         glove_profile = [
-            (0.114, 0.0175, 0.0165,  0.0000,  0.0000, 0.000, 0.00),
-            (0.118, 0.0204, 0.0194,  0.0000,  0.0000, 0.000, 0.00),
-            (0.127, 0.0206, 0.0195,  0.0000,  0.0000, 0.000, 0.00),
-            (0.130, 0.0188, 0.0170,  0.0005, -0.0004, 0.000, 0.05),
-            (0.140, 0.0218, 0.0158,  0.0004, -0.0012, 0.000, 0.10),
-            (0.152, 0.0232, 0.0150,  0.0000, -0.0030, 0.028, 0.14),
-            (0.163, 0.0206, 0.0128, -0.0008, -0.0066, 0.036, 0.10),
-            (0.171, 0.0152, 0.0098, -0.0014, -0.0102, 0.022, 0.05),
+            (0.111, 0.0170, 0.0160,  0.0000,  0.0000, 0.000, 0.00),
+            (0.115, 0.0200, 0.0190,  0.0000,  0.0000, 0.000, 0.00),
+            (0.124, 0.0202, 0.0192,  0.0000,  0.0000, 0.000, 0.00),
+            (0.127, 0.0185, 0.0168,  0.0005, -0.0004, 0.000, 0.05),
+            (0.137, 0.0214, 0.0155,  0.0004, -0.0012, 0.000, 0.10),
+            (0.149, 0.0228, 0.0148,  0.0000, -0.0030, 0.028, 0.14),
+            (0.160, 0.0202, 0.0126, -0.0008, -0.0066, 0.036, 0.10),
+            (0.168, 0.0150, 0.0096, -0.0014, -0.0102, 0.022, 0.05),
         ]
         g_rings = [
             make_limb_ring(
@@ -979,7 +979,7 @@ def build_player_meshes(mats):
             mat_cap_top=0,
         )
 
-        gt_p0 = sh_pos + arm_dir * 0.134 + fwd_v * 0.0090 - up_v * 0.0020
+        gt_p0 = sh_pos + arm_dir * 0.131 + fwd_v * 0.0090 - up_v * 0.0020
         gt_d1 = (arm_dir * 0.62 + fwd_v * 0.66 - up_v * 0.42).normalized()
         gt_p1 = gt_p0 + gt_d1 * 0.0110
         gt_d2 = (arm_dir * 0.78 + fwd_v * 0.36 - up_v * 0.50).normalized()
@@ -1267,7 +1267,7 @@ def assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_han
                     weights[f"Shoulder_{suf}"] = t_cl
                     weights[f"UpperArm_{suf}"] = t_ua
             else:
-                in_sh = smoothstep(0.050, 0.068, ax) * smoothstep(0.296, 0.312, z) * smoothstep(0.048, 0.032, perp)
+                in_sh = smoothstep(0.042, 0.060, ax) * smoothstep(0.290, 0.306, z) * smoothstep(0.046, 0.030, perp)
                 if in_sh > 1e-4 and along > -0.026:
                     t_ua = smoothstep(-0.014, 0.024, along)
                     t_cl = (1.0 - t_ua) * 0.45 * smoothstep(-0.026, 0.004, along)

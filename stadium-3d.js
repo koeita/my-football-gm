@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2430';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2500';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -1288,10 +1288,10 @@ const Stadium3DViewer = (() => {
     if (!ctx) return null;
     ctx.clearRect(0, 0, 128, 88);
 
-    // 眉（選手の髪色＆browStyle＋表情4種を反映）
-    const browThick = (bs === 'thick' ? 5.8 : (bs === 'thin' ? 3.4 : 4.6)) + (expr === 'intense' ? 0.9 : 0);
+    // 眉（選手の髪色＆browStyle＋表情4種を反映・3.2頭身俯瞰でも読めるクッキリ太さ）
+    const browThick = (bs === 'thick' ? 6.6 : (bs === 'thin' ? 4.0 : 5.4)) + (expr === 'intense' ? 1.0 : 0);
     ctx.strokeStyle = hc;
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.96;
     ctx.lineWidth = browThick;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1337,23 +1337,23 @@ const Stadium3DViewer = (() => {
       ctx.moveTo(95, 33); ctx.lineTo(80, 38); ctx.lineTo(95, 43);
       ctx.stroke();
     } else {
-      const eyeRy = expr === 'intense' ? 5.2 : 6.4;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+      const eyeRy = expr === 'intense' ? 6.0 : 7.6;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
       ctx.beginPath();
-      ctx.ellipse(41, 37, 8.8, eyeRy, 0, 0, Math.PI * 2);
-      ctx.ellipse(87, 37, 8.8, eyeRy, 0, 0, Math.PI * 2);
+      ctx.ellipse(40, 38, 9.8, eyeRy, 0, 0, Math.PI * 2);
+      ctx.ellipse(88, 38, 9.8, eyeRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#14151a';
+      ctx.fillStyle = '#111318';
       ctx.beginPath();
-      ctx.ellipse(41.8, 37.3, expr === 'intense' ? 4.8 : 5.5, expr === 'intense' ? 4.9 : 5.9, 0, 0, Math.PI * 2);
-      ctx.ellipse(86.2, 37.3, expr === 'intense' ? 4.8 : 5.5, expr === 'intense' ? 4.9 : 5.9, 0, 0, Math.PI * 2);
+      ctx.ellipse(41.0, 38.2, expr === 'intense' ? 5.6 : 6.4, expr === 'intense' ? 5.8 : 7.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(87.0, 38.2, expr === 'intense' ? 5.6 : 6.4, expr === 'intense' ? 5.8 : 7.0, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
       ctx.beginPath();
-      ctx.arc(43.5, 35.0, 2.0, 0, Math.PI * 2);
-      ctx.arc(88.5, 35.0, 2.0, 0, Math.PI * 2);
+      ctx.arc(43.2, 35.4, 2.4, 0, Math.PI * 2);
+      ctx.arc(89.2, 35.4, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1720,13 +1720,13 @@ const Stadium3DViewer = (() => {
       addM(hg.capFull, 0, 0.002, 0);
       addM(hg.backShell, 0, -0.004, -0.002);
       const spikes = [
-        [0, 0.072, 0.018, 0.34, 0, 0, 1.05, 1.18, 1.05],
-        [-0.022, 0.068, 0.012, 0.25, 0, 0.32, 0.95, 1.05, 0.95],
-        [0.022, 0.068, 0.012, 0.25, 0, -0.32, 0.95, 1.05, 0.95],
-        [0, 0.070, -0.014, -0.22, 0, 0, 1.0, 1.08, 1.0],
-        [-0.028, 0.060, -0.012, -0.16, 0, 0.45, 0.9, 0.95, 0.9],
-        [0.028, 0.060, -0.012, -0.16, 0, -0.45, 0.9, 0.95, 0.9],
-        [0, 0.060, 0.042, 0.55, 0, 0, 1.1, 0.92, 0.9]
+        [0, 0.078, 0.018, 0.36, 0, 0, 1.18, 1.38, 1.18],
+        [-0.025, 0.072, 0.012, 0.28, 0, 0.38, 1.08, 1.24, 1.08],
+        [0.025, 0.072, 0.012, 0.28, 0, -0.38, 1.08, 1.24, 1.08],
+        [0, 0.076, -0.016, -0.24, 0, 0, 1.12, 1.26, 1.12],
+        [-0.032, 0.063, -0.012, -0.18, 0, 0.50, 1.02, 1.12, 1.02],
+        [0.032, 0.063, -0.012, -0.18, 0, -0.50, 1.02, 1.12, 1.02],
+        [0, 0.064, 0.046, 0.58, 0, 0, 1.22, 1.12, 1.04]
       ];
       for (const s of spikes) addM(hg.spikeCone, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
     } else if (st === 'perm') {
@@ -1739,9 +1739,9 @@ const Stadium3DViewer = (() => {
       addM(hg.waveLock, -0.034, 0.044, -0.014, -0.10, 0.15, 0.36, 0.92, 0.82, 1.06);
       addM(hg.waveLock, 0.034, 0.044, -0.014, -0.10, -0.15, -0.36, 0.92, 0.82, 1.06);
     } else if (st === 'afro') {
-      // 一体型有機アフロシェル（小玉の寄せ集め感を払拭し滑らかなボリュームシルエットに）
-      addM(hg.afroMain, 0, 0.028, -0.008);
-      addM(hg.puffL, 0, 0.068, -0.004, 0, 0, 0, 1.32, 0.82, 1.26);
+      // 一体型有機アフロシェル（俯瞰でも一目で個性が映えるボリューム感）
+      addM(hg.afroMain, 0, 0.030, -0.008, 0, 0, 0, 1.10, 1.10, 1.10);
+      addM(hg.puffL, 0, 0.074, -0.004, 0, 0, 0, 1.44, 0.92, 1.36);
     } else if (st === 'dreads') {
       addM(hg.capFull, 0, 0.004, 0);
       const locks = [
@@ -1791,16 +1791,16 @@ const Stadium3DViewer = (() => {
     } else if (st === 'mohawk') {
       addM(hg.capLow, 0, 0.000, 0, 0, 0, 0, 0.985, 0.98, 0.985);
       const crest = [
-        [0, 0.068, 0.030, 0.28], [0, 0.075, 0.010, 0.08],
-        [0, 0.074, -0.012, -0.12], [0, 0.064, -0.034, -0.35],
-        [0, 0.046, -0.052, -0.62]
+        [0, 0.072, 0.030, 0.28], [0, 0.082, 0.010, 0.08],
+        [0, 0.080, -0.012, -0.12], [0, 0.068, -0.034, -0.35],
+        [0, 0.048, -0.054, -0.62]
       ];
-      for (const cr of crest) addM(hg.mohawkPuff, cr[0], cr[1], cr[2], cr[3], 0, 0);
+      for (const cr of crest) addM(hg.mohawkPuff, cr[0], cr[1], cr[2], cr[3], 0, 0, 1.15, 1.28, 1.15);
     } else if (st === 'ponytail') {
       addM(hg.capFull, 0, 0.002, 0);
       addM(hg.backShell, 0, -0.004, -0.002);
-      addM(hg.hairTieGeo, 0, 0.012, -0.065, -0.28, 0, 0, 1, 1, 1, parts.hairTieMat);
-      addM(hg.ponytailTail, 0, -0.016, -0.082, 0, 0, 0);
+      addM(hg.hairTieGeo, 0, 0.014, -0.066, -0.28, 0, 0, 1.12, 1.12, 1.12, parts.hairTieMat);
+      addM(hg.ponytailTail, 0, -0.018, -0.088, 0, 0, 0, 1.22, 1.20, 1.22);
     } else {
       // 'short' (クラシック短髪：丸みのある自然なボリューム＋柔らかな前髪＆襟足)
       addM(hg.capFull, 0, 0.002, 0);
@@ -2229,26 +2229,26 @@ const Stadium3DViewer = (() => {
         depthWrite: false
       });
       backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
-      backNumMesh.scale.setScalar(0.96);
+      backNumMesh.scale.setScalar(0.90);
       backNumMesh.rotation.y = Math.PI;
       backNumMesh.visible = Boolean(opts.backNumTex);
       if (bones.Chest) {
-        backNumMesh.position.set(0, 0.004, -0.056);
+        backNumMesh.position.set(0, 0.004, -0.050);
         bones.Chest.add(backNumMesh);
       } else {
-        backNumMesh.position.set(0, 0.316, -0.056);
+        backNumMesh.position.set(0, 0.314, -0.050);
         bodyRoot.add(backNumMesh);
       }
     }
 
-    // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を 4.1頭身GLB頭メッシュと完全同一形状(scale 0.89)で密着装着
+    // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を 3.2頭身GLB頭メッシュと完全同一形状(scale 1.18)で密着装着
     const headDecorGroup = new THREE.Group();
-    headDecorGroup.position.set(0, 0.058, 0);
-    headDecorGroup.scale.setScalar(0.89);
+    headDecorGroup.position.set(0, 0.078, 0);
+    headDecorGroup.scale.setScalar(1.18);
     if (bones.Head) {
       bones.Head.add(headDecorGroup);
     } else {
-      headDecorGroup.position.set(0, 0.426, 0);
+      headDecorGroup.position.set(0, 0.440, 0);
       bodyRoot.add(headDecorGroup);
     }
 
@@ -4327,7 +4327,7 @@ const Stadium3DViewer = (() => {
           ? createGlbPlayerMeshNode(THREE, playerGlbTemplate, playerParts, teamMats, nodeOpts)
           : createMiniPlayerMeshNode(THREE, playerParts, teamMats, nodeOpts);
         // 5.4頭身GLB選手は0.82xでスリムな脚線美と広大なピッチ感を両立（フォールバック時は0.76x）
-        meshNode.group.scale.setScalar(useGlbRig ? 0.80 : 0.76);
+        meshNode.group.scale.setScalar(useGlbRig ? 0.84 : 0.76);
         meshNode.group.position.set(0, bounds.y, 0);
         group.add(meshNode.group);
         nodes.push({
