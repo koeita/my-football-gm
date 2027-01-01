@@ -956,17 +956,19 @@ def build_player_meshes(mats):
         sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
         # (d, r_fwd, r_up, mat_index: 0=Mat_LongSleeve, 1=Mat_LongSleeveCuff)
         ls_profile = [
-            (0.044, 0.0242, 0.0230, 0),  # 0: Tucked seamlessly inside short sleeve
-            (0.056, 0.0258, 0.0246, 0),  # 1: Smooth join at short-sleeve cuff line
-            (0.064, 0.0246, 0.0236, 0),  # 2: Above elbow (smooth bend ring 1)
-            (0.072, 0.0238, 0.0230, 0),  # 3: Elbow center (ring 2)
-            (0.082, 0.0232, 0.0222, 0),  # 4: Below elbow (ring 3)
-            (0.098, 0.0218, 0.0206, 0),  # 5: Mid forearm athletic drape
-            (0.114, 0.0188, 0.0174, 0),  # 6: Tapered lower forearm
-            (0.119, 0.0168, 0.0154, 1),  # 7: Ribbed wrist cuff start
-            (0.125, 0.0166, 0.0152, 1),  # 8: Wrist cuff outer edge
-            (0.125, 0.0142, 0.0124, 1),  # 9: Wrist cuff thickness lip
-            (0.118, 0.0136, 0.0118, 0),  # 10: Inner wrist cuff return
+            (0.044, 0.0248, 0.0236, 0),  # 0: Tucked cleanly inside short sleeve
+            (0.052, 0.0256, 0.0244, 0),  # 1: Gentle rise matching short-sleeve taper
+            (0.058, 0.0262, 0.0250, 0),  # 2: Flush seam directly under short-sleeve cuff
+            (0.062, 0.0258, 0.0246, 0),  # 3: Smooth continuation into upper arm/elbow
+            (0.068, 0.0248, 0.0238, 0),  # 4: Above elbow (smooth bend ring 1)
+            (0.074, 0.0238, 0.0230, 0),  # 5: Elbow center (ring 2)
+            (0.084, 0.0230, 0.0220, 0),  # 6: Below elbow (ring 3)
+            (0.098, 0.0216, 0.0204, 0),  # 7: Mid forearm athletic drape
+            (0.114, 0.0188, 0.0174, 0),  # 8: Tapered lower forearm
+            (0.119, 0.0168, 0.0154, 1),  # 9: Ribbed wrist cuff start
+            (0.125, 0.0166, 0.0152, 1),  # 10: Wrist cuff outer edge
+            (0.125, 0.0142, 0.0124, 1),  # 11: Wrist cuff thickness lip
+            (0.118, 0.0136, 0.0118, 0),  # 12: Inner wrist cuff return
         ]
         ls_rings = [
             make_limb_ring(sh_pos + arm_dir * d, fwd_v, up_v, r1, r2, n=16)
