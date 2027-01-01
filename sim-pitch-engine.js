@@ -401,6 +401,43 @@
       p.act = Math.hypot(p.vx, p.vy) > p.maxSpeed * 0.72 ? 'sprint' : 'jog';
     }
 
+    // 重力加速度 g と芝反発係数 e に従う厳密な解析的多段バウンド積分（再生補間と同一の物理法則）
+    const BALL_RESTITUTION = 0.58;
+    const BALL_MIN_BOUNCE_V = 0.95;
+    function stepBallVerticalExact(z0, vz0, dt) {
+      const g = cfg.ballGravity;
+      let z = Math.max(0, z0 || 0);
+      let vz = vz0 || 0;
+      let rem = dt;
+      let bounces = 0;
+      for (let iter = 0; iter < 5 && rem > 1e-6; iter++) {
+        if (z <= 1e-6 && vz <= 1e-6) {
+          z = 0; vz = 0; break;
+        }
+        const disc = Math.max(0, vz * vz + 2 * g * z);
+        const tHit = (vz + Math.sqrt(disc)) / g;
+        if (rem < tHit) {
+          z = Math.max(0, z + vz * rem - 0.5 * g * rem * rem);
+          vz = vz - g * rem;
+          rem = 0;
+          break;
+        }
+        // 正確な接地瞬間 tHit で衝突速度を算出し、自然法則の反発係数で即座に跳ね返す
+        const vImp = Math.sqrt(disc);
+        rem -= tHit;
+        z = 0;
+        bounces++;
+        if (vImp > BALL_MIN_BOUNCE_V) {
+          vz = vImp * BALL_RESTITUTION;
+        } else {
+          vz = 0;
+          rem = 0;
+          break;
+        }
+      }
+      return { z, vz, bounces };
+    }
+
     function calcAirLoftZ(dist, horizSpeed, targetZ = 1.55) {
       const avgHoriz = Math.max(10, horizSpeed * 0.92);
       const tFlight = clamp(dist / avgHoriz, 0.50, 1.35);
@@ -1198,18 +1235,14 @@
         ball.x = clamp(ball.x + ball.vx * DT, -5.8, PITCH_W + 5.8);
         ball.y = clamp(ball.y + ball.vy * DT, -3.2, PITCH_H + 3.2);
         if (ball.z > 0 || ball.vz > 0) {
-          const prevZ0 = ball.z;
-          const prevVz0 = ball.vz;
-          const nextVz0 = prevVz0 - cfg.ballGravity * DT;
-          ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * DT;
-          if (ball.z <= 0) {
-            ball.z = 0;
-            const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
-            ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
-            ball.vx *= 0.84;
-            ball.vy *= 0.84;
+          const vStep = stepBallVerticalExact(ball.z, ball.vz, DT);
+          ball.z = vStep.z;
+          ball.vz = vStep.vz;
+          if (vStep.bounces > 0) {
+            const skid = Math.pow(0.84, vStep.bounces);
+            ball.vx *= skid;
+            ball.vy *= skid;
           } else {
-            ball.vz = nextVz0;
             ball.vx *= 0.94;
             ball.vy *= 0.94;
           }
@@ -1774,19 +1807,15 @@
           ball.x += ball.vx * subDt;
           ball.y += ball.vy * subDt;
           if (ball.z > 0 || ball.vz > 0) {
-            const prevZ0 = ball.z;
-            const prevVz0 = ball.vz;
-            const nextVz0 = prevVz0 - cfg.ballGravity * subDt;
-            ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * subDt;
-            if (ball.z <= 0) {
-              ball.z = 0;
-              const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
-              ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
-              // 芝へ接地した瞬間のスキッド減速（自然なバウンドの伸びと転がり減衰）
-              ball.vx *= 0.945;
-              ball.vy *= 0.945;
+            const vStep = stepBallVerticalExact(ball.z, ball.vz, subDt);
+            ball.z = vStep.z;
+            ball.vz = vStep.vz;
+            if (vStep.bounces > 0) {
+              // 芝へ接地した瞬間の自然なスキッド減速（バウンド回数分だけ僅かに水平減衰）
+              const skid = Math.pow(0.925, vStep.bounces);
+              ball.vx *= skid;
+              ball.vy *= skid;
             } else {
-              ball.vz = nextVz0;
               ball.vx *= subAirDrag;
               ball.vy *= subAirDrag;
             }
@@ -2416,12 +2445,16 @@
                 : clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? -3.5 : 3.5), 14, PITCH_H - 14));
             movePlayerToward(p, runX, runY, 1.02);
           } else if (!isAtk && inOwnFinalThird) {
-            // 守備側ファイナルサードブロック（幅と縦間隔を適正に保ち、過度な中央団子化を防止）
+            // 守備側ファイナルサードブロック（3バック含めCBは中央を堅固に締め、中央CB飛び出し時は左右CBが中央へ絞ってカバー）
             const ballSideShiftY = (ball.y - PITCH_H / 2) * 0.24;
             let tx, ty;
             if (isRoleCb(p.role)) {
-              tx = ownGx + dir * (9.0 + (p.idx % 2) * 2.5);
-              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.50 + ballSideShiftY * 0.60, 12, PITCH_H - 12);
+              const cbMates = team.filter(m => !m.isGk && isRoleCb(m.role));
+              const isBack3 = cbMates.length >= 3;
+              const aCbPressing = cbMates.some(m => m.id !== p.id && ((nearest1 && m.id === nearest1.id) || (nearest2 && m.id === nearest2.id)));
+              const cbSpread = isBack3 ? (aCbPressing ? 0.36 : 0.46) : (aCbPressing ? 0.34 : 0.48);
+              tx = ownGx + dir * (9.0 + (p.idx % 2) * 2.2);
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * cbSpread + ballSideShiftY * 0.65, 16, PITCH_H - 16);
             } else if (isRoleFb(p.role)) {
               tx = ownGx + dir * 12.5;
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.72 + ballSideShiftY * 0.65, 7, PITCH_H - 7);
@@ -2489,17 +2522,24 @@
               : clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.16, 6, PITCH_H - 6);
             movePlayerToward(p, tx, ty, 0.82);
           } else {
-            // アンカー + ボール位置連動スライド（Y方向収縮を0.28→0.15に緩和し、攻撃時サイドはタッチライン際へ広げる）
+            // アンカー + ボール位置連動スライド（攻撃サイドは幅いっぱい、守備CB・特に3バックは中央を締めてチャレンジ＆カバー）
             const shiftX = ballXRatio * 22 * (isAtk ? 0.90 : 0.72);
             const tx = clamp(p.anchorX + shiftX, 6, PITCH_W - 6);
             let ty;
             if (isAtk && (isRoleWideAtk(p.role) || isRoleWideMid(p.role) || isRoleFb(p.role))) {
               const railY = p.anchorY < PITCH_H / 2 ? 7.0 : (PITCH_H - 7.0);
               ty = clamp(railY * 0.70 + (p.anchorY + (ball.y - PITCH_H / 2) * 0.12) * 0.30, 4.5, PITCH_H - 4.5);
+            } else if (!isAtk && isRoleCb(p.role)) {
+              const cbMates = team.filter(m => !m.isGk && isRoleCb(m.role));
+              const isBack3 = cbMates.length >= 3;
+              const aCbPressing = cbMates.some(m => m.id !== p.id && ((nearest1 && m.id === nearest1.id) || (nearest2 && m.id === nearest2.id)));
+              // 守備中のCBは自陣ゴール正面を絶対に空けないよう中央へ絞る（3バックで1枚プレスに出た時は残りが強く中央カバー）
+              const cbCompact = isBack3 ? (aCbPressing ? 0.44 : 0.62) : (aCbPressing ? 0.42 : 0.68);
+              ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * cbCompact + (ball.y - PITCH_H / 2) * 0.24, 14, PITCH_H - 14);
             } else {
               ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.15, 5, PITCH_H - 5);
             }
-            movePlayerToward(p, tx, ty, 0.72);
+            movePlayerToward(p, tx, ty, (!isAtk && isRoleCb(p.role)) ? 0.80 : 0.72);
           }
         }
       }
@@ -2847,11 +2887,13 @@
         }
       }
 
-      // 6. フレーム記録（再生機用：蹴り・投げ方向やボールスピンがあるときのみ追加要素を付与）
+      // 6. フレーム記録（再生機用：スピン・垂直速度vzを記録し60fps再生側で厳密なニュートン放物線・バウンドを再現）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
-        const bArr = Math.abs(ball.spin || 0) > 0.1
-          ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))]
-          : [ball.x, ball.y, ball.z];
+        const hasSpin = Math.abs(ball.spin || 0) > 0.1;
+        const hasVert = (!ball.holderId) && (ball.z > 0.005 || Math.abs(ball.vz || 0) > 0.05);
+        const bArr = hasVert
+          ? [ball.x, ball.y, ball.z, hasSpin ? Number(ball.spin.toFixed(2)) : 0, Number((ball.vz || 0).toFixed(2))]
+          : (hasSpin ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))] : [ball.x, ball.y, ball.z]);
         const recFrame = {
           t: timeSec,
           min: minute,

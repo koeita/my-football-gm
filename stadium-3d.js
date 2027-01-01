@@ -731,11 +731,11 @@ const Stadium3DViewer = (() => {
         ledShadowBlur: false,
         crowdTexScale: 1,
         kitTexScale: 1,
-        crowdStep: 0.64,
-        crowdRings: 4,
+        crowdStep: 0.44,
+        crowdRings: 6,
         crowdLowGeo: true,
         render3dSeats: false,
-        seatPitch: 0.36,
+        seatPitch: 0.23,
         seatDetailGeo: false,
         beamSegs: 8,
         skipBeamsInMatch: true,
@@ -761,11 +761,11 @@ const Stadium3DViewer = (() => {
         ledShadowBlur: true,
         crowdTexScale: compact ? 1 : 2,
         kitTexScale: 2,
-        crowdStep: compact ? 0.50 : 0.44,
-        crowdRings: 7,
+        crowdStep: compact ? 0.34 : 0.30,
+        crowdRings: 9,
         crowdLowGeo: false,
         render3dSeats: true,
-        seatPitch: compact ? 0.29 : 0.25,
+        seatPitch: compact ? 0.185 : 0.160,
         seatDetailGeo: true,
         beamSegs: 14,
         skipBeamsInMatch: false,
@@ -791,11 +791,11 @@ const Stadium3DViewer = (() => {
       ledShadowBlur: !compact,
       crowdTexScale: 1,
       kitTexScale: 1,
-      crowdStep: compact ? 0.58 : 0.48,
-      crowdRings: compact ? 5 : 7,
+      crowdStep: compact ? 0.38 : 0.32,
+      crowdRings: compact ? 7 : 9,
       crowdLowGeo: compact,
       render3dSeats: true,
-      seatPitch: compact ? 0.33 : 0.28,
+      seatPitch: compact ? 0.205 : 0.175,
       seatDetailGeo: !compact,
       beamSegs: compact ? 10 : 12,
       skipBeamsInMatch: compact,
@@ -2199,7 +2199,7 @@ const Stadium3DViewer = (() => {
     const isVip = zoneId === 'vip';
     const isMatchCrowd = zoneId.startsWith('match_');
     const isSeated = Boolean(ordered[0] && ordered[0].isSeatedSlot);
-    const scale = isSeated ? (isMatchCrowd ? 0.64 : (isVip ? 0.78 : 0.72)) : (isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0));
+    const scale = isSeated ? (isMatchCrowd ? 0.42 : (isVip ? 0.54 : 0.48)) : (isMatchCrowd ? 0.48 : (isVip ? 0.80 : 0.68));
     const lowGeo = getQualityProfile().crowdLowGeo;
     // 観客：肩付き上半身（横長テーパード胴体）＋簡易顔テクスチャ付き頭部＋髪キャップ
     const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, lowGeo ? 6 : 8);
@@ -2279,7 +2279,7 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    const posJitterRange = isSeated ? 0.032 : (isMatchCrowd ? 0.19 : 0.11);
+    const posJitterRange = isSeated ? 0.020 : (isMatchCrowd ? 0.12 : 0.08);
     const hMin = isMatchCrowd ? 0.84 : 0.88;
     const hSpan = isMatchCrowd ? 0.30 : 0.22;
     const wMin = isMatchCrowd ? 0.86 : 0.90;
@@ -3259,26 +3259,35 @@ const Stadium3DViewer = (() => {
               ? (centerXBias * 0.48 + tierFrac * 0.52)
               : (centerZBias * 0.45 + tierFrac * 0.55);
 
-            // 着座する観客のX/Zは背もたれより少し前側、Yは座面高さに合わせる
-            const seatForward = Math.min(0.05, chosen.treadD * 0.14);
-            slots.push({
-              x: sx + chosen.inX * seatForward,
-              y: sy,
-              crowdY: sy + 0.052,
-              seatX: sx,
-              seatZ: sz,
-              z: sz + chosen.inZ * seatForward,
-              rotY,
-              treadDepth: chosen.treadD,
-              tierFrac,
-              rowIdx: rowOrderIdx,
-              seatIdx: k,
-              blockId,
-              zoneType,
-              seatmapZone,
-              priority,
-              isSeatedSlot: true
-            });
+            // 段の奥行きが広いステップ(treadD >= 0.28)は前後2列に細分化してスタジアムらしい高密度な階段席を形成
+            const subRows = chosen.treadD >= 0.28
+              ? [{ off: chosen.treadD * 0.24, dy: 0.0 }, { off: -chosen.treadD * 0.22, dy: 0.044 }]
+              : [{ off: 0.0, dy: 0.0 }];
+            const seatForward = Math.min(0.034, chosen.treadD * 0.11);
+            for (let sri = 0; sri < subRows.length; sri++) {
+              const sr = subRows[sri];
+              const subSx = sx + chosen.inX * sr.off;
+              const subSz = sz + chosen.inZ * sr.off;
+              const subSy = sy + sr.dy;
+              slots.push({
+                x: subSx + chosen.inX * seatForward,
+                y: subSy,
+                crowdY: subSy + 0.034,
+                seatX: subSx,
+                seatZ: subSz,
+                z: subSz + chosen.inZ * seatForward,
+                rotY,
+                treadDepth: subRows.length > 1 ? (chosen.treadD * 0.52) : chosen.treadD,
+                tierFrac,
+                rowIdx: rowOrderIdx * 2 + sri,
+                seatIdx: k,
+                blockId,
+                zoneType,
+                seatmapZone,
+                priority,
+                isSeatedSlot: true
+              });
+            }
           }
         }
       });
@@ -3371,11 +3380,11 @@ const Stadium3DViewer = (() => {
 
     const slots = seatLayout.slots;
     const qProfile = getQualityProfile();
-    const seatPitch = seatLayout.seatPitch || 0.28;
-    const avgDepth = seatLayout.avgTreadDepth || 0.24;
-    const seatW = seatPitch * 0.80;
-    const seatD = Math.max(0.14, Math.min(0.22, avgDepth * 0.78));
-    const seatH = Math.max(0.17, Math.min(0.22, seatPitch * 0.76));
+    const seatPitch = seatLayout.seatPitch || 0.19;
+    const avgDepth = seatLayout.avgTreadDepth || 0.22;
+    const seatW = seatPitch * 0.82;
+    const seatD = Math.max(0.092, Math.min(0.142, avgDepth * 0.54));
+    const seatH = Math.max(0.112, Math.min(0.152, seatPitch * 0.76));
 
     const seatGeo = createStadiumSeatGeometry(THREE, seatW, seatD, seatH, Boolean(qProfile.seatDetailGeo));
     const seatMat = new THREE.MeshStandardMaterial({
@@ -7203,22 +7212,24 @@ const Stadium3DViewer = (() => {
         const visGap = Math.hypot(tgtX - curVisX, tgtZ - curVisZ);
         const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (useHeldBall && match3d._prevBallHolder !== hNode);
 
+        const jumpThresh = useHeldBall ? 0.28 : 0.92;
         if (match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
           match3d._ballBlendOffX = 0;
           match3d._ballBlendOffY = 0;
           match3d._ballBlendOffZ = 0;
           match3d.scriptBallTeleport = false;
-        } else if (modeChanged || tgtJump > 0.28) {
+        } else if (modeChanged || tgtJump > jumpThresh) {
           match3d._ballBlendOffX = curVisX - tgtX;
-          match3d._ballBlendOffY = curVisY - tgtY;
+          // 飛行・バウンド中はY高さにブレンド遅れを混ぜず、物理のシャープなV字接地を100%忠実に描画
+          match3d._ballBlendOffY = useHeldBall ? (curVisY - tgtY) : 0;
           match3d._ballBlendOffZ = curVisZ - tgtZ;
         }
 
         const isJustReleased = Boolean(!useHeldBall && match3d._prevBallHeld);
-        const decayRate = isJustReleased ? 42.0 : (useHeldBall ? 16.0 : 28.0);
+        const decayRate = isJustReleased ? 48.0 : (useHeldBall ? 16.0 : 34.0);
         const offDecay = Math.exp(-decayRate * safeDt);
         match3d._ballBlendOffX = (match3d._ballBlendOffX || 0) * offDecay;
-        match3d._ballBlendOffY = (match3d._ballBlendOffY || 0) * offDecay;
+        match3d._ballBlendOffY = useHeldBall ? ((match3d._ballBlendOffY || 0) * offDecay) : 0;
         match3d._ballBlendOffZ = (match3d._ballBlendOffZ || 0) * offDecay;
         if (Math.abs(match3d._ballBlendOffX) < 0.001) match3d._ballBlendOffX = 0;
         if (Math.abs(match3d._ballBlendOffY) < 0.001) match3d._ballBlendOffY = 0;
