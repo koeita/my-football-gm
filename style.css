@@ -46314,7 +46314,7 @@ body:not(.main-menu-active) .tab-view {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  z-index: 5;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -46325,6 +46325,12 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-cinema-overlay.is-press3d-loading .gm-press-3d-loading {
   opacity: 1;
+}
+.gm-cinema-overlay.is-press3d-loading .gm-cinema-shell {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
 }
 .gm-press-3d-spinner {
   width: 24px;
@@ -46394,6 +46400,7 @@ body:not(.main-menu-active) .tab-view {
 .gm-cinema-shell {
   position: relative;
   z-index: 6;
+  transition: opacity 0.24s ease;
   width: 100% !important;
   height: 100dvh !important;
   max-width: none !important;
@@ -55891,7 +55898,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #skip-confirm-modal.modal-overlay,
   body #board-crisis-modal.modal-overlay,
   body #gm-job-offer-modal.modal-overlay,
-  body #trophy-detail-modal.modal-overlay {
+  body #trophy-detail-modal.modal-overlay,
+  body #initial-staff-setup-modal.modal-overlay {
     align-items: center !important;
     justify-content: center !important;
     padding: max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 16px) 14px max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 16px) !important;
@@ -55904,7 +55912,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #skip-confirm-modal.modal-overlay > .modal-card,
   body #board-crisis-modal.modal-overlay > .modal-card,
   body #gm-job-offer-modal.modal-overlay > .modal-card,
-  body #trophy-detail-modal.modal-overlay > .modal-card {
+  body #trophy-detail-modal.modal-overlay > .modal-card,
+  body #initial-staff-setup-modal.modal-overlay > .modal-card {
     width: min(440px, calc(100vw - 28px)) !important;
     max-width: min(440px, calc(100vw - 28px)) !important;
     height: auto !important;
@@ -55914,6 +55923,9 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     border-radius: 18px !important;
     border: 1px solid rgba(255, 255, 255, 0.09) !important;
     box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
     animation: modalCenterPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
@@ -55937,7 +55949,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #skip-confirm-modal .info-popup-header,
   body #board-crisis-modal .info-popup-header,
   body #gm-job-offer-modal .profile-top-club-bar,
-  body #trophy-detail-modal .profile-modal-header {
+  body #trophy-detail-modal .profile-modal-header,
+  body #initial-staff-setup-modal .info-popup-header {
     background: #1c2024 !important;
     border-top: none !important;
     border-bottom: none !important;
@@ -55945,21 +55958,30 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     border-top-right-radius: 18px !important;
     padding: 7px 14px !important;
     min-height: 42px !important;
+    flex-shrink: 0 !important;
     touch-action: manipulation !important;
   }
 
+  body #initial-staff-setup-modal #staff-setup-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+  }
+
   body #settings-modal-overlay .settings-modal-footer,
-  body #skip-confirm-modal .skip-confirm-footer {
+  body #skip-confirm-modal .skip-confirm-footer,
+  body #initial-staff-setup-modal .initial-staff-footer {
     border-top: none !important;
     padding-top: 10px !important;
     padding-bottom: 12px !important;
+    flex-shrink: 0 !important;
   }
 
   /* ------------------------------------------------------------------------
-     Tier 2: 全画面モーダル群（作業・編集・総括・一覧専用画面：100dvh フルビュー）
+     Tier 2: 全画面モーダル群（作業・編集・総括・一覧専用画面：fixed inset:0 完全密着）
      ------------------------------------------------------------------------ */
   body #match-precheck-modal.modal-overlay,
-  body #initial-staff-setup-modal.modal-overlay,
   body #global-club-editor-modal.modal-overlay,
   body #club-identity-modal.modal-overlay,
   body #player-editor-modal.modal-overlay,
@@ -55975,28 +55997,28 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   }
 
   body #match-precheck-modal.modal-overlay > .modal-card,
-  body #initial-staff-setup-modal.modal-overlay > .modal-card,
   body #global-club-editor-modal.modal-overlay > .modal-card,
   body #club-identity-modal.modal-overlay > .modal-card,
   body #player-editor-modal.modal-overlay > .modal-card,
   body #season-summary-hub-modal.modal-overlay > .modal-card,
   body #trophy-room-modal.modal-overlay > .modal-card,
   body #records-modal-overlay.modal-overlay > .modal-card {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    height: 100dvh !important;
-    min-height: 100dvh !important;
-    max-height: 100dvh !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    max-height: 100% !important;
     margin: 0 !important;
     border: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
     display: flex !important;
     flex-direction: column !important;
+    overflow: hidden !important;
     animation: fullscreenFadeIn 0.15s ease-out !important;
   }
 
   body #match-precheck-modal .precheck-modal-header,
-  body #initial-staff-setup-modal .info-popup-header,
   body #global-club-editor-modal .info-popup-header,
   body #club-identity-modal .info-popup-header,
   body #player-editor-modal .info-popup-header,
@@ -56016,33 +56038,46 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     touch-action: manipulation !important;
   }
 
-  /* 全画面モーダル内のスクロール本体から旧 max-height: calc(85vh - 110px) 制約を完全解除し下端余白を解消 */
-  body #match-precheck-modal .precheck-modal-body,
-  body #initial-staff-setup-modal #staff-setup-body,
+  /* 作戦最終確認：1画面ピッチ収容レイアウト（flex: 1 1 0 / overflow: hidden）を維持 */
+  body #match-precheck-modal .precheck-modal-body {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  /* スクロール型全画面モーダル6種：旧 max-height(85vh-54px / 85vh-110px) 制約を完全解除 */
   body #global-club-editor-modal .global-club-editor-body,
   body #club-identity-modal .club-identity-modal-body,
   body #player-editor-modal .player-editor-body,
-  body #season-summary-hub-modal .modal-body,
+  body #season-summary-hub-modal .info-popup-body,
+  body #season-summary-hub-modal .season-hub-body,
   body #trophy-room-modal .modal-body,
   body #trophy-room-modal .trophy-room-modal-body,
   body #records-modal-overlay .modal-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
   }
 
+  /* フッターなし全画面（年間総括ハブ・トロフィールーム・GM通算実績）：最下部セーフエリア余白確保 */
+  body #season-summary-hub-modal .season-hub-body,
   body #trophy-room-modal .trophy-room-modal-body,
   body #records-modal-overlay .modal-body {
-    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 20px) !important;
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 24px) !important;
   }
 
+  /* フッター付き全画面4種：実フッタークラスすべてにセーフエリア余白＋横線なしを適用 */
   body #match-precheck-modal .precheck-modal-footer,
-  body #initial-staff-setup-modal .modal-footer,
-  body #global-club-editor-modal .modal-footer,
+  body #global-club-editor-modal .global-club-editor-footer,
   body #club-identity-modal .club-identity-modal-footer,
-  body #player-editor-modal .modal-footer,
-  body #season-summary-hub-modal .modal-footer {
-    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 10px) !important;
+  body #player-editor-modal .player-editor-footer {
+    border-top: none !important;
+    padding-top: 10px !important;
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px) !important;
     flex-shrink: 0 !important;
   }
 }
@@ -56053,8 +56088,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #board-crisis-modal.modal-overlay > .modal-card,
   body #gm-job-offer-modal.modal-overlay > .modal-card,
   body #trophy-detail-modal.modal-overlay > .modal-card,
-  body #match-precheck-modal.modal-overlay > .modal-card,
   body #initial-staff-setup-modal.modal-overlay > .modal-card,
+  body #match-precheck-modal.modal-overlay > .modal-card,
   body #global-club-editor-modal.modal-overlay > .modal-card,
   body #club-identity-modal.modal-overlay > .modal-card,
   body #player-editor-modal.modal-overlay > .modal-card,
