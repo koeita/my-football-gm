@@ -615,9 +615,9 @@
       let curKitKey = 'red';
       let isScrubbing = false;
 
-      // Procedural athletic fabric weave bump map (matches stadium-3d.js)
+      // Subtle micro-knit fabric weave bump map (matches stadium-3d.js)
       const createFabricBumpTex = () => {
-        const S = 128;
+        const S = 256;
         const cv = document.createElement('canvas');
         cv.width = S; cv.height = S;
         const ctx = cv.getContext('2d');
@@ -626,9 +626,8 @@
         for (let y = 0; y < S; y++) {
           for (let x = 0; x < S; x++) {
             const w1 = Math.sin(x * Math.PI * 0.5) * Math.sin(y * Math.PI * 0.5);
-            const w2 = Math.cos((x + y) * Math.PI * 0.25) * 0.38;
-            const rib = Math.sin(y * Math.PI * 0.25) * 0.16;
-            const v = Math.max(0, Math.min(255, Math.round(128 + (w1 * 34 + w2 * 22 + rib * 12))));
+            const w2 = Math.cos((x + y) * Math.PI * 0.5) * 0.25;
+            const v = Math.max(0, Math.min(255, Math.round(128 + (w1 * 18 + w2 * 10))));
             const idx = (y * S + x) * 4;
             d[idx] = d[idx + 1] = d[idx + 2] = v;
             d[idx + 3] = 255;
@@ -643,16 +642,16 @@
       };
       const fabricBumpTex = createFabricBumpTex();
       const FABRIC_MAT_BUMP = {
-        Mat_Jersey:   { rough: 0.80, metal: 0.00, bump: 0.0022 },
-        Mat_Collar:   { rough: 0.80, metal: 0.00, bump: 0.0022 },
-        Mat_Sleeve:   { rough: 0.80, metal: 0.00, bump: 0.0022 },
-        Mat_Shorts:   { rough: 0.82, metal: 0.00, bump: 0.0020 },
-        Mat_Socks:    { rough: 0.86, metal: 0.00, bump: 0.0026 },
-        Mat_SockTrim: { rough: 0.84, metal: 0.00, bump: 0.0024 },
-        Mat_Glove:    { rough: 0.62, metal: 0.02, bump: 0.0018 },
-        Mat_Skin:     { rough: 0.64, metal: 0.02, bump: 0.0000 },
-        Mat_Boot:     { rough: 0.30, metal: 0.16, bump: 0.0000 },
-        Mat_BootSole: { rough: 0.44, metal: 0.12, bump: 0.0000 }
+        Mat_Jersey:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Collar:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Sleeve:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Shorts:   { rough: 0.80, metal: 0.00, bump: 0.00026 },
+        Mat_Socks:    { rough: 0.84, metal: 0.00, bump: 0.00034 },
+        Mat_SockTrim: { rough: 0.82, metal: 0.00, bump: 0.00030 },
+        Mat_Glove:    { rough: 0.60, metal: 0.02, bump: 0.00024 },
+        Mat_Skin:     { rough: 0.64, metal: 0.02, bump: 0.00000 },
+        Mat_Boot:     { rough: 0.30, metal: 0.16, bump: 0.00000 },
+        Mat_BootSole: { rough: 0.44, metal: 0.14, bump: 0.00000 }
       };
 
       const applyKit = (kitKey) => {
@@ -668,7 +667,7 @@
         setCol('Mat_Socks', k.socks);
         setCol('Mat_SockTrim', k.trim);
         setCol('Mat_Boot', k.boot);
-        setCol('Mat_BootSole', '#dce3ec');
+        setCol('Mat_BootSole', '#334155');
         gloveMeshes.forEach((m) => { m.visible = Boolean(k.gk); });
       };
 
