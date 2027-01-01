@@ -56099,3 +56099,49 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Portrait Lock Overlay (Mobile Landscape Guard)
+   iOS ネイティブアプリは Info.plist + AppDelegate で完全縦固定。
+   Web / iPhone Safari / PWA で端末が横向きになった場合のみ縦画面案内でブロック。
+   ========================================================================== */
+.portrait-lock-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background-color: #121417;
+  color: #f0f3f6;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.portrait-lock-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.portrait-lock-icon {
+  color: var(--accent-green, #2ecc71);
+  opacity: 0.92;
+}
+
+.portrait-lock-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f0f3f6;
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .portrait-lock-overlay {
+    display: flex;
+  }
+}

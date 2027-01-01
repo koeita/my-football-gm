@@ -36,6 +36,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        ApplicationDelegateProxy.shared.application(application, supportedInterfaceOrientationsFor: window)
+        return .portrait
     }
 }

@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270102_0125">
+  <link rel="stylesheet" href="style.css?v=20270102_0140">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -2921,7 +2921,7 @@
   <script src="match_patterns.js?v=20261216_0250"></script>
   <script src="season_ops_patterns.js?v=20261216_0250"></script>
   <script src="competitions.js?v=20261231_1915"></script>
-  <script src="ios-native.js?v=20261229_0225"></script>
+  <script src="ios-native.js?v=20270102_0140"></script>
   <script src="monetization.js?v=20261230_2224"></script>
   <script src="sim-pitch-engine.js?v=20270101_1630"></script>
   <script src="match-engine.js?v=20270102_0020"></script>
@@ -2962,6 +2962,19 @@
     </div>
   </div>
 
+  <!-- スマホ横向き時 縦画面案内オーバーレイ（iOS Safari / PWA フォールバック） -->
+  <div id="portrait-lock-overlay" class="portrait-lock-overlay" role="alert" aria-live="polite">
+    <div class="portrait-lock-inner">
+      <svg class="portrait-lock-icon" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="14" y="6" width="20" height="36" rx="3.5"></rect>
+        <line x1="21" y1="37" x2="27" y2="37"></line>
+        <path d="M8 20a14 14 0 0 1 4-9"></path>
+        <polyline points="8 11 12 11 12 15"></polyline>
+      </svg>
+      <p class="portrait-lock-title">縦画面でプレイしてください</p>
+    </div>
+  </div>
+
   <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
     <div class="modal-card app-dialog-card">
       <div class="app-dialog-body">
@@ -2981,7 +2994,7 @@
   <script src="gm_story_data.js?v=20261230_2158"></script>
   <script src="gm-press-3d.js?v=20261230_2212"></script>
   <script src="gm-cinema-events.js?v=20261230_2208"></script>
-  <script src="stadium-3d.js?v=20270101_2530"></script>
+  <script src="stadium-3d.js?v=20270102_0140"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
   <script src="main.js?v=20270102_0040"></script>
 </body>
