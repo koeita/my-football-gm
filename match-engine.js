@@ -14245,90 +14245,104 @@ function playSimPitchMatchOn3d(options = {}) {
     }
   };
 
-  // ハイライト区間（キックオフ導入＋ゴール・セーブ・セットプレー＋前後半の最低見せ場補充）を構築
+  // ハイライト区間を厳選構築（必須：ゴール・PK・ポスト全収録 / その他：重要度＆5〜6分間隔＆上限で厳選し1試合2分前後のテンポへ）
   const rawWindows = [];
   if (highlightMode) {
-    // 試合開始直後にいきなり終盤へ飛ばないよう、キックオフ直後の導入3秒を必ず含める
-    rawWindows.push([0, Math.min(totalSec, 3.2)]);
+    // キックオフ直後の導入2.6秒だけ見せてテンポよく最初の見せ場へ
+    rawWindows.push([0, Math.min(totalSec, 2.6)]);
 
-    const majorWindows = [];
-    // ゴール時だけ事前再生時間が長くなって結果が読めてしまう問題を解消：
-    // ゴール・ビッグセーブ・ポスト直撃・決死のブロック・決定機外しをすべて同じ7.0〜9.0秒前の揺らぎ幅に統一
-    const calcUnifiedPreSec = (secVal) => 7.0 + ((Math.abs(Math.round(secVal * 13)) % 21) * 0.1);
+    const halfSec = totalSec / 2;
+    // ゴール時だけ導入尺が長くなって結果が読めるのを防ぐため、主要アクションの導入幅を 4.6〜5.6秒に統一
+    const calcUnifiedPreSec = (secVal) => 4.6 + ((Math.abs(Math.round(secVal * 13)) % 11) * 0.1);
+    const getEvSec = (ev) => (ev && ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number((ev && ev.minute) || 0) * 60));
+    const buildEvWin = (ev, sec, minStart = 0, maxEnd = totalSec) => {
+      const isSetPieceStart = ev.type === 'free_kick' || ev.type === 'penalty' || ev.type === 'corner';
+      const pre = isSetPieceStart
+        ? (ev.type === 'corner' ? 3.6 : 2.8)
+        : calcUnifiedPreSec(sec);
+      let post = 2.0;
+      if (ev.type === 'goal') post = 4.4;
+      else if (ev.type === 'corner') post = 6.6;
+      else if (ev.type === 'penalty') post = 6.2;
+      else if (ev.type === 'free_kick') post = 5.8;
+      else if (ev.type === 'post') post = 2.6;
+      else if (ev.type === 'save') post = ev.saveKind === 'catch' ? 1.4 : 2.1;
+      else if (ev.type === 'block') post = 1.9;
+      return [Math.max(minStart, sec - pre), Math.min(maxEnd, sec + post)];
+    };
+
+    const mandatorySecs = [];
+    const optionalCands = [];
+    const pitchWRef = SimPitchEngine.PITCH_W || 105;
+    const pitchHRef = SimPitchEngine.PITCH_H || 68;
+
     for (const ev of allEvents) {
-      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'post' || ev.type === 'block' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
-        const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-        const isSetPieceStart = ev.type === 'free_kick' || ev.type === 'penalty' || ev.type === 'corner';
-        const pre = isSetPieceStart
-          ? (ev.type === 'corner' ? 5.5 : 3.5)
-          : calcUnifiedPreSec(centerSec);
-        const post = ev.type === 'goal'
-          ? 5.6
-          : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : (ev.type === 'post' ? 4.2 : 3.2))));
-        const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
-        rawWindows.push(win);
-        majorWindows.push(win);
+      if (!ev || !ev.type) continue;
+      const sec = getEvSec(ev);
+      if (ev.type === 'goal' || ev.type === 'penalty' || ev.type === 'post') {
+        rawWindows.push(buildEvWin(ev, sec));
+        mandatorySecs.push(sec);
+      } else if (ev.type === 'save' || ev.type === 'block' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'shot') {
+        let score = 0;
+        if (ev.type === 'save') {
+          score = (ev.isBigSave || ev.saveKind === 'parry') ? 86 : 30;
+        } else if (ev.type === 'free_kick') {
+          score = 68;
+        } else if (ev.type === 'block') {
+          score = ev.inBox ? 56 : 20;
+        } else if (ev.type === 'corner') {
+          score = 46;
+        } else if (ev.type === 'shot') {
+          const oppGx = ev.side === 'home' ? pitchWRef : 0;
+          const distG = (ev.x != null && ev.y != null) ? Math.hypot(ev.x - oppGx, ev.y - (pitchHRef / 2)) : 18;
+          const kindBonus = (ev.shotKind === 'volley' || ev.shotKind === 'chip' || ev.shotKind === 'breakaway' || ev.shotKind === 'one_touch' || ev.shotKind === 'rebound' || ev.shotKind === 'header' || ev.shotKind === 'cutin' || ev.shotKind === 'close') ? 16 : 0;
+          score = 24 + kindBonus + Math.max(0, 22 - distG);
+        }
+        // 終盤（75分以降）の見せ場を優先しやすいよう軽微なボーナス
+        if (sec >= 75 * 60) score += 8;
+        optionalCands.push({ ev, sec, score });
       }
     }
 
-    // 前半(0..45分)・後半(45..90分)それぞれで最低3件以上のハイライトを保証（枠外シュート等から優先補充）
-    const halfSec = totalSec / 2;
-    const isNearExisting = (sec) => majorWindows.some(w => sec >= w[0] - 12 && sec <= w[1] + 12);
-    const shotEvsAll = allEvents
-      .filter(e => e && e.type === 'shot')
-      .map(e => {
-        const sec = e.t != null ? Math.max(0, Number(e.t)) : Math.max(0, Number(e.minute || 0) * 60);
-        const oppGx = e.side === 'home' ? (SimPitchEngine.PITCH_W || 105) : 0;
-        const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - ((SimPitchEngine.PITCH_H || 68) / 2)) : 18;
-        const kindBonus = (e.shotKind === 'volley' || e.shotKind === 'chip' || e.shotKind === 'breakaway' || e.shotKind === 'one_touch' || e.shotKind === 'rebound' || e.shotKind === 'header' || e.shotKind === 'cutin' || e.shotKind === 'close') ? 8 : (e.shotKind === 'box' || e.shotKind === 'long' ? 5 : 0);
-        return { ev: e, sec, score: kindBonus + Math.max(0, 26 - distG) };
-      });
+    const selectHalfHighlights = (startSec, endSec) => {
+      const mandInHalf = mandatorySecs.filter(s => s >= startSec && s < endSec);
+      // 1ハーフあたり合計 4〜5 シーン目安（ゴールが多いハーフは任意シーンを減らして間延びを防止）
+      const targetTotal = 4;
+      const maxOpt = Math.max(1, targetTotal - mandInHalf.length);
+      const halfCands = optionalCands
+        .filter(c => c.sec >= startSec + 18 && c.sec <= endSec - 12)
+        .sort((a, b) => (b.score - a.score) || (a.sec - b.sec));
 
-    const ensureHalfHighlights = (startSec, endSec, minCount) => {
-      const existingInHalf = majorWindows.filter(w => {
-        const mid = (w[0] + w[1]) * 0.5;
-        return mid >= startSec && mid < endSec;
-      });
-      const need = minCount - existingInHalf.length;
-      if (need <= 0) return;
-
-      const cands = shotEvsAll
-        .filter(item => item.sec >= startSec + 20 && item.sec <= endSec - 15 && !isNearExisting(item.sec))
-        .sort((a, b) => b.score - a.score);
-
+      const chosenSecs = mandInHalf.slice();
       const picked = [];
-      for (const c of cands) {
-        if (picked.length >= need) break;
-        if (picked.some(p => Math.abs(p.sec - c.sec) < 90)) continue;
-        picked.push(c);
-        const pre = calcUnifiedPreSec(c.sec);
-        const win = [Math.max(startSec, c.sec - pre), Math.min(endSec, c.sec + 3.0)];
-        rawWindows.push(win);
-        majorWindows.push(win);
-      }
-      // 間隔90秒制約で足りなければ制約を緩めて再補充
-      if (picked.length < need) {
-        for (const c of cands) {
-          if (picked.length >= need) break;
-          if (picked.includes(c) || picked.some(p => Math.abs(p.sec - c.sec) < 25)) continue;
+      const tryPick = (minGapSec, minScore) => {
+        for (const c of halfCands) {
+          if (picked.length >= maxOpt) break;
+          if (c.score < minScore) continue;
+          if (picked.includes(c)) continue;
+          if (chosenSecs.some(s => Math.abs(s - c.sec) < minGapSec)) continue;
           picked.push(c);
-          const pre = calcUnifiedPreSec(c.sec);
-          const win = [Math.max(startSec, c.sec - pre), Math.min(endSec, c.sec + 3.0)];
-          rawWindows.push(win);
-          majorWindows.push(win);
+          chosenSecs.push(c.sec);
+          rawWindows.push(buildEvWin(c.ev, c.sec, startSec, endSec));
         }
-      }
-      // 万が一そのハーフにシュートが1本も無い場合でも、1シーンだけ攻防を見せて丸ごとスキップを防ぐ
-      if (existingInHalf.length + picked.length === 0) {
+      };
+
+      // 第1パス：試合内 330秒（5.5分）以上の間隔を空けて重要度の高い見せ場から厳選
+      tryPick(330, 44);
+      // 第2パス：まだ目標件数に満たなければ間隔を 210秒（3.5分）へ緩和
+      if (picked.length < maxOpt) tryPick(210, 28);
+      // 第3パス：最低2シーン/ハーフを保証
+      if (mandInHalf.length + picked.length < 2) tryPick(110, 0);
+
+      // 万が一シュート系イベントが1件も無い場合のみ中央付近を1シーン表示
+      if (mandInHalf.length + picked.length === 0) {
         const fallbackT = startSec + (endSec - startSec) * 0.55;
-        const win = [Math.max(startSec, fallbackT - 3), Math.min(endSec, fallbackT + 4)];
-        rawWindows.push(win);
-        majorWindows.push(win);
+        rawWindows.push([Math.max(startSec, fallbackT - 2.8), Math.min(endSec, fallbackT + 3.2)]);
       }
     };
 
-    ensureHalfHighlights(0, halfSec, 3);
-    ensureHalfHighlights(halfSec, totalSec, 3);
+    selectHalfHighlights(0, halfSec);
+    selectHalfHighlights(halfSec, totalSec);
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
@@ -14337,7 +14351,7 @@ function playSimPitchMatchOn3d(options = {}) {
       highlightWindows.push([w[0], w[1]]);
     } else {
       const prev = highlightWindows[highlightWindows.length - 1];
-      if (w[0] <= prev[1] + 3) {
+      if (w[0] <= prev[1] + 2.5) {
         prev[1] = Math.max(prev[1], w[1]);
       } else {
         highlightWindows.push([w[0], w[1]]);
@@ -14545,7 +14559,7 @@ function playSimPitchMatchOn3d(options = {}) {
       lastTs = performance.now();
       if (afterResumeTargetSec != null && afterResumeTargetSec > htSec + 1) {
         const jumpSpan = afterResumeTargetSec - htSec;
-        const jumpDur = Math.max(0.42, Math.min(0.78, 0.38 + (jumpSpan / 1800) * 0.38));
+        const jumpDur = Math.max(0.32, Math.min(0.58, 0.28 + (jumpSpan / 1800) * 0.28));
         clockJumpState = { fromSec: htSec, toSec: afterResumeTargetSec, elapsed: 0, duration: jumpDur };
       } else {
         simTimeSec = Math.max(simTimeSec, htSec + 0.2);
@@ -14994,7 +15008,7 @@ function playSimPitchMatchOn3d(options = {}) {
               if (triggerSimHalftimeBreak(targetSec)) return;
             }
             const jumpSpan = Math.max(0, targetSec - postCelKickoffSec);
-            const jumpDur = Math.max(0.42, Math.min(0.78, 0.38 + (jumpSpan / 1800) * 0.38));
+            const jumpDur = Math.max(0.32, Math.min(0.58, 0.28 + (jumpSpan / 1800) * 0.28));
             clockJumpState = { fromSec: postCelKickoffSec, toSec: targetSec, elapsed: 0, duration: jumpDur };
             lastFrameIdx = -1;
             _simPitchRafId = requestAnimationFrame(step);
@@ -15116,7 +15130,7 @@ function playSimPitchMatchOn3d(options = {}) {
           if (triggerSimHalftimeBreak(targetSec)) return;
         }
         const jumpSpan = Math.max(0, targetSec - curWin[1]);
-        const jumpDur = Math.max(0.42, Math.min(0.78, 0.38 + (jumpSpan / 1800) * 0.38));
+        const jumpDur = Math.max(0.32, Math.min(0.58, 0.28 + (jumpSpan / 1800) * 0.28));
         clockJumpState = { fromSec: curWin[1], toSec: targetSec, elapsed: 0, duration: jumpDur };
         _simPitchRafId = requestAnimationFrame(step);
         return;
