@@ -4919,7 +4919,13 @@ function openMegaOfferModal() {
     category: '大型買取オファー',
     title: `${offer.megaClubName}から #${target.squadNumber || offer.squadNumber} ${target.fullName || target.name} への正式オファー`,
     description: `${gameState.gmName} GM、当クラブの主力 ${target.pos} #${target.squadNumber || offer.squadNumber} ${target.name}（${target.age}歳）に対し、${offer.megaClubCountry}の強豪「${offer.megaClubName}」から移籍金 ${formatMoney(offer.offerAmount)} の買取オファーが届いています。`,
-    detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${target.pos} #${target.squadNumber || offer.squadNumber} ${target.fullName || target.name} (OVR ${ovr})</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">買収提示額 (即時入金)</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(offer.offerAmount)}</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">拒否時の影響</span><span class="gm-modal-flat-val">支持 +250人　次回契約要求週給 +12%</span></div></div>`,
+    detailHtml: `
+      ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', target, playerClub) : ''}
+      <div class="gm-modal-flat-list">
+        <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">買収提示額 (即時入金)</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(offer.offerAmount)}</span></div>
+        <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">拒否時の影響</span><span class="gm-modal-flat-val">支持 +250人　次回契約要求週給 +12%</span></div>
+      </div>
+    `,
     actions: [
       {
         label: `承諾して売却 (+${formatMoney(offer.offerAmount)})`,
@@ -5190,15 +5196,15 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
   const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(victim) : 70;
   const isStarterText = victim.isStarter ? '主力先発' : '控え登録';
 
+  const victimCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+    ? buildConsultationPlayerRowHtml(`負傷選手（${isStarterText}）`, victim, playerClub)
+    : `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">負傷選手</span><span class="gm-modal-flat-val">${escapeCommHtml(victim.pos)} ${escapeCommHtml(victimDisplayName)}（OVR ${curOvr}・${isStarterText}）</span></div>`;
   const detailHtml = `
     <div class="event-modal-hero-visual">
       <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" width="640" height="360" loading="lazy" decoding="async">
     </div>
+    ${victimCardHtml}
     <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">負傷選手</span>
-        <span class="gm-modal-flat-val">${escapeCommHtml(victim.pos)} ${escapeCommHtml(victimDisplayName)}（OVR ${curOvr}・${isStarterText}）</span>
-      </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">診断結果</span>
         <span class="gm-modal-flat-val text-danger font-bold">${escapeCommHtml(injurySpec.diagnosis)}（${escapeCommHtml(injurySpec.label)}）</span>
@@ -6651,7 +6657,11 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
       const dlg = hasHelper
         ? SecretaryDialogue.getEventDialogue('contract_expiry_warning', { expiringCount: expiring.length, namesText }, sec)
         : { pages: [`${namesText} など${expiring.length}名の契約残りが1年となっております。`] };
-      const expRows = expiring.slice(0, 3).map(p => `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${escapeCommHtml(p.pos)} <span data-open-player-id="${escapeCommHtml(p.id || '')}">${escapeCommHtml(p.name)}</span></span><span class="gm-modal-flat-val text-danger mono">残${p.contractYears || 0}年 / OVR ${typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-'}</span></div>`).join('');
+      const expRows = expiring.slice(0, 3).map(p => buildCompactModalPlayerLinkRowHtml({
+        player: p,
+        club: playerClub,
+        rightHtml: `<span class="text-danger">残${p.contractYears || 0}年 / OVR ${typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-'}</span>`
+      })).join('');
       showSecretaryModal({
         topic: '契約満了注意',
         title: `契約残り1年の選手が ${expiring.length}名 います`,
@@ -11449,6 +11459,12 @@ function renderNegotiationModal() {
   if (titleEl && hdrData) {
     titleEl.innerHTML = hdrData.nameHtml;
   }
+  const negHeaderLeft = document.querySelector('#negotiation-modal .profile-header-left');
+  if (negHeaderLeft && target && target.id) {
+    negHeaderLeft.setAttribute('data-open-player-id', target.id);
+    negHeaderLeft.classList.add('is-modal-header-player-link');
+    negHeaderLeft.title = `${target.fullName || target.name}のプロフィールを開く`;
+  }
 
   const metaEl = document.getElementById('neg-player-meta');
   if (metaEl && hdrData) {
@@ -13256,12 +13272,18 @@ function updateOutgoingOffersExpiry(opts = {}) {
 }
 
 function buildOutgoingOfferSummaryRowsHtml(respondedItems) {
-  return (respondedItems || []).map(({ offer, outcome, color, fee }) => `
-    <div class="gm-modal-flat-row">
-      <span class="gm-modal-flat-label"><span ${offer.playerId ? `data-open-player-id="${escapeCommHtml(offer.playerId)}"` : ''}>${escapeCommHtml(offer.playerName)}</span> (<span ${(offer.sellerClubId || offer.sellerClubName) ? `data-open-club-id="${escapeCommHtml(offer.sellerClubId || '')}" data-open-club-name="${escapeCommHtml(offer.sellerClubName || '')}"` : ''}>${escapeCommHtml(offer.sellerClubName)}</span>)</span>
-      <span class="gm-modal-flat-val mono" style="color:${color};">${escapeCommHtml(outcome)}　${formatMoney(fee)}</span>
-    </div>
-  `).join('');
+  return (respondedItems || []).map(({ offer, outcome, color, fee }) => {
+    const clubAttr = (offer.sellerClubId || offer.sellerClubName)
+      ? `data-open-club-id="${escapeCommHtml(offer.sellerClubId || '')}" data-open-club-name="${escapeCommHtml(offer.sellerClubName || '')}"`
+      : '';
+    return buildCompactModalPlayerLinkRowHtml({
+      playerId: offer.playerId,
+      fallbackName: offer.playerName,
+      fallbackPos: offer.playerPos || '',
+      subHtml: `<span class="gm-modal-club-link" ${clubAttr}>${escapeCommHtml(offer.sellerClubName || '')}</span>`,
+      rightHtml: `<span style="color:${color};">${escapeCommHtml(outcome)}　${formatMoney(fee)}</span>`
+    });
+  }).join('');
 }
 
 function resolveOutgoingOfferSecretarySpeechPages(respondedItems, sec) {
@@ -14640,8 +14662,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
       title: `${buyerClubName}から ${target.name} への獲得オファー`,
       speechPages: incDlg.pages,
       detailHtml: `
+        ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', target, playerClub) : ''}
         <div class="gm-modal-flat-list">
-          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(target.pos)} #${target.squadNumber || '-'} ${escapeCommHtml(target.name)} (OVR ${newOffer.ovr})</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示移籍金</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(offerFee)}</span></div>
         </div>
       `,
@@ -14674,12 +14696,16 @@ function buildIncomingOfferSummaryRowsHtml(validEvents) {
       tagColor = ev.outcomeColor || '#38bdf8';
       valText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '-');
     }
-    return `
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
-        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>
-      </div>
-    `;
+    const clubAttr = (o.buyerClubId || o.buyerClubName)
+      ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"`
+      : '';
+    return buildCompactModalPlayerLinkRowHtml({
+      playerId: o.playerId,
+      fallbackName: o.playerName,
+      fallbackPos: o.playerPos || '',
+      subHtml: `<span class="gm-modal-club-link" ${clubAttr}>${escapeCommHtml(o.buyerClubName || '')}</span>`,
+      rightHtml: `<span style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>`
+    });
   }).join('');
 }
 
@@ -14816,6 +14842,10 @@ function showIncomingOffersSecretarySummaryModal(events) {
     const o = ev.offer;
     const posStr = o.playerPos || '';
     const numStr = o.squadNumber || '-';
+    const resolvedTarget = resolvePlayerAndClubByIdForModal(o.playerId);
+    const targetCardHtml = (resolvedTarget.player && typeof buildConsultationPlayerRowHtml === 'function')
+      ? buildConsultationPlayerRowHtml('対象選手', resolvedTarget.player, resolvedTarget.club)
+      : `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)}</span></div>`;
     if (ev.kind === 'loan') {
       const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
         ? SecretaryDialogue.getEventDialogue('incoming_loan_offer', {
@@ -14828,8 +14858,8 @@ function showIncomingOffersSecretarySummaryModal(events) {
         title: `${o.buyerClubName}から ${o.playerName} へのレンタル打診`,
         speechPages: dlg.pages,
         detailHtml: `
+          ${targetCardHtml}
           <div class="gm-modal-flat-list">
-            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)} (OVR ${o.ovr})</span></div>
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示条件</span><span class="gm-modal-flat-val accent-green mono">1年レンタル　給与100%負担</span></div>
           </div>
         `,
@@ -14858,8 +14888,8 @@ function showIncomingOffersSecretarySummaryModal(events) {
         title: `${o.buyerClubName}からの回答（${o.playerName}）`,
         speechPages: dlg.pages,
         detailHtml: `
+          ${targetCardHtml}
           <div class="gm-modal-flat-list">
-            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)}</span></div>
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答結果</span><span class="gm-modal-flat-val mono" style="color:${outcomeColor};">${escapeCommHtml(outcomeLabel)}${feeText ? `　${escapeCommHtml(feeText)}` : ''}</span></div>
             ${replyDlText ? `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答期限</span><span class="gm-modal-flat-val mono">${escapeCommHtml(replyDlText)}</span></div>` : ''}
           </div>
@@ -14881,8 +14911,8 @@ function showIncomingOffersSecretarySummaryModal(events) {
       title: `${o.buyerClubName}から ${o.playerName} への獲得オファー`,
       speechPages: incDlg.pages,
       detailHtml: `
+        ${targetCardHtml}
         <div class="gm-modal-flat-list">
-          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)} (OVR ${o.ovr})</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示移籍金</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(o.offerFee)}</span></div>
         </div>
       `,
@@ -14916,12 +14946,16 @@ function showIncomingOffersSecretarySummaryModal(events) {
       tagColor = ev.outcomeColor || '#38bdf8';
       valText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '-');
     }
-    return `
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
-        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>
-      </div>
-    `;
+    const clubAttr = (o.buyerClubId || o.buyerClubName)
+      ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"`
+      : '';
+    return buildCompactModalPlayerLinkRowHtml({
+      playerId: o.playerId,
+      fallbackName: o.playerName,
+      fallbackPos: o.playerPos || '',
+      subHtml: `<span class="gm-modal-club-link" ${clubAttr}>${escapeCommHtml(o.buyerClubName || '')}</span>`,
+      rightHtml: `<span style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>`
+    });
   }).join('');
 
   const multiTitle = (hasNew && hasReply)
@@ -15644,8 +15678,11 @@ function renderCounterOfferModalPlayerHeader(offer, opponentName) {
   const footHtml = player && typeof formatFootBadge === 'function' ? formatFootBadge(player) : '';
   const weeklyWage = (player && player.wage) || offer.wage || offer.offeredWage || 20;
   const ovrCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(offer.ovr) : '';
+  const counterLinkAttr = (player && player.id)
+    ? ` data-open-player-id="${escapeCommHtml(player.id)}" title="${escapeCommHtml(dispName)}のプロフィールを開く"`
+    : '';
   infoEl.innerHTML = `
-    <div class="counter-player-unified-card">
+    <div class="counter-player-unified-card${counterLinkAttr ? ' is-modal-header-player-link' : ''}"${counterLinkAttr}>
       <div class="profile-avatar-col">
         <canvas class="profile-avatar-canvas" id="counter-player-avatar" width="48" height="48" aria-label="選手アバター"></canvas>
         <div class="profile-header-ovr-box mono">
@@ -16090,6 +16127,17 @@ function openIncomingOfferModal() {
   if (catEl && hdrData) catEl.innerHTML = hdrData.clubHtml;
   if (posPill && hdrData) posPill.innerHTML = hdrData.posMetaHtml;
   if (titleEl && hdrData) titleEl.innerHTML = hdrData.nameHtml;
+  const incHeaderLeft = modalEl.querySelector('.profile-header-left');
+  if (incHeaderLeft) {
+    if (target && target.id) {
+      incHeaderLeft.setAttribute('data-open-player-id', target.id);
+      incHeaderLeft.classList.add('is-modal-header-player-link');
+      incHeaderLeft.title = `${target.fullName || target.name}のプロフィールを開く`;
+    } else {
+      incHeaderLeft.removeAttribute('data-open-player-id');
+      incHeaderLeft.classList.remove('is-modal-header-player-link');
+    }
+  }
   if (metaEl && hdrData) {
     metaEl.innerHTML = `
       <span class="profile-bio-chip">週給 <strong>${getCurrencySymbol()}${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
@@ -16623,8 +16671,9 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
       title: `${triggerTitle}：${youth.name}`,
       description: speech,
       detailHtml: `
+        ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', youth, playerClub) : ''}
         <div class="gm-modal-flat-list">
-          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(youth.pos)} ${escapeCommHtml(youth.name)}（${youth.age}歳 / OVR ${ovr} / POT ${pot}）</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">将来性 / 年齢</span><span class="gm-modal-flat-val mono">${youth.age}歳 / POT ${escapeCommHtml(pot)}</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">オファー元</span><span class="gm-modal-flat-val">${escapeCommHtml(suitorName)}</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">育成補償金</span><span class="gm-modal-flat-val accent-green mono">+${formatMoney(compFee)}</span></div>
         </div>
@@ -43499,8 +43548,8 @@ function notifyIntlBreakPlayerInjuries(playerClub, injuredEntries) {
         title: `代表帰還負傷報告：${pName}`,
         speechPages: [dlg.pages[0] || `GM、代表戦から帰還した ${p.pos} ${pName} が「${spec.diagnosis}（${spec.label}）」で${durText}の離脱となりました。`],
         detailHtml: `
+          ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('負傷選手', p, playerClub) : ''}
           <div class="gm-modal-flat-list">
-            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">負傷選手</span><span class="gm-modal-flat-val">${escapeCommHtml(p.pos)} ${escapeCommHtml(pName)}（OVR ${curOvr}）</span></div>
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">診断結果</span><span class="gm-modal-flat-val text-danger font-bold">${escapeCommHtml(spec.diagnosis)}（${escapeCommHtml(spec.label)}）</span></div>
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">離脱見込み</span><span class="gm-modal-flat-val">${escapeCommHtml(durText)}</span></div>
           </div>
@@ -45318,8 +45367,10 @@ function checkAndRewardManagerWishOnSigning(signedPlayer, dealType = 'buy') {
   });
 
   if (typeof showSecretaryModal === 'function') {
+    const signedCardHtml = typeof buildConsultationPlayerRowHtml === 'function'
+      ? buildConsultationPlayerRowHtml('加入選手', signedPlayer, club)
+      : `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">加入選手</span><span class="gm-modal-flat-val accent-green">${escapeCommHtml(signedPlayer.name)} (${escapeCommHtml(signedPlayer.pos)} / OVR ${ovr})</span></div>`;
     const wishDetailRows = [
-      `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">加入選手</span><span class="gm-modal-flat-val accent-green">${escapeCommHtml(signedPlayer.name)} (${escapeCommHtml(signedPlayer.pos)} / OVR ${ovr})</span></div>`,
       `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">達成項目</span><span class="gm-modal-flat-val">${escapeCommHtml(bonusLabel)}</span></div>`,
       `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">監督信頼度 (${escapeCommHtml(mgr.name)})</span><span class="gm-modal-flat-val accent-green">+${trustBonus} → ${mgr.trust}%</span></div>`
     ];
@@ -45336,7 +45387,7 @@ function checkAndRewardManagerWishOnSigning(signedPlayer, dealType = 'buy') {
       topic: '監督補強要望の達成',
       title: `${signedPlayer.name} の加入を監督が歓迎`,
       speechPages: wishDlg.pages,
-      detailHtml: `<div class="gm-modal-flat-list">${wishDetailRows.join('')}</div>`,
+      detailHtml: `${signedCardHtml}<div class="gm-modal-flat-list">${wishDetailRows.join('')}</div>`,
       actions: [
         {
           label: '承知した',
@@ -46964,6 +47015,51 @@ function findClubCoachById(club, coachId) {
   return entry ? entry.coach : null;
 }
 
+function resolvePlayerAndClubByIdForModal(playerId, fallbackClub = null) {
+  if (!playerId) return { player: null, club: fallbackClub };
+  const playerClub = fallbackClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (playerClub) {
+    const inTop = (playerClub.players || []).find(p => p && String(p.id) === String(playerId));
+    if (inTop) return { player: inTop, club: playerClub };
+    const inYouth = (playerClub.youthSquad || []).find(p => p && String(p.id) === String(playerId));
+    if (inYouth) return { player: inYouth, club: playerClub };
+  }
+  if (typeof findPlayerWithContextById === 'function') {
+    const found = findPlayerWithContextById(playerId);
+    if (found && found.player) return { player: found.player, club: found.club || playerClub };
+  }
+  return { player: null, club: playerClub };
+}
+
+function buildCompactModalPlayerLinkRowHtml({ playerId = '', player = null, club = null, fallbackName = '', fallbackPos = '', subHtml = '', rightHtml = '' } = {}) {
+  const resolved = player ? { player, club: club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null) } : resolvePlayerAndClubByIdForModal(playerId, club);
+  const p = resolved.player;
+  const c = resolved.club;
+  const pid = (p && p.id) || playerId || '';
+  const dispName = (p && (p.name || p.fullName)) || fallbackName || '';
+  const dispPos = (p && p.pos) || fallbackPos || '';
+  const avatarHtml = (p && typeof getPlayerAvatarHtml === 'function')
+    ? getPlayerAvatarHtml(p, c, 'gm-modal-mini-avatar', 30)
+    : '';
+  const posHtml = dispPos ? `<span class="pos-inline pos-${escapeCommHtml(dispPos)} mono">${escapeCommHtml(dispPos)}</span>` : '';
+  const nameAttr = pid ? ` data-open-player-id="${escapeCommHtml(pid)}" role="button" tabindex="0" title="${escapeCommHtml(dispName)}のプロフィールを開く"` : '';
+  return `
+    <div class="gm-modal-flat-row gm-modal-player-link-row">
+      <div class="gm-modal-player-left">
+        ${avatarHtml ? `<span class="gm-modal-mini-avatar-btn"${nameAttr}>${avatarHtml}</span>` : ''}
+        <div class="gm-modal-player-text">
+          <div class="gm-modal-player-name-line">
+            ${posHtml}
+            <span class="gm-modal-player-name-link${pid ? ' is-clickable' : ''}"${nameAttr}>${escapeCommHtml(dispName)}</span>
+          </div>
+          ${subHtml ? `<div class="gm-modal-player-sub-line">${subHtml}</div>` : ''}
+        </div>
+      </div>
+      <div class="gm-modal-flat-val mono">${rightHtml}</div>
+    </div>
+  `;
+}
+
 function buildConsultationPlayerRowHtml(label, player, clubOverride = null) {
   if (!player || !player.id) return '';
   const club = clubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
@@ -46976,7 +47072,10 @@ function buildConsultationPlayerRowHtml(label, player, clubOverride = null) {
     <div class="gm-consult-player-card-row">
       ${label ? `<div class="gm-consult-player-card-label">${escapeCommHtml(label)}</div>` : ''}
       <button type="button" class="gm-consult-player-card-btn" data-consult-player-id="${escapeCommHtml(player.id)}" title="${escapeCommHtml(pName)}のプロフィールを開く">
-        ${heroInner}
+        <div class="gm-consult-player-card-inner">
+          <div class="gm-consult-player-card-body">${heroInner}</div>
+          <span class="gm-consult-player-chevron mono" aria-hidden="true">›</span>
+        </div>
       </button>
     </div>
   `;
@@ -47873,6 +47972,7 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
     category: '選手フォロー',
     title: `先発を外れた ${outName} への対応`,
     description: `${inP ? `${inP.name} の先発起用に伴い、` : ''}今回スタメンから外れた ${outP.pos} ${outName}（直近評価 ${avgTxt} / 調子 ${outPerf.form}）へクラブとしての声を掛けます。`,
+    detailHtml: typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', outP, club) : '',
     actions: [
       {
         label: '休養・立て直しを伝える（士気低下を緩和）',
@@ -65811,11 +65911,11 @@ function openBulkPlayerRenewalModal() {
           <label class="bulk-renewal-row ${it.checked ? '' : 'is-unchecked'}" data-bulk-idx="${i}">
             <div class="bulk-renewal-left">
               <input type="checkbox" class="bulk-renewal-check" data-bulk-idx="${i}" ${it.checked ? 'checked' : ''}>
-              ${it.avatarHtml ? `<div class="bulk-renewal-avatar">${it.avatarHtml}</div>` : ''}
+              ${it.avatarHtml ? `<div class="bulk-renewal-avatar is-clickable" data-open-player-id="${escapeCommHtml(it.player.id)}" title="${escapeCommHtml(it.player.name)}のプロフィールを開く">${it.avatarHtml}</div>` : ''}
               <div class="bulk-renewal-info">
                 <div class="bulk-renewal-name-line">
                   <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
-                  <span class="bulk-renewal-name">${escapeCommHtml(it.player.name)}</span>
+                  <span class="bulk-renewal-name is-clickable" data-open-player-id="${escapeCommHtml(it.player.id)}" title="${escapeCommHtml(it.player.name)}のプロフィールを開く">${escapeCommHtml(it.player.name)}</span>
                 </div>
                 <div class="bulk-renewal-meta mono">
                   <span>${it.player.age}歳 · OVR ${it.ovr} · ${it.demandYears}年</span>
@@ -68815,8 +68915,8 @@ function triggerRandomGmEventById(eventId, options = {}) {
         ])
       ],
       detailHtml: `
+        ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', star, playerClub) : ''}
         <div class="gm-modal-flat-list">
-          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(star.name)}（${escapeCommHtml(star.pos)} / ${star.age}歳）</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">規律罰金（2週分）</span><span class="gm-modal-flat-val mono">${formatMoney(fineAmt)}</span></div>
         </div>
       `,
@@ -69096,8 +69196,8 @@ function triggerRandomGmEventById(eventId, options = {}) {
         ])
       ],
       detailHtml: `
+        ${typeof buildConsultationPlayerRowHtml === 'function' ? buildConsultationPlayerRowHtml('対象選手', targetPl, playerClub) : ''}
         <div class="gm-modal-flat-list">
-          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(targetPl.name)}（${escapeCommHtml(targetPl.pos)}）</span></div>
           <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">世論反応</span><span class="gm-modal-flat-val warn-yellow">厳正な対応を求める声</span></div>
         </div>
       `,

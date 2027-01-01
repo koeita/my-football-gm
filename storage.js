@@ -3808,7 +3808,7 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
     }
   });
   if (backBtn) backBtn.classList.toggle('hidden', !isSub);
-  if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '設定';
+  if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : 'メニュー';
   const footerEl = document.getElementById('settings-modal-footer');
   const titleBtn = document.getElementById('btn-settings-return-title');
   const footerBackBtn = document.getElementById('btn-settings-footer-back');
@@ -3835,6 +3835,20 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
 
 function openSettingsModal() {
   loadSettingsFromStorage();
+  // 試合観戦中にメニューを開いた場合は自動一時停止（閉じたときに自動再開）
+  const matchModalEl = document.getElementById('match-event-modal');
+  const pitchPhaseEl = document.getElementById('match-phase-pitch');
+  const isInLiveMatch = Boolean(
+    matchModalEl && !matchModalEl.classList.contains('hidden')
+    && pitchPhaseEl && !pitchPhaseEl.classList.contains('hidden')
+  );
+  if (isInLiveMatch && typeof isSimPitchPlaybackPaused === 'function' && typeof setSimPitchPlaybackPaused === 'function') {
+    if (!isSimPitchPlaybackPaused()) {
+      if (setSimPitchPlaybackPaused(true)) {
+        window._matchPausedBySettingsMenu = true;
+      }
+    }
+  }
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) {
     overlay.classList.remove('is-modal-nav-silent', 'is-modal-behind', 'is-bottomsheet-settled', 'is-bottomsheet-settling');
@@ -4025,7 +4039,7 @@ function openSettingsModal() {
   }
 }
 
-function closeSettingsModal() {
+function closeSettingsModal(options = {}) {
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) {
     overlay.classList.add('hidden');
@@ -4034,7 +4048,17 @@ function closeSettingsModal() {
   setSettingsModalPanel(null);
   const resetBar = document.getElementById('settings-reset-confirm-bar');
   if (resetBar) resetBar.classList.add('hidden');
-  setBodyModalLock(false);
+
+  const matchModalEl = document.getElementById('match-event-modal');
+  const isMatchOpen = Boolean(matchModalEl && !matchModalEl.classList.contains('hidden'));
+  if (!options.skipMatchResume && window._matchPausedBySettingsMenu) {
+    window._matchPausedBySettingsMenu = false;
+    const pitchPhaseEl = document.getElementById('match-phase-pitch');
+    if (isMatchOpen && pitchPhaseEl && !pitchPhaseEl.classList.contains('hidden') && typeof setSimPitchPlaybackPaused === 'function') {
+      setSimPitchPlaybackPaused(false);
+    }
+  }
+  setBodyModalLock(isMatchOpen);
 }
 
 function initMainMenuAndModals() {
@@ -4129,11 +4153,34 @@ function initMainMenuAndModals() {
 
   const btnReturnTitle = document.getElementById('btn-return-title');
   const handleReturnToTitle = async () => {
-    const ok = await showAppConfirm('現在の進行状況を自動保存してタイトル画面へ戻りますか？', { okText: '戻る' });
+    const matchModalEl = document.getElementById('match-event-modal');
+    const isMatchOpen = Boolean(matchModalEl && !matchModalEl.classList.contains('hidden'));
+    const msg = isMatchOpen
+      ? '試合観戦を中断してタイトル画面へ戻りますか？（試合前の進行状況が保存されています）'
+      : '現在の進行状況を自動保存してタイトル画面へ戻りますか？';
+    const ok = await showAppConfirm(msg, { okText: '戻る' });
     if (!ok) return;
     saveSettingsToStorage();
-    closeSettingsModal();
-    saveGameToStorage(true);
+    window._matchPausedBySettingsMenu = false;
+    closeSettingsModal({ skipMatchResume: true });
+    if (isMatchOpen) {
+      if (typeof stopSimPitchPlayback === 'function') stopSimPitchPlayback();
+      if (typeof clearMatchLiveTimers === 'function') clearMatchLiveTimers();
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+        Stadium3DViewer.unmount();
+      }
+      matchModalEl.classList.add('hidden');
+      if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+        matchLiveState.status = 'IDLE';
+        matchLiveState.onComplete = null;
+      }
+      if (typeof gameState !== 'undefined' && gameState) {
+        gameState.isSimulating = false;
+      }
+      setBodyModalLock(false);
+    } else {
+      saveGameToStorage(true);
+    }
     showMainMenuScreen();
   };
   if (btnReturnTitle) {
