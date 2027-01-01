@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_1700';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_1800';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -2111,26 +2111,26 @@ const Stadium3DViewer = (() => {
         depthWrite: false
       });
       backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
-      backNumMesh.scale.setScalar(0.84);
+      backNumMesh.scale.setScalar(0.96);
       backNumMesh.rotation.y = Math.PI;
       backNumMesh.visible = Boolean(opts.backNumTex);
       if (bones.Chest) {
-        backNumMesh.position.set(0, 0.008, -0.047);
+        backNumMesh.position.set(0, 0.004, -0.056);
         bones.Chest.add(backNumMesh);
       } else {
-        backNumMesh.position.set(0, 0.348, -0.047);
+        backNumMesh.position.set(0, 0.316, -0.056);
         bodyRoot.add(backNumMesh);
       }
     }
 
-    // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を Head ボーンへジャストフィット装着
+    // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を 4.1頭身GLB頭メッシュと完全同一形状(scale 0.89)で密着装着
     const headDecorGroup = new THREE.Group();
-    headDecorGroup.position.set(0, 0.036, 0);
-    headDecorGroup.scale.set(0.67, 0.67, 0.68);
+    headDecorGroup.position.set(0, 0.058, 0);
+    headDecorGroup.scale.setScalar(0.89);
     if (bones.Head) {
       bones.Head.add(headDecorGroup);
     } else {
-      headDecorGroup.position.set(0, 0.444, 0);
+      headDecorGroup.position.set(0, 0.426, 0);
       bodyRoot.add(headDecorGroup);
     }
 
@@ -4149,7 +4149,7 @@ const Stadium3DViewer = (() => {
           ? createGlbPlayerMeshNode(THREE, playerGlbTemplate, playerParts, teamMats, nodeOpts)
           : createMiniPlayerMeshNode(THREE, playerParts, teamMats, nodeOpts);
         // 5.4頭身GLB選手は0.82xでスリムな脚線美と広大なピッチ感を両立（フォールバック時は0.76x）
-        meshNode.group.scale.setScalar(useGlbRig ? 0.82 : 0.76);
+        meshNode.group.scale.setScalar(useGlbRig ? 0.80 : 0.76);
         meshNode.group.position.set(0, bounds.y, 0);
         group.add(meshNode.group);
         nodes.push({

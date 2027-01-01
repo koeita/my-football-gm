@@ -33,28 +33,30 @@ PREVIEW_PNG = os.path.join(ROOT_DIR, "_tmp_player_preview.png")
 # ==============================================================================
 # 1. PROPORTIONS (Blender Z-up, Front = -Y, Left = +X, Right = -X)
 #    Matches Three.js Y-up (Front = +Z, Left = +X, Right = -X) after glTF export
-#    Total height ~ 0.488 units (~5.4 heads), compatible with match 0.76x scale
+#    ~4.1-head stylized athletic chibi proportion (total height ~ 0.484)
+#    Head matches stadium-3d.js shapeHeadGeo() at scale 0.89 for zero-gap hair/face fit
 # ==============================================================================
-HIP_X = 0.036
-SHOULDER_X = 0.068
-SHOULDER_Z = 0.376
+HIP_X = 0.041
+SHOULDER_X = 0.078
+SHOULDER_Z = 0.342
 ARM_DROP_DEG = 34.0  # A-pose arm angle downward from horizontal (clean shoulder weights)
 ARM_DROP_RAD = math.radians(ARM_DROP_DEG)
-UPPER_ARM_LEN = 0.074
-FORE_ARM_LEN = 0.068
-HAND_LEN = 0.030
+UPPER_ARM_LEN = 0.068
+FORE_ARM_LEN = 0.062
+HAND_LEN = 0.032
 
 Z_SOLE = 0.000
-Z_ANKLE = 0.035
-Z_KNEE = 0.146
-Z_HIP = 0.246
-Z_HIPS_ROOT = 0.256
-Z_SPINE = 0.292
-Z_CHEST = 0.342
-Z_NECK_BASE = 0.388
-Z_HEAD_BASE = 0.408
-Z_HEAD_CENTER = 0.443
-Z_HEAD_TOP = 0.488
+Z_ANKLE = 0.036
+Z_KNEE = 0.128
+Z_HIP = 0.214
+Z_HIPS_ROOT = 0.224
+Z_SPINE = 0.264
+Z_CHEST = 0.312
+Z_NECK_BASE = 0.354
+Z_HEAD_BASE = 0.368
+Z_HEAD_CENTER = 0.426
+Z_HEAD_TOP = 0.484
+HEAD_DECOR_SCALE = 0.89  # exact scale factor shared with stadium-3d.js headDecorGroup
 
 
 def clear_scene():
@@ -200,20 +202,20 @@ def build_player_meshes(mats):
     # ==========================================================================
     bm = bmesh.new()
 
-    # 1. TORSO + PELVIS + NECK (lofted from crotch/pelvis bottom up to neck top)
+    # 1. TORSO + PELVIS + NECK (4.1-head athletic stylized torso: broad chest, solid hips)
     #    Each tuple: (z, rx, ry, y_off, front_bulge, back_bulge, strip_mat)
     torso_profile = [
-        (0.228, 0.044, 0.036,  0.002, 0.000, 0.004, "Mat_Shorts"),  # Crotch base
-        (0.244, 0.056, 0.042,  0.003, 0.002, 0.007, "Mat_Shorts"),  # Glutes / hips
-        (0.264, 0.056, 0.040,  0.001, 0.002, 0.005, "Mat_Shorts"),  # Upper shorts
-        (0.278, 0.052, 0.037,  0.000, 0.001, 0.002, "Mat_Jersey"),  # Waistband / jersey hem
-        (0.295, 0.050, 0.036, -0.001, 0.002, 0.002, "Mat_Jersey"),  # Narrow athletic waist
-        (0.320, 0.057, 0.040, -0.002, 0.005, 0.003, "Mat_Jersey"),  # Lower ribs
-        (0.348, 0.066, 0.044, -0.003, 0.008, 0.004, "Mat_Jersey"),  # Broad chest / pecs
-        (0.372, 0.069, 0.041, -0.001, 0.004, 0.003, "Mat_Jersey"),  # Upper chest / shoulders
-        (0.386, 0.046, 0.032,  0.000, 0.000, 0.000, "Mat_Collar"),  # Collar base
-        (0.394, 0.024, 0.022,  0.000, 0.000, 0.000, "Mat_Skin"),    # Collar top / neck start
-        (0.412, 0.019, 0.019, -0.001, 0.000, 0.000, "Mat_Skin"),    # Neck top (into head)
+        (0.196, 0.051, 0.042,  0.002, 0.000, 0.004, "Mat_Shorts"),  # Crotch base
+        (0.214, 0.066, 0.049,  0.003, 0.002, 0.007, "Mat_Shorts"),  # Glutes / hips
+        (0.236, 0.066, 0.047,  0.001, 0.002, 0.005, "Mat_Shorts"),  # Upper shorts
+        (0.250, 0.061, 0.044,  0.000, 0.001, 0.002, "Mat_Jersey"),  # Waistband / jersey hem
+        (0.268, 0.059, 0.043, -0.001, 0.002, 0.002, "Mat_Jersey"),  # Athletic waist
+        (0.292, 0.067, 0.047, -0.002, 0.006, 0.003, "Mat_Jersey"),  # Lower ribs
+        (0.318, 0.076, 0.050, -0.003, 0.008, 0.004, "Mat_Jersey"),  # Broad chest / pecs
+        (0.340, 0.079, 0.047, -0.001, 0.004, 0.003, "Mat_Jersey"),  # Upper chest / shoulders
+        (0.352, 0.052, 0.036,  0.000, 0.000, 0.000, "Mat_Collar"),  # Collar base
+        (0.360, 0.028, 0.026,  0.000, 0.000, 0.000, "Mat_Skin"),    # Collar top / neck start
+        (0.378, 0.023, 0.023, -0.001, 0.000, 0.000, "Mat_Skin"),    # Neck top (into head)
     ]
     n_torso = 20
     torso_rings = [
@@ -225,7 +227,7 @@ def build_player_meshes(mats):
     # u=0 (and u=1) is FRONT center (-Y), u=0.5 is BACK center (+Y), v=0 bottom..1 top
     def torso_uv(ri, j, n_seg, pt):
         u = j / n_seg
-        z_min, z_max = 0.278, 0.386
+        z_min, z_max = 0.250, 0.352
         v = max(0.0, min(1.0, (pt.z - z_min) / (z_max - z_min)))
         return (u, v)
 
@@ -240,59 +242,60 @@ def build_player_meshes(mats):
         mat_cap_top=mat_idx["Mat_Skin"],
     )
 
-    # 2. HEAD (sculpted athletic oval head + subtle chin/jawline + ears)
-    head_profile = [
-        (0.406, 0.021, 0.023, -0.005),  # Chin bottom
-        (0.416, 0.032, 0.036, -0.004),  # Jawline
-        (0.430, 0.038, 0.041, -0.002),  # Cheekbones
-        (0.446, 0.040, 0.043,  0.000),  # Temples / forehead
-        (0.462, 0.038, 0.041,  0.001),  # Upper forehead
-        (0.476, 0.030, 0.033,  0.001),  # Crown
-        (0.486, 0.014, 0.016,  0.001),  # Top
-    ]
-    head_rings = [
-        make_ellipse_ring(0.0, cy, z, rx, ry, n=18)
-        for (z, rx, ry, cy) in head_profile
-    ]
-    add_lofted_tube(
-        bm,
-        head_rings,
-        mat_idx_fn=lambda ri: mat_idx["Mat_Skin"],
-        cap_bottom=True,
-        cap_top=True,
-        mat_cap_bot=mat_idx["Mat_Skin"],
-        mat_cap_top=mat_idx["Mat_Skin"],
-    )
+    # 2. HEAD (exact match to stadium-3d.js shapeHeadGeo(Sphere(0.062)) * HEAD_DECOR_SCALE
+    #    so all 15 hair styles, face decals, and headbands sit with zero floating/clipping!)
+    res_head = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=0.062)
+    head_vert_set = set(res_head["verts"])
+    for v in res_head["verts"]:
+        # Convert Three.js Y-up (vx, vy, vz_front) -> Blender Z-up (x=vx, y=-vz_front, z=vy)
+        vx = v.co.x
+        vy = v.co.z
+        vz = -v.co.y  # Three.js +Z front == Blender -Y front
+        ny = max(-1.0, min(1.0, vy / 0.065))
+        chin_taper = (1.0 - 0.16 * (-ny) * (-ny)) if ny < 0 else (1.0 - 0.03 * ny)
+        side_taper = 0.94 * chin_taper
+        depth_taper = (1.03 if vz < 0 else 0.99) * chin_taper
+        vx *= side_taper * HEAD_DECOR_SCALE
+        vy *= (1.09 if ny < 0 else 1.05) * HEAD_DECOR_SCALE
+        vz *= depth_taper * HEAD_DECOR_SCALE
+        v.co.x = vx
+        v.co.y = -vz
+        v.co.z = Z_HEAD_CENTER + vy
+    for f in bm.faces:
+        if all(v in head_vert_set for v in f.verts):
+            f.material_index = mat_idx["Mat_Skin"]
+            f.smooth = True
 
-    # Subtle sculpted ears on left (+X) & right (-X)
+    # Sculpted ears on left (+X) & right (-X) aligned to deformed head width
     for side in (1, -1):
-        res_ear = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.009)
+        res_ear = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.0105)
+        ear_set = set(res_ear["verts"])
         for v in res_ear["verts"]:
-            v.co.x = v.co.x * 0.45 + side * 0.039
-            v.co.y = v.co.y * 0.72 + 0.003
-            v.co.z = v.co.z * 1.15 + 0.438
+            v.co.x = v.co.x * 0.50 + side * (0.055 * HEAD_DECOR_SCALE)
+            v.co.y = v.co.y * 0.78 + 0.002
+            v.co.z = v.co.z * 1.15 + (Z_HEAD_CENTER - 0.002)
         for f in bm.faces:
-            if all(v in res_ear["verts"] for v in f.verts):
+            if all(v in ear_set for v in f.verts):
                 f.material_index = mat_idx["Mat_Skin"]
                 f.smooth = True
 
-    # 3. LEGS (Left = +1, Right = -1) — Shorts leg -> Thigh -> Knee -> Calf/Socks -> Ankle -> Boot
+    # 3. LEGS (Left = +1, Right = -1) — Beefy athletic shorts -> quads -> calf/socks -> pronounced boot
     for side in (1, -1):
         lx = side * HIP_X
         # (z, rx, ry, x_off, y_off, mat_name)
         leg_profile = [
-            (0.254, 0.037, 0.039, lx * 0.88,  0.001, "Mat_Shorts"),    # Hip blend inside shorts
-            (0.228, 0.035, 0.037, lx * 0.96,  0.000, "Mat_Shorts"),    # Mid shorts leg
-            (0.194, 0.034, 0.035, lx * 1.00,  0.000, "Mat_Shorts"),    # Shorts hem (loose)
-            (0.190, 0.026, 0.028, lx * 1.00, -0.001, "Mat_Skin"),      # Inner thigh step under shorts
-            (0.168, 0.024, 0.026, lx * 1.00, -0.002, "Mat_Skin"),      # Lower quad
-            (0.146, 0.021, 0.023, lx * 1.00, -0.002, "Mat_Skin"),      # Knee joint
-            (0.136, 0.022, 0.023, lx * 1.00,  0.000, "Mat_SockTrim"),  # Sock top trim band
-            (0.126, 0.022, 0.023, lx * 1.00,  0.001, "Mat_Socks"),     # Below sock trim
-            (0.104, 0.023, 0.025, lx * 1.00,  0.004, "Mat_Socks"),     # Athletic calf muscle bulge
-            (0.068, 0.017, 0.019, lx * 1.00,  0.002, "Mat_Socks"),     # Tapered lower shin
-            (0.038, 0.015, 0.017, lx * 1.00,  0.000, "Mat_Boot"),      # Ankle / boot collar
-            (0.024, 0.016, 0.018, lx * 1.00,  0.000, "Mat_Boot"),      # Boot heel cup
+            (0.222, 0.043, 0.045, lx * 0.88,  0.001, "Mat_Shorts"),    # Hip blend inside shorts
+            (0.198, 0.041, 0.043, lx * 0.96,  0.000, "Mat_Shorts"),    # Mid shorts leg
+            (0.168, 0.040, 0.041, lx * 1.00,  0.000, "Mat_Shorts"),    # Shorts hem (loose)
+            (0.164, 0.031, 0.033, lx * 1.00, -0.001, "Mat_Skin"),      # Inner thigh step under shorts
+            (0.146, 0.029, 0.031, lx * 1.00, -0.002, "Mat_Skin"),      # Lower quad
+            (0.128, 0.026, 0.028, lx * 1.00, -0.002, "Mat_Skin"),      # Knee joint
+            (0.118, 0.027, 0.028, lx * 1.00,  0.000, "Mat_SockTrim"),  # Sock top trim band
+            (0.108, 0.027, 0.028, lx * 1.00,  0.001, "Mat_Socks"),     # Below sock trim
+            (0.090, 0.028, 0.030, lx * 1.00,  0.004, "Mat_Socks"),     # Athletic calf muscle bulge
+            (0.062, 0.022, 0.024, lx * 1.00,  0.002, "Mat_Socks"),     # Tapered lower shin
+            (0.038, 0.019, 0.021, lx * 1.00,  0.000, "Mat_Boot"),      # Ankle / boot collar
+            (0.024, 0.020, 0.022, lx * 1.00,  0.000, "Mat_Boot"),      # Boot heel cup
         ]
         leg_rings = [
             make_ellipse_ring(x_o, y_o, z, rx, ry, n=14)
@@ -308,16 +311,15 @@ def build_player_meshes(mats):
             mat_cap_top=mat_idx["Mat_Shorts"],
         )
 
-        # Sculpted Soccer Boot (heel at +Y, toe pointing forward toward -Y, sole at Z=0.000)
-        # Lofted along Y from heel (+0.022) to toe (-0.056)
+        # Pronounced Stylized Soccer Boot (heel at +Y, toe pointing forward toward -Y, sole at Z=0.000)
         boot_sections = [
             # (y, half_w, z_bot, z_top)
-            ( 0.021, 0.013, 0.003, 0.028),  # Heel back
-            ( 0.006, 0.017, 0.000, 0.034),  # Ankle collar
-            (-0.012, 0.017, 0.000, 0.026),  # Instep / laces
-            (-0.032, 0.018, 0.000, 0.019),  # Forefoot
-            (-0.048, 0.015, 0.002, 0.014),  # Toe box
-            (-0.057, 0.008, 0.004, 0.010),  # Toe tip
+            ( 0.025, 0.017, 0.003, 0.032),  # Heel back
+            ( 0.007, 0.021, 0.000, 0.038),  # Ankle collar
+            (-0.014, 0.022, 0.000, 0.030),  # Instep / laces
+            (-0.038, 0.023, 0.000, 0.023),  # Forefoot
+            (-0.058, 0.019, 0.002, 0.017),  # Toe box
+            (-0.068, 0.010, 0.004, 0.012),  # Toe tip
         ]
         boot_rings = []
         n_boot = 12
@@ -345,7 +347,7 @@ def build_player_meshes(mats):
             mat_cap_top=mat_idx["Mat_Boot"],
         )
 
-    # 4. ARMS (Left = +1, Right = -1) in natural 34-deg A-pose
+    # 4. ARMS (Left = +1, Right = -1) — Beefier shoulders, forearms & clear hands in 34-deg A-pose
     arm_hand_tips = {}
     for side in (1, -1):
         sh_pos = Vector((side * SHOULDER_X, 0.001, SHOULDER_Z))
@@ -364,15 +366,15 @@ def build_player_meshes(mats):
 
         # (dist_along_arm, r_fwd, r_up, mat_name)
         arm_profile = [
-            (-0.012, 0.025, 0.026, "Mat_Sleeve"),  # Embedded deltoid inside torso
-            ( 0.008, 0.023, 0.024, "Mat_Sleeve"),  # Shoulder cap
-            ( 0.042, 0.020, 0.021, "Mat_Sleeve"),  # Short sleeve hem
-            ( 0.045, 0.016, 0.017, "Mat_Skin"),    # Bicep emerging from sleeve
-            ( 0.074, 0.015, 0.015, "Mat_Skin"),    # Elbow
-            ( 0.106, 0.014, 0.014, "Mat_Skin"),    # Mid forearm
-            ( 0.140, 0.011, 0.010, "Mat_Skin"),    # Wrist
-            ( 0.156, 0.013, 0.009, "Mat_Skin"),    # Palm
-            ( 0.172, 0.009, 0.006, "Mat_Skin"),    # Fingers tip
+            (-0.014, 0.031, 0.032, "Mat_Sleeve"),  # Embedded deltoid inside torso
+            ( 0.008, 0.029, 0.030, "Mat_Sleeve"),  # Broad shoulder cap
+            ( 0.040, 0.025, 0.026, "Mat_Sleeve"),  # Short sleeve hem
+            ( 0.043, 0.020, 0.021, "Mat_Skin"),    # Bicep emerging from sleeve
+            ( 0.068, 0.019, 0.019, "Mat_Skin"),    # Elbow
+            ( 0.098, 0.018, 0.018, "Mat_Skin"),    # Muscular forearm
+            ( 0.130, 0.014, 0.013, "Mat_Skin"),    # Wrist
+            ( 0.146, 0.018, 0.013, "Mat_Skin"),    # Stylized readable palm/fist
+            ( 0.162, 0.013, 0.009, "Mat_Skin"),    # Fingers tip
         ]
         arm_rings = [
             make_limb_ring(sh_pos + arm_dir * d, axis_u, axis_v, r1, r2, n=12)
@@ -405,10 +407,10 @@ def build_player_meshes(mats):
     for side in (1, -1):
         sh_pos, arm_dir, axis_u, axis_v = arm_hand_tips[side]
         glove_profile = [
-            (0.130, 0.015, 0.014),  # Wrist cuff
-            (0.145, 0.017, 0.013),  # Base of palm
-            (0.164, 0.019, 0.013),  # Padded GK palm
-            (0.180, 0.014, 0.010),  # Glove fingertips
+            (0.118, 0.019, 0.018),  # Wrist cuff
+            (0.134, 0.022, 0.017),  # Base of palm
+            (0.154, 0.025, 0.017),  # Padded GK palm (clear in match view)
+            (0.172, 0.019, 0.013),  # Glove fingertips
         ]
         g_rings = [
             make_limb_ring(sh_pos + arm_dir * d, axis_u, axis_v, r1, r2, n=12)
@@ -467,7 +469,7 @@ def build_armature(arm_hand_tips):
         lx = side * HIP_X
         add_bone(f"Thigh_{suf}", (lx, 0.0, Z_HIP),   (lx, 0.0, Z_KNEE),  "Hips", 0.0)
         add_bone(f"Shin_{suf}",  (lx, 0.0, Z_KNEE),  (lx, 0.0, Z_ANKLE), f"Thigh_{suf}", 0.0)
-        add_bone(f"Foot_{suf}",  (lx, 0.0, Z_ANKLE), (lx, -0.052, 0.008), f"Shin_{suf}", 0.0)
+        add_bone(f"Foot_{suf}",  (lx, 0.0, Z_ANKLE), (lx, -0.062, 0.010), f"Shin_{suf}", 0.0)
 
     # Arms (A-pose aligned)
     for side, suf in ((1, "L"), (-1, "R")):
@@ -522,7 +524,7 @@ def assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips):
         rel_sh = v.co - sh_pos
         along = rel_sh.dot(arm_dir)
         perp = (rel_sh - arm_dir * along).length
-        is_arm = (along > -0.008 and perp < 0.036 and ax > 0.056 and z > 0.19)
+        is_arm = (along > -0.010 and perp < 0.044 and ax > 0.064 and z > 0.16)
 
         if is_arm:
             if along < 0.014:
@@ -1143,11 +1145,11 @@ def build_all_animations(arm_obj):
             "Shin_L":     (-0.18, 0.0, 0.0),
             "Thigh_R":    (-0.10, 0.06, 0.0),
             "Shin_R":     (-0.12, 0.0, 0.0),
-            # Raise both arms straight up & slightly inward to frame the ball cleanly above head
-            "UpperArm_L": (0.28, 1.85, 0.18),
-            "ForeArm_L":  (0.65, 0.0, 0.0),
-            "UpperArm_R": (0.28, -1.85, -0.18),
-            "ForeArm_R":  (0.65, 0.0, 0.0),
+            # Raise both arms up & slightly inward to frame the ball cleanly above larger head
+            "UpperArm_L": (0.26, 1.92, 0.18),
+            "ForeArm_L":  (0.58, 0.0, 0.0),
+            "UpperArm_R": (0.26, -1.92, -0.18),
+            "ForeArm_R":  (0.58, 0.0, 0.0),
         }, (0.0, 0.0, 0.0)
 
     # 19. THROW (overhead snap release forward)
@@ -1171,24 +1173,24 @@ def build_all_animations(arm_obj):
             "ForeArm_R":  (0.78 * (1.0 - s * 0.75), 0.0, 0.0),
         }, (0.0, -0.014 * s, 0.0)
 
-    # 20. CELEBRATE (fist pumps & joyful jump)
+    # 20. CELEBRATE (energetic bent-elbow fist pumps & joyful hop — no stiff straight-rod arms)
     def anim_celebrate(t):
         ph = t * math.tau
-        hop = abs(math.sin(ph)) * 0.045
+        hop = abs(math.sin(ph)) * 0.042
         p = math.sin(ph)
         return {
             "Hips":       (-0.04, 0.0, p * 0.12),
             "Spine":      (-0.06, 0.0, -p * 0.08),
             "Chest":      (-0.08, 0.0, -p * 0.08),
-            "Head":       (-0.12, 0.0, 0.0),
-            "Thigh_L":    (0.18 + max(0.0, p) * 0.28, -0.08, 0.0),
+            "Head":       (-0.10, 0.0, 0.0),
+            "Thigh_L":    (0.18 + max(0.0, p) * 0.26, -0.08, 0.0),
             "Shin_L":     (-0.42 * abs(p) - 0.16, 0.0, 0.0),
-            "Thigh_R":    (0.18 + max(0.0, -p) * 0.28, 0.08, 0.0),
+            "Thigh_R":    (0.18 + max(0.0, -p) * 0.26, 0.08, 0.0),
             "Shin_R":     (-0.42 * abs(p) - 0.16, 0.0, 0.0),
-            "UpperArm_L": (0.40 + p * 0.22, 1.38 + p * 0.18, 0.0),
-            "ForeArm_L":  (0.45, 0.0, 0.0),
-            "UpperArm_R": (0.40 - p * 0.22, -1.38 - p * 0.18, 0.0),
-            "ForeArm_R":  (0.45, 0.0, 0.0),
+            "UpperArm_L": (0.52 + p * 0.24, 0.96 + p * 0.22, 0.0),
+            "ForeArm_L":  (1.08 + p * 0.18, 0.0, 0.0),
+            "UpperArm_R": (0.52 - p * 0.24, -0.96 - p * 0.22, 0.0),
+            "ForeArm_R":  (1.08 - p * 0.18, 0.0, 0.0),
         }, (0.0, 0.0, hop)
 
     # 21. DEFEAT (slumped shoulders, hands on knees / head down)
