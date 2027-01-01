@@ -2279,27 +2279,31 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    const posJitterRange = isSeated ? 0.020 : (isMatchCrowd ? 0.12 : 0.08);
-    const hMin = isMatchCrowd ? 0.84 : 0.88;
-    const hSpan = isMatchCrowd ? 0.30 : 0.22;
-    const wMin = isMatchCrowd ? 0.86 : 0.90;
-    const wSpan = isMatchCrowd ? 0.26 : 0.18;
-    const yawSpan = isSeated ? 0.22 : (isMatchCrowd ? 0.56 : 0.28);
-    const leanSpan = isSeated ? 0.09 : (isMatchCrowd ? 0.16 : 0.08);
+    const posJitterRange = isSeated ? (isMatchCrowd ? 0.044 : 0.022) : (isMatchCrowd ? 0.14 : 0.08);
+    const hMin = isMatchCrowd ? 0.78 : 0.88;
+    const hSpan = isMatchCrowd ? 0.38 : 0.22;
+    const wMin = isMatchCrowd ? 0.80 : 0.90;
+    const wSpan = isMatchCrowd ? 0.34 : 0.18;
+    const yawSpan = isSeated ? (isMatchCrowd ? 0.44 : 0.22) : (isMatchCrowd ? 0.56 : 0.28);
+    const leanSpan = isSeated ? (isMatchCrowd ? 0.20 : 0.09) : (isMatchCrowd ? 0.16 : 0.08);
     const flagSlotMap = new Map();
     flagSlots.forEach((f, idx) => flagSlotMap.set(f.slotIndex, { ...f, flagIdx: idx }));
 
     for (let i = 0; i < count; i++) {
       const slot = ordered[i];
+      // カメラ直下のメインスタンド最前列付近だけ僅かに控えめサイズにし、画面下UIとの圧迫感・見切れを軽減
+      const isForegroundMain = isMatchCrowd && (slot.seatmapZone === 'main' || slot.seatmapZone === 'vip');
+      const fgScale = isForegroundMain ? 0.84 : 1.0;
+      const fgDropY = isForegroundMain ? -0.022 : 0.0;
       const jitterX = (rng() - 0.5) * posJitterRange;
       const jitterZ = (rng() - 0.5) * posJitterRange;
-      const hScale = hMin + rng() * hSpan;
-      const wScale = wMin + rng() * wSpan;
+      const hScale = (hMin + rng() * hSpan) * fgScale;
+      const wScale = (wMin + rng() * wSpan) * fgScale;
       const yawJitter = (rng() - 0.5) * yawSpan;
       const leanJitter = (rng() - 0.5) * leanSpan;
-      const crowdBaseY = typeof slot.crowdY === 'number' ? slot.crowdY : slot.y;
+      const crowdBaseY = (typeof slot.crowdY === 'number' ? slot.crowdY : slot.y) + fgDropY + (isMatchCrowd ? (rng() - 0.5) * 0.016 : 0);
       dummy.position.set(slot.x + jitterX, crowdBaseY, slot.z + jitterZ);
-      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.08 : 0.02));
+      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.14 : 0.02));
       dummy.scale.set(wScale, hScale, wScale);
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
@@ -2332,18 +2336,19 @@ const Stadium3DViewer = (() => {
           tmpColor.setHex(vipBodyColors[Math.floor(rng() * vipBodyColors.length)]);
         } else {
           const r = rng();
-          // 白系ホームカラー時はサブカラーと私服アクセントの比率を増やしてスタンド全体が灰色化するのを防止
-          const priCut = (isMatchCrowd && isLightPrimary) ? 0.34 : 0.52;
-          const secCut = (isMatchCrowd && isLightPrimary) ? (secLum < 0.78 ? 0.68 : 0.52) : 0.74;
+          // 白系ホームカラー時はサブカラーと私服アクセントの比率を増やし、通常時も適度な私服混在で自然な大観衆に
+          const priCut = (isMatchCrowd && isLightPrimary) ? 0.30 : 0.46;
+          const secCut = (isMatchCrowd && isLightPrimary) ? (secLum < 0.78 ? 0.62 : 0.48) : 0.68;
           if (r < priCut) {
-            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.14);
+            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.18);
           } else if (r < secCut) {
-            tmpColor.copy(secondaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.12);
+            tmpColor.copy(secondaryColor).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.16);
           } else {
-            tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
+            tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)])
+              .offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.12);
           }
           if (isMatchCrowd) {
-            tmpColor.multiplyScalar(0.90);
+            tmpColor.multiplyScalar(0.86 + rng() * 0.10);
           }
         }
         bodyMesh.setColorAt(i, tmpColor);
@@ -3422,7 +3427,8 @@ const Stadium3DViewer = (() => {
       seatMesh.setMatrixAt(i, dummy.matrix);
 
       if (typeof seatMesh.setColorAt === 'function') {
-        const microVar = (rng() - 0.5) * 0.05;
+        const isMatchSeatMode = Boolean(opts && opts.mode === 'match');
+        const microVar = (rng() - 0.5) * (isMatchSeatMode ? 0.095 : 0.05);
         if (s.zoneType === 'vip') {
           // VIP区画: ダークチャコール基調＋最前列／アクセント列にウォームゴールド
           const isVipTrimRow = (s.rowIdx % 3 === 0);
@@ -3433,16 +3439,16 @@ const Stadium3DViewer = (() => {
           tmpCol.copy((s.rowIdx % 2 === 0) ? awaySlateCol : awaySlateAlt);
           tmpCol.offsetHSL(0, 0, microVar * 0.6);
         } else {
-          // ホーム一般席: クラブプライマリーカラー基調＋層・列ごとの陰影＆控えめなセカンダリーアクセント帯
-          const isAccentBand = (s.rowIdx > 0 && s.rowIdx % 7 === 0);
+          // ホーム一般席: 試合中は背もたれの縦縞コントラストを和らげ、観客と自然に馴染ませる
+          const isAccentBand = !isMatchSeatMode && (s.rowIdx > 0 && s.rowIdx % 7 === 0);
           if (isAccentBand) {
             tmpCol.copy(homeAccentCol);
           } else {
             const tierShade = s.tierFrac < 0.45 ? 0.88 : (s.tierFrac < 0.78 ? 0.96 : 1.02);
             tmpCol.copy((s.rowIdx % 2 === 0) ? homeBaseCol : homeDeepCol);
-            tmpCol.multiplyScalar(tierShade);
+            tmpCol.multiplyScalar(tierShade * (isMatchSeatMode ? 0.78 : 1.0));
           }
-          tmpCol.offsetHSL(0, 0, microVar);
+          tmpCol.offsetHSL(0, isMatchSeatMode ? -0.06 : 0, microVar);
         }
         seatMesh.setColorAt(i, tmpCol);
       }
@@ -3558,8 +3564,8 @@ const Stadium3DViewer = (() => {
       crowdGroup.add(awayGroup);
     }
 
-    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整（満員時でも約6%の自然な空席抜けを残す）
-    const organicRatio = Math.min(0.94, attendanceRatio);
+    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整（満員時でも約9%の自然な空席抜けを残して整列感を解消）
+    const organicRatio = Math.min(0.91, attendanceRatio);
     ['match_home_a', 'match_home_b', 'match_goal_away'].forEach((zk) => {
       const entry = seatZoneRegistry[zk];
       if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
@@ -4565,6 +4571,8 @@ const Stadium3DViewer = (() => {
    */
   function applyMatchScriptFrame(frame) {
     if (activeMode !== 'match' || !match3d || !window.THREE || !frame) return false;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = true;
     match3d.pkActive = false;
     match3d.pkGkNode = null;
@@ -4700,7 +4708,7 @@ const Stadium3DViewer = (() => {
         if (node.isDirectTouch && !wasDirectTouch) {
           const nowT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
           match3d.lastTouchNode = node;
-          match3d.lastTouchUntilTs = nowT + 850;
+          match3d.lastTouchUntilTs = nowT + 1250;
           if (match3d.receivePulseMesh && match3d.receivePulseMat) {
             match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
             match3d.receivePulseMesh.scale.set(1.05, 1.05, 1);
@@ -4718,6 +4726,11 @@ const Stadium3DViewer = (() => {
             match3d.touchSparkMesh.visible = true;
             match3d.touchSparkProgress = 0;
           }
+        }
+        if (node.isActive && !wasActive) {
+          const nowTAct = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          match3d.lastTouchNode = node;
+          match3d.lastTouchUntilTs = nowTAct + 1100;
         }
         if (node.isActive && !wasActive && match3d.receivePulseMesh && match3d.receivePulseMat) {
           match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
@@ -4746,7 +4759,7 @@ const Stadium3DViewer = (() => {
         const hBlend = fxBall > 0.5
           ? Math.max(0, Math.min(1, (fxBall - 0.78) / 0.22))
           : Math.max(0, Math.min(1, (0.22 - fxBall) / 0.22));
-        const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.5368));
+        const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.4343));
         bzH = bzH * (1 + (barRatio - 1) * hBlend);
       }
       match3d.scriptBallX = bw.x;
@@ -4936,8 +4949,37 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function enterMatchFullTimeHold(winnerSide = 'draw') {
+    if (!match3d) return;
+    // 試合終了時はセンターサークルへリセットせず、最後のプレー位置のまま勝敗リアクションで静止
+    match3d.fullTimeHold = true;
+    match3d.fullTimeWinnerSide = winnerSide || 'draw';
+    match3d.scriptActive = true;
+    match3d.scriptBallHeld = false;
+    match3d.ballVx = 0;
+    match3d.ballVz = 0;
+    match3d.lastScriptTrailKey = '';
+    const stopNodes = (nodes) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const nd = nodes[i];
+        if (!nd) continue;
+        nd.vx = 0;
+        nd.vz = 0;
+        nd.isActive = false;
+        nd.preKickAct = null;
+        nd.preKickAlpha = 0;
+        nd.scriptAct = 'idle';
+      }
+    };
+    stopNodes(match3d.homeNodes);
+    stopNodes(match3d.awayNodes);
+  }
+
   function clearMatchScriptMode(cameraMode = 'ambient') {
     if (!match3d) return;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = false;
     match3d.scriptCameraMode = cameraMode || 'ambient';
     match3d.lastScriptTrailKey = '';
@@ -4945,6 +4987,8 @@ const Stadium3DViewer = (() => {
 
   function updateMatchState(payload = {}) {
     if (activeMode !== 'match' || !match3d || !window.THREE) return false;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = false;
     match3d.scriptCameraMode = (payload && payload.cameraMode) || 'ambient';
     if (payload.playerSide === 'home' || payload.playerSide === 'away') match3d.playerSide = payload.playerSide;
@@ -5929,15 +5973,15 @@ const Stadium3DViewer = (() => {
             hopY = -0.052 * spW;
           } else if (act === 'throw_hold') {
             n._kickElapsed = 0;
-            targetPitch = -0.08;
-            targetTorsoPitch = -0.18;
-            targetLeftArm = -2.65;
-            targetRightArm = -2.65;
-            targetLeftArmZ = -0.12;
-            targetRightArmZ = 0.12;
-            targetLeftElbow = -1.08;
-            targetRightElbow = -1.08;
-            hopY = 0.01;
+            targetPitch = -0.06;
+            targetTorsoPitch = -0.14;
+            targetLeftArm = -2.72;
+            targetRightArm = -2.72;
+            targetLeftArmZ = 0.14;
+            targetRightArmZ = -0.14;
+            targetLeftElbow = -0.92;
+            targetRightElbow = -0.92;
+            hopY = 0.005;
           } else if (act === 'throw') {
             n._kickElapsed = 0;
             targetPitch = 0.10;
@@ -6568,6 +6612,42 @@ const Stadium3DViewer = (() => {
                 targetLeftArmZ = 0.22;
               }
             }
+          } else if (match3d.fullTimeHold) {
+            // 試合終了ホイッスル後：最後のプレー位置のまま勝者は穏やかなガッツポーズ、敗者は肩を落とす
+            const wSide = match3d.fullTimeWinnerSide || 'draw';
+            if (wSide === n.side) {
+              const pulse = Math.sin(ts * 0.0055 + i * 1.1) * 0.14;
+              targetPitch = -0.04;
+              targetTorsoPitch = -0.06;
+              targetLeftArm = -2.15 + pulse;
+              targetRightArm = -2.20 - pulse;
+              targetLeftArmZ = -0.35;
+              targetRightArmZ = 0.35;
+              targetLeftElbow = -0.35;
+              targetRightElbow = -0.35;
+              hopY = Math.max(0, Math.sin(ts * 0.006 + i * 0.9)) * 0.022;
+            } else if (wSide !== 'draw') {
+              targetPitch = 0.08;
+              targetTorsoPitch = 0.18;
+              targetHeadPitch = 0.30;
+              overrideHeadGaze = true;
+              targetLeftArm = 0.18;
+              targetRightArm = 0.18;
+              targetLeftArmZ = 0.08;
+              targetRightArmZ = -0.08;
+              targetLeftElbow = -0.18;
+              targetRightElbow = -0.18;
+            } else {
+              // 引き分け：両手を腰付近で息を整える自然な佇み
+              targetTorsoPitch = 0.08;
+              targetHeadPitch = 0.10;
+              targetLeftArm = -0.10;
+              targetRightArm = -0.10;
+              targetLeftArmZ = -0.32;
+              targetRightArmZ = 0.32;
+              targetLeftElbow = -0.82;
+              targetRightElbow = -0.82;
+            }
           } else if (isConcedingReaction) {
             // 失点側のうなだれ（肩を落として首を垂れる）
             targetPitch = 0.10;
@@ -6864,10 +6944,24 @@ const Stadium3DViewer = (() => {
         }
       }
 
-      // 3Dボール最終更新＋完全連続ワープ防止ブレンド（保持↔飛行・受取・GKキャッチの瞬間移動をゼロ化）
+      // 3Dボール最終更新（スローイン両手ロック＋トラップ重力落下＋物理飛行の完全連続描画）
       if (match3d.scriptActive && match3d.ballMesh && match3d.ballShadow) {
+        let throwHoldNode = null;
+        if (!isGoalCelebration) {
+          const checkThrowLists = [match3d.homeNodes, match3d.awayNodes];
+          for (let li = 0; li < checkThrowLists.length && !throwHoldNode; li++) {
+            const arr = checkThrowLists[li];
+            for (let ni = 0; ni < arr.length; ni++) {
+              const nd = arr[ni];
+              if (nd && nd.group && nd.group.visible && nd.scriptAct === 'throw_hold') {
+                throwHoldNode = nd;
+                break;
+              }
+            }
+          }
+        }
         const hNode = (match3d.scriptBallHeld && !isGoalCelebration) ? (activeHolderNode || rawActiveNode) : null;
-        const useHeldBall = Boolean(hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw');
+        const useHeldBall = Boolean(!throwHoldNode && hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw');
         let tgtX = (typeof match3d.scriptBallX === 'number') ? match3d.scriptBallX : (match3d.ballCurX || 0);
         let tgtZ = (typeof match3d.scriptBallZ === 'number') ? match3d.scriptBallZ : (match3d.ballCurZ || 0);
         let tgtH = Math.max(0, Number(match3d.scriptBallHeight) || 0);
@@ -6878,7 +6972,30 @@ const Stadium3DViewer = (() => {
         let shadowScale = Math.max(0.28, 1.0 - tgtH * 0.44);
         let shadowOp = Math.max(0.14, 0.62 - tgtH * 0.28);
 
-        if (useHeldBall) {
+        if (throwHoldNode) {
+          // スローイン構え中：投げ手の左右の手メッシュのワールド座標中点へボールを1ミリもズレず完全ロック
+          match3d._dribBall = null;
+          throwHoldNode.group.updateMatrixWorld(true);
+          const vL = match3d._tmpHandL || (match3d._tmpHandL = new THREE.Vector3());
+          const vR = match3d._tmpHandR || (match3d._tmpHandR = new THREE.Vector3());
+          const hYawT = throwHoldNode.yaw || 0;
+          const fX = Math.sin(hYawT), fZ = Math.cos(hYawT);
+          if (Array.isArray(throwHoldNode.handMeshes) && throwHoldNode.handMeshes.length >= 2) {
+            throwHoldNode.handMeshes[0].getWorldPosition(vL);
+            throwHoldNode.handMeshes[1].getWorldPosition(vR);
+            tgtX = (vL.x + vR.x) * 0.5 + fX * 0.014;
+            tgtY = Math.max(b.y + 0.26, (vL.y + vR.y) * 0.5 + 0.018);
+            tgtZ = (vL.z + vR.z) * 0.5 + fZ * 0.014;
+          } else {
+            tgtX = throwHoldNode.group.position.x + fX * 0.03;
+            tgtY = b.y + 0.36;
+            tgtZ = throwHoldNode.group.position.z + fZ * 0.03;
+          }
+          const hAbove = Math.max(0, tgtY - (b.y + 0.044));
+          rollVx = 0; rollVz = 0; rollSpin = 0;
+          shadowScale = Math.max(0.45, 1.0 - hAbove * 0.44);
+          shadowOp = Math.max(0.22, 0.56 - hAbove * 0.28);
+        } else if (useHeldBall) {
           const hYaw = hNode.yaw || 0;
           const fwdX = Math.sin(hYaw), fwdZ = Math.cos(hYaw);
           const leftX = Math.cos(hYaw), leftZ = -Math.sin(hYaw);
@@ -6934,16 +7051,20 @@ const Stadium3DViewer = (() => {
               initVx += (inVx / inSpd) * capCarry * 0.65;
               initVz += (inVz / inSpd) * capCarry * 0.65;
             }
-            const bx0 = initDist < (0.56 * ps) ? curVisX : (baseX + fwdX * (0.17 * ps) + leftX * desiredLat);
-            const bz0 = initDist < (0.56 * ps) ? curVisZ : (baseZ + fwdZ * (0.17 * ps) + leftZ * desiredLat);
+            const curVisY0 = (typeof match3d._visBallY === 'number') ? match3d._visBallY : (b.y + 0.044);
+            const initAirH = Math.max(0, Math.min(0.42, curVisY0 - (b.y + 0.044)));
+            const bx0 = initDist < (0.92 * ps) ? curVisX : (baseX + fwdX * (0.17 * ps) + leftX * desiredLat);
+            const bz0 = initDist < (0.92 * ps) ? curVisZ : (baseZ + fwdZ * (0.17 * ps) + leftZ * desiredLat);
             match3d._dribBall = {
               holder: hNode,
               x: bx0,
               z: bz0,
+              h: initAirH,
+              vy: initAirH > 0.025 ? 0.10 : 0,
               vx: initVx,
               vz: initVz,
               touchCd: isBackReceive ? 0.20 : 0.12,
-              bounceT: inSpd > 1.2 ? 0.10 : 0,
+              bounceT: (initAirH <= 0.025 && inSpd > 1.2) ? 0.10 : 0,
               spinBoost: inSpd > 0.8 ? 0.16 : 0,
               turnTimer: isBackReceive ? (isTightTurn ? 0.36 : 0.28) : 0,
               turnNeedExit: isTightTurn,
@@ -7191,12 +7312,24 @@ const Stadium3DViewer = (() => {
 
             db.x = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, db.x));
             db.z = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, db.z));
-            const bounceY = db.bounceT > 0 ? Math.sin((db.bounceT / 0.22) * Math.PI) * (0.010 + normSp * 0.010) : 0;
+            // 空中トラップ後の自然な重力落下＆小バウンド（gWorld = 9.8 * 0.178 ≒ 1.744）
+            if ((db.h || 0) > 0.001 || Math.abs(db.vy || 0) > 0.001) {
+              const gWorld = 9.8 * 0.178;
+              db.vy = (db.vy || 0) - gWorld * safeDt;
+              db.h = (db.h || 0) + db.vy * safeDt;
+              if (db.h <= 0) {
+                db.h = 0;
+                const impV = Math.abs(db.vy);
+                db.vy = impV > 0.24 ? (impV * 0.38) : 0;
+              }
+            }
+            const airDropH = Math.max(0, db.h || 0);
+            const bounceY = airDropH > 0.002 ? airDropH : (db.bounceT > 0 ? Math.sin((db.bounceT / 0.22) * Math.PI) * (0.008 + normSp * 0.008) : 0);
             tgtX = db.x; tgtZ = db.z;
             tgtY = b.y + 0.044 + bounceY;
             rollVx = db.vx || 0; rollVz = db.vz || 0; rollSpin = 0;
-            shadowScale = Math.max(0.75, 1.0 - bounceY * 2.5);
-            shadowOp = 0.56;
+            shadowScale = Math.max(0.45, 1.0 - bounceY * 0.55);
+            shadowOp = Math.max(0.24, 0.58 - bounceY * 0.35);
           }
         } else if (match3d._dribBall) {
           match3d._dribBall = null;
@@ -7210,26 +7343,28 @@ const Stadium3DViewer = (() => {
         const curVisZ = (typeof match3d._visBallZ === 'number') ? match3d._visBallZ : tgtZ;
         const tgtJump = Math.hypot(tgtX - prevTgtX, tgtZ - prevTgtZ);
         const visGap = Math.hypot(tgtX - curVisX, tgtZ - curVisZ);
-        const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (useHeldBall && match3d._prevBallHolder !== hNode);
+        const isBallLockedToHand = Boolean(throwHoldNode);
+        const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (match3d._prevBallThrowHold !== isBallLockedToHand) || (useHeldBall && match3d._prevBallHolder !== hNode);
 
         const jumpThresh = useHeldBall ? 0.28 : 0.92;
-        if (match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
+        if (isBallLockedToHand || match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
+          // スローイン両手保持中・テレポート時は一切オフセットを残さず即座に正確な座標へ一致
           match3d._ballBlendOffX = 0;
           match3d._ballBlendOffY = 0;
           match3d._ballBlendOffZ = 0;
           match3d.scriptBallTeleport = false;
         } else if (modeChanged || tgtJump > jumpThresh) {
           match3d._ballBlendOffX = curVisX - tgtX;
-          // 飛行・バウンド中はY高さにブレンド遅れを混ぜず、物理のシャープなV字接地を100%忠実に描画
-          match3d._ballBlendOffY = useHeldBall ? (curVisY - tgtY) : 0;
+          // 反重力のフワ浮き着地を完全廃止（空中トラップは _dribBall の重力物理で自然落下、飛行は厳密解析解）
+          match3d._ballBlendOffY = 0;
           match3d._ballBlendOffZ = curVisZ - tgtZ;
         }
 
-        const isJustReleased = Boolean(!useHeldBall && match3d._prevBallHeld);
-        const decayRate = isJustReleased ? 48.0 : (useHeldBall ? 16.0 : 34.0);
+        const isJustReleased = Boolean(!useHeldBall && (match3d._prevBallHeld || match3d._prevBallThrowHold));
+        const decayRate = isJustReleased ? 54.0 : (useHeldBall ? 22.0 : 36.0);
         const offDecay = Math.exp(-decayRate * safeDt);
         match3d._ballBlendOffX = (match3d._ballBlendOffX || 0) * offDecay;
-        match3d._ballBlendOffY = useHeldBall ? ((match3d._ballBlendOffY || 0) * offDecay) : 0;
+        match3d._ballBlendOffY = 0;
         match3d._ballBlendOffZ = (match3d._ballBlendOffZ || 0) * offDecay;
         if (Math.abs(match3d._ballBlendOffX) < 0.001) match3d._ballBlendOffX = 0;
         if (Math.abs(match3d._ballBlendOffY) < 0.001) match3d._ballBlendOffY = 0;
@@ -7244,6 +7379,7 @@ const Stadium3DViewer = (() => {
         match3d._prevTgtBallX = tgtX;
         match3d._prevTgtBallZ = tgtZ;
         match3d._prevBallHeld = useHeldBall;
+        match3d._prevBallThrowHold = isBallLockedToHand;
         match3d._prevBallHolder = hNode || null;
 
         match3d.ballCurX = visX;
@@ -7341,7 +7477,7 @@ const Stadium3DViewer = (() => {
     const recentTouchNode = (match3d.lastTouchNode && ts < (match3d.lastTouchUntilTs || 0) && match3d.lastTouchNode.group && match3d.lastTouchNode.group.visible)
       ? match3d.lastTouchNode
       : null;
-    const plateNode = celPlateNode || activeHolderNode || rawActiveNode || recentTouchNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+    const plateNode = match3d.fullTimeHold ? null : (celPlateNode || activeHolderNode || rawActiveNode || recentTouchNode || (isBallInFlight ? match3d.lastHolderNode : null));
     if (plateNode && !match3d.pkActive && plateNode.group && plateNode.group.visible && (plateNode.name || plateNode.number)) {
       activeLabeledNode = plateNode;
       const tHex = parseSafeColor(plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#2ecc71');
@@ -9671,6 +9807,7 @@ const Stadium3DViewer = (() => {
     endMatchGoalFocus,
     triggerMatchSaveFx,
     triggerMatchCrowdReaction,
+    enterMatchFullTimeHold,
     clearMatchScriptMode,
     playMatchPkVisual,
     adjustZoom,
