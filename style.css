@@ -37295,7 +37295,6 @@ body::-webkit-scrollbar,
   border-color: rgba(255, 255, 255, 0.16);
 }
 
-.match-2d-pitch.is-3d-loading::before,
 .commercial-stadium-stage.is-3d-loading::before,
 .commercial-seatmap-stage.is-3d-loading::before {
   content: 'LOADING STADIUM...';
@@ -56144,4 +56143,189 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .portrait-lock-overlay {
     display: flex;
   }
+}
+
+
+/* =====================================================================
+ * 試合開始前 3Dロード画面（既存トンネル背景＋対戦カード）
+ * ===================================================================== */
+.match-3d-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(env(safe-area-inset-top, 0px), 24px) 20px max(env(safe-area-inset-bottom, 0px), 28px);
+  background: #0d1218;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+  overflow: hidden;
+}
+
+#match-phase-pitch.is-3d-loading .match-3d-loading-screen,
+#match-event-modal.is-3d-loading .match-3d-loading-screen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: none;
+}
+
+#match-event-modal.is-3d-loading .match-modal-header,
+#match-event-modal.is-3d-loading .match-live-scoreboard,
+#match-event-modal.is-3d-loading .match-live-controls,
+#match-event-modal.is-3d-loading .match-momentum-wrap,
+#match-event-modal.is-3d-loading .match-live-commentary-box {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.match-3d-loading-bg {
+  position: absolute;
+  inset: 0;
+  background-image: url('assets/images/ui/cin_tunnel_bg.webp');
+  background-size: cover;
+  background-position: center 45%;
+  background-repeat: no-repeat;
+  transform: scale(1.02);
+}
+
+.match-3d-loading-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 13, 19, 0.80) 0%,
+    rgba(9, 13, 19, 0.46) 38%,
+    rgba(9, 13, 19, 0.40) 62%,
+    rgba(9, 13, 19, 0.90) 100%
+  );
+}
+
+.match-3d-loading-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.match-3d-loading-comp {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(235, 241, 247, 0.88);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 20, 27, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.match-3d-loading-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: rgba(13, 18, 24, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.match-3d-loading-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.match-3d-loading-emblem {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-3d-loading-emblem svg {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+.match-3d-loading-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f4f7fa;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.match-3d-loading-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(214, 224, 235, 0.72);
+  letter-spacing: 0.06em;
+}
+
+.match-3d-loading-vs {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(214, 224, 235, 0.65);
+  padding: 0 2px;
+}
+
+.match-3d-loading-venue {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(226, 233, 240, 0.82);
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.match-3d-loading-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(env(safe-area-inset-bottom, 0px), 28px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.match-3d-loading-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-top-color: #2ecc71;
+  animation: matchLoadSpin 0.85s linear infinite;
+}
+
+.match-3d-loading-status {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(235, 241, 247, 0.86);
+}
+
+@keyframes matchLoadSpin {
+  to { transform: rotate(360deg); }
 }
