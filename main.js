@@ -63241,14 +63241,13 @@ if (typeof window !== 'undefined') {
 /* ==========================================================================
    モバイルボトムシート：上部タップ ＆ 下スワイプで閉じるジェスチャー制御
    ========================================================================== */
+// ボトムシート専用（スワイプ閉じ対応）：
+// 中央モーダル（メニュー/確認/解任/GMオファー/トロフィー詳細）と全画面（試合前確認/編集系/殿堂/トロフィールーム/総括ハブ）は除外
 const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'info-popup-modal',
-  'settings-modal-overlay',
-  'records-modal-overlay',
   'gm-lineup-proposal-modal',
   'skip-to-date-modal',
   'skip-report-modal',
-  'skip-confirm-modal',
   'counter-offer-modal',
   'fixture-preview-modal',
   'past-match-modal',
@@ -63261,18 +63260,12 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'secretary-select-modal',
   'sponsor-selection-modal',
   'commercial-setup-modal',
-  'global-club-editor-modal',
-  'club-identity-modal',
   'save-slots-modal',
   'squad-number-modal-overlay',
   'single-squad-num-modal-overlay',
-  'trophy-room-modal',
-  'trophy-detail-modal',
   'bulk-renewal-modal',
-  'season-summary-hub-modal',
   'gm-job-market-modal',
   'monetization-shop-modal',
-  'player-editor-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {

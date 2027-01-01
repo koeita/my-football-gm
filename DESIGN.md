@@ -102,8 +102,16 @@
 
 6. **外枠の開放感と入れ子角丸の調和**
    - 内側のリストはフラット（枠線・角丸なし）を維持しつつ、それを包む親コンテナ（`.panel`・主要セクション）は `border-radius: var(--radius-panel)`（`14px`）と控えめな境界（`var(--border-subtle)`）＋背景トーン差で区切り、硬い箱詰め感を避けます。
-   - モーダル（`.modal-card`）は `border-radius: var(--radius-modal)`（`18px`）とし、オーバーレイ背景は `rgba(10, 12, 16, 0.68)` 程度に抑えて背面の気配を残します。原則として `外側の角丸 >= 内側の角丸 + padding` を保ちます。
-   - モバイル幅（`<= 768px`）では、情報閲覧・設定・確認系のモーダルを画面下端のボトムシート（`border-radius: 20px 20px 0 0`）として表示し、閉鎖感を軽減します。
+   - モーダル（`.modal-card`）は `border-radius: var(--radius-modal)`（`18px`）とし、オーバーレイ背景は `rgba(10, 12, 16, 0.68)`〜`0.72` に抑えて背面の気配を残します。原則として `外側の角丸 >= 内側の角丸 + padding` を保ちます。
+
+7. **モバイル（`<= 768px`）のオーバーレイ3分類ルール（ボトムシート / 中央モーダル / 全画面）**
+   新規オーバーレイを追加する際は、操作の性質に応じて必ず次の3分類のいずれかに割り当ててください（タイトル画面のインラインサブパネル `#main-menu-subpanel` およびタイトル背景透過型の `#intro-modal-overlay`・`#save-slots-modal` はタイトル専用演出として対象外）。
+
+   | 表示形式 | 役割・基準 | スワイプ閉じ | 主な該当モーダル |
+   | :--- | :--- | :--- | :--- |
+   | **ボトムシート**（下端 `20px 20px 0 0`） | 一覧や通常画面の文脈を保ったままサッと覗く・選ぶ補助シート | あり（`MOBILE_BOTTOM_SHEET_MODAL_IDS`） | 選手プロフィール、クラブ詳細、過去試合サマリー、対戦プレビュー、日付スキップ、期間レポート、移籍／契約交渉、買取・逆提示オファー、GM起用提案、監督・コーチ・秘書選任、スポンサー・興行設定、背番号変更、一括契約更新、GM求人市場、情報ポップアップ、ストア |
+   | **中央モーダル**（中央フロート `18px` ＋背面ブラー） | 進行を一時停止して操作する・誤スワイプを防ぎたい確認／決断／ポーズ | なし | **メニュー（`#settings-modal-overlay`、ホーム・試合中共通／試合中はポーズメニュー化）**、確認ダイアログ（`#app-dialog-modal` / `#skip-confirm-modal`）、解任・再就職（`#board-crisis-modal`）、GM移籍オファー（`#gm-job-offer-modal`）、トロフィー単体詳細（`#trophy-detail-modal`）、会話・報告モーダル（`#gm-modal-overlay`） |
+   | **全画面**（`100dvh` / 角丸なし / 上部 `safe-area-inset-top` 確保） | 背面の文脈が不要な別モード・重い編集作業・集中閲覧 | なし | 試合観戦＆試合後サマリー（`#match-event-modal`）、作戦最終確認（`#match-precheck-modal`）、初期スタッフ選任（`#initial-staff-setup-modal`）、全クラブ編集・クラブ意匠編集・選手編集（`#global-club-editor-modal` / `#club-identity-modal` / `#player-editor-modal`）、シーズン総括ハブ（`#season-summary-hub-modal`）、トロフィールーム（`#trophy-room-modal`）、クラブ殿堂・実績（`#records-modal-overlay`）、記者会見・シネマティック系 |
 
 ---
 

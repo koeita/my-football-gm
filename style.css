@@ -55799,3 +55799,218 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .bulk-renewal-name.is-clickable:hover {
   color: var(--accent-green);
 }
+
+/* ==========================================================================
+   3-Tier Modal Presentation Architecture (DESIGN.md 準拠)
+   - 中央モーダル：進行停止・ポーズ・必須確認・軽量詳細
+   - 全画面：没入・編集・総括・一覧専用画面（モバイル 100dvh）
+   - ボトムシート：一覧を見ながらサッと覗く補助シート（既存ルール維持）
+   ※ タイトル画面専用（#main-menu-subpanel / #intro-modal-overlay / #save-slots-modal）は対象外
+   ========================================================================== */
+
+@keyframes modalCenterPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fullscreenFadeIn {
+  from {
+    opacity: 0.78;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* メニュー（#settings-modal-overlay）：PC・モバイル共通でコンテンツ高さに自然にフィットする中央モーダル */
+#settings-modal-overlay .settings-modal-card {
+  width: min(440px, calc(100vw - 24px)) !important;
+  max-width: 440px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: min(86dvh, 660px) !important;
+  border-radius: var(--radius-modal, 18px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+}
+
+#settings-modal-overlay .settings-modal-body {
+  flex: 0 1 auto;
+}
+
+/* 試合観戦中ポーズメニュー：試合中に不要な項目を隠し、試合へ戻る＋音量/演出へ最短アクセス */
+#settings-modal-overlay.is-match-pause-menu .settings-non-match-item {
+  display: none !important;
+}
+
+#settings-modal-overlay.is-match-pause-menu .settings-modal-card {
+  width: min(360px, calc(100vw - 32px)) !important;
+  max-width: 360px !important;
+}
+
+#settings-modal-overlay .settings-modal-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#settings-modal-overlay .settings-resume-match-btn {
+  width: 100%;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 10px;
+}
+
+@media (max-width: 768px) {
+  /* ------------------------------------------------------------------------
+     Tier 1: 中央モーダル群（下端ボトムシート化を解除し、中央フロート＋ブラーへ統一）
+     ------------------------------------------------------------------------ */
+  body #settings-modal-overlay.modal-overlay,
+  body #skip-confirm-modal.modal-overlay,
+  body #board-crisis-modal.modal-overlay,
+  body #gm-job-offer-modal.modal-overlay,
+  body #trophy-detail-modal.modal-overlay {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 16px) 14px max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 16px) !important;
+    background-color: rgba(10, 12, 16, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+
+  body #settings-modal-overlay.modal-overlay > .modal-card,
+  body #skip-confirm-modal.modal-overlay > .modal-card,
+  body #board-crisis-modal.modal-overlay > .modal-card,
+  body #gm-job-offer-modal.modal-overlay > .modal-card,
+  body #trophy-detail-modal.modal-overlay > .modal-card {
+    width: min(440px, calc(100vw - 28px)) !important;
+    max-width: min(440px, calc(100vw - 28px)) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 16px) - max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 16px)) !important;
+    margin: auto !important;
+    border-radius: 18px !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56) !important;
+    animation: modalCenterPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  body #settings-modal-overlay.is-match-pause-menu.modal-overlay > .modal-card {
+    width: min(352px, calc(100vw - 32px)) !important;
+    max-width: min(352px, calc(100vw - 32px)) !important;
+  }
+
+  body #settings-modal-overlay .profile-modal-header,
+  body #skip-confirm-modal .info-popup-header,
+  body #board-crisis-modal .info-popup-header,
+  body #gm-job-offer-modal .profile-top-club-bar,
+  body #trophy-detail-modal .profile-modal-header {
+    border-top: none !important;
+    border-top-left-radius: 18px !important;
+    border-top-right-radius: 18px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+    padding: 10px 14px !important;
+    touch-action: manipulation !important;
+  }
+
+  body #settings-modal-overlay .settings-modal-footer,
+  body #skip-confirm-modal .skip-confirm-footer {
+    padding-bottom: 12px !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     Tier 2: 全画面モーダル群（作業・編集・総括・一覧専用画面：100dvh フルビュー）
+     ------------------------------------------------------------------------ */
+  body #match-precheck-modal.modal-overlay,
+  body #initial-staff-setup-modal.modal-overlay,
+  body #global-club-editor-modal.modal-overlay,
+  body #club-identity-modal.modal-overlay,
+  body #player-editor-modal.modal-overlay,
+  body #season-summary-hub-modal.modal-overlay,
+  body #trophy-room-modal.modal-overlay,
+  body #records-modal-overlay.modal-overlay {
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    padding: 0 !important;
+    background-color: #14171b !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  body #match-precheck-modal.modal-overlay > .modal-card,
+  body #initial-staff-setup-modal.modal-overlay > .modal-card,
+  body #global-club-editor-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay > .modal-card,
+  body #player-editor-modal.modal-overlay > .modal-card,
+  body #season-summary-hub-modal.modal-overlay > .modal-card,
+  body #trophy-room-modal.modal-overlay > .modal-card,
+  body #records-modal-overlay.modal-overlay > .modal-card {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    animation: fullscreenFadeIn 0.15s ease-out !important;
+  }
+
+  body #match-precheck-modal .precheck-modal-header,
+  body #initial-staff-setup-modal .info-popup-header,
+  body #global-club-editor-modal .info-popup-header,
+  body #club-identity-modal .info-popup-header,
+  body #player-editor-modal .info-popup-header,
+  body #season-summary-hub-modal .info-popup-header,
+  body #trophy-room-modal .profile-modal-header,
+  body #records-modal-overlay .profile-modal-header {
+    border-top: none !important;
+    border-radius: 0 !important;
+    padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 8px) !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: 10px !important;
+    min-height: 44px !important;
+    background: #171b20 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    flex-shrink: 0 !important;
+    touch-action: manipulation !important;
+  }
+
+  body #match-precheck-modal .precheck-modal-footer,
+  body #initial-staff-setup-modal .modal-footer,
+  body #global-club-editor-modal .modal-footer,
+  body #club-identity-modal .club-identity-modal-footer,
+  body #player-editor-modal .modal-footer,
+  body #season-summary-hub-modal .modal-footer {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 10px) !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body #settings-modal-overlay.modal-overlay > .modal-card,
+  body #skip-confirm-modal.modal-overlay > .modal-card,
+  body #board-crisis-modal.modal-overlay > .modal-card,
+  body #gm-job-offer-modal.modal-overlay > .modal-card,
+  body #trophy-detail-modal.modal-overlay > .modal-card,
+  body #match-precheck-modal.modal-overlay > .modal-card,
+  body #initial-staff-setup-modal.modal-overlay > .modal-card,
+  body #global-club-editor-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay > .modal-card,
+  body #player-editor-modal.modal-overlay > .modal-card,
+  body #season-summary-hub-modal.modal-overlay > .modal-card,
+  body #trophy-room-modal.modal-overlay > .modal-card,
+  body #records-modal-overlay.modal-overlay > .modal-card {
+    animation: none !important;
+  }
+}
