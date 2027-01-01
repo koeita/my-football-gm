@@ -1297,9 +1297,10 @@ def main():
     mocap_clips = build_all_animations(arm_obj)
     export_glb(arm_obj, body_obj, glove_obj)
     os.makedirs(OUT_DIR, exist_ok=True)
+    total_actions = len(bpy.data.actions)
     with open(OUT_META, "w", encoding="utf-8") as f:
-        json.dump({"mocapClips": mocap_clips}, f, indent=2, ensure_ascii=False)
-    print(f"MOCAP SUMMARY: {len(mocap_clips)}/24 clips from mocap ({mocap_clips})")
+        json.dump({"mocapClips": mocap_clips, "totalClips": total_actions}, f, indent=2, ensure_ascii=False)
+    print(f"MOCAP SUMMARY: {len(mocap_clips)}/{total_actions} clips from mocap ({mocap_clips})")
 
 
 if __name__ == "__main__":

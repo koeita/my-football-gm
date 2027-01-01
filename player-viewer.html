@@ -343,15 +343,19 @@
 
     <aside class="sidebar">
       <div>
-        <div class="sec-head">移動・ポジショニング</div>
+        <div class="sec-head">移動・8方向・待機</div>
         <div class="clip-grid" id="clips-move"></div>
       </div>
       <div>
-        <div class="sec-head">キック・パス・足技</div>
+        <div class="sec-head">キック・パス・足技・守備</div>
         <div class="clip-grid" id="clips-action"></div>
       </div>
       <div>
-        <div class="sec-head">GK・セットプレー・演出</div>
+        <div class="sec-head">GK専用アクション</div>
+        <div class="clip-grid" id="clips-gk"></div>
+      </div>
+      <div>
+        <div class="sec-head">セットプレー・演出</div>
         <div class="clip-grid" id="clips-special"></div>
       </div>
       <div>
@@ -383,31 +387,52 @@
       const CLIP_GROUPS = {
         move: [
           ['idle', '待機'],
+          ['idle_offense', '攻撃待機'],
           ['walk', '歩き'],
           ['jog', 'ジョグ'],
           ['run', 'ラン'],
           ['sprint', 'スプリント'],
           ['dribble', 'ドリブル'],
-          ['jockey', '守備構え']
+          ['jockey', '守備構え'],
+          ['strafe_l', '左横移動'],
+          ['strafe_r', '右横移動'],
+          ['backpedal', 'バックステップ']
         ],
         action: [
-          ['kick_r', '右足シュート'],
-          ['kick_l', '左足シュート'],
+          ['kick_r', '右足ラン蹴り'],
+          ['kick_l', '左足ラン蹴り'],
+          ['kick_power_r', '右足強シュート'],
+          ['kick_power_l', '左足強シュート'],
+          ['kick_quick_r', '右足ワンタッチ'],
+          ['kick_quick_l', '左足ワンタッチ'],
           ['pass_r', '右足パス'],
           ['pass_l', '左足パス'],
+          ['trap', 'トラップ'],
           ['double_touch', 'ダブルタッチ'],
           ['scissors', 'シザース'],
-          ['trap', 'トラップ'],
-          ['header', 'ヘディング'],
+          ['header', 'ジャンプヘッド'],
+          ['header_stand', '立ちヘッド'],
           ['volley', 'ボレー'],
-          ['slide_tackle', 'スライディング']
+          ['volley_scissor', 'シザースボレー'],
+          ['slide_tackle', 'スライディング'],
+          ['block_lunge', 'シュートブロック']
         ],
-        special: [
+        gk: [
           ['gk_ready', 'GK構え'],
+          ['gk_sidestep_l', 'GK左ステップ'],
+          ['gk_sidestep_r', 'GK右ステップ'],
           ['gk_dive_r', 'GK右ダイブ'],
           ['gk_dive_l', 'GK左ダイブ'],
+          ['gk_body_block', 'GK 1対1ブロック'],
+          ['gk_catch', 'GK正面キャッチ'],
+          ['gk_catch_high', 'GKハイキャッチ'],
+          ['gk_scoop', 'GKゴロキャッチ'],
+          ['gk_drop_kick', 'GKパントキック'],
+          ['gk_throw', 'GKスロー']
+        ],
+        special: [
           ['throw_hold', 'スロー構え'],
-          ['throw', 'スロー投げ'],
+          ['throw', 'スローイン'],
           ['celebrate', 'ゴール祝福'],
           ['defeat', '失点落胆']
         ]
@@ -659,14 +684,21 @@
             lz = 0.310 + 0.18 * u;
           }
           ballMesh.position.set(lx, 0.044, lz);
-        } else if (curClipName === 'header') {
-          ballMesh.position.set(0, 0.56 - Math.abs(p - 0.5) * 0.14, 0.16);
-        } else if (curClipName === 'volley') {
-          ballMesh.position.set(-0.04, 0.24, 0.20);
+        } else if (curClipName === 'header' || curClipName === 'header_stand') {
+          const baseH = curClipName === 'header' ? 0.54 : 0.44;
+          ballMesh.position.set(0, baseH - Math.abs(p - 0.5) * 0.12, 0.14);
+        } else if (curClipName === 'volley' || curClipName === 'volley_scissor') {
+          ballMesh.position.set(-0.06, curClipName === 'volley_scissor' ? 0.42 : 0.24, 0.18);
         } else if (curClipName === 'gk_dive_r') {
-          ballMesh.position.set(-0.46, 0.18, 0.04);
+          ballMesh.position.set(-0.40, 0.18, 0.08);
         } else if (curClipName === 'gk_dive_l') {
-          ballMesh.position.set(0.46, 0.18, 0.04);
+          ballMesh.position.set(0.40, 0.18, 0.08);
+        } else if (curClipName === 'gk_catch_high') {
+          ballMesh.position.set(-0.04, 0.58, 0.14);
+        } else if (curClipName === 'gk_catch') {
+          ballMesh.position.set(-0.02, 0.34, 0.20);
+        } else if (curClipName === 'gk_scoop') {
+          ballMesh.position.set(0, 0.044, 0.22);
         } else {
           ballMesh.position.set(0, 0.044, 0.165);
         }
@@ -784,6 +816,7 @@
       };
       buildClipGroup('clips-move', CLIP_GROUPS.move);
       buildClipGroup('clips-action', CLIP_GROUPS.action);
+      buildClipGroup('clips-gk', CLIP_GROUPS.gk);
       buildClipGroup('clips-special', CLIP_GROUPS.special);
 
       // Camera presets

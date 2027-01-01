@@ -25,3 +25,4 @@ assets/mocap/*.fbx
 assets/mocap/*.bvh
 assets/mocap/*.glb
 assets/mocap/*.gltf
+assets/mocap/_pack_raw/

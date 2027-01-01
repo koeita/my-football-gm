@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_1900';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2000';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -7186,12 +7186,27 @@ const Stadium3DViewer = (() => {
 
           const limbEase = 1 - Math.exp(-limbOmega * safeDt);
           if (n.isGlbPlayer && n.mixer && n.actions) {
-            // 骨格ボーン付きGLB選手：24種の全身モーションクリップを状況・速度に応じてクロスフェード再生
+            // 骨格ボーン付きGLB選手：全43クリップ（40モキャップ＋3足技）を状況・移動方向×体向き・速度で柔軟に出し分け
             let clipName = 'idle';
             let clipSpeed = 1.0;
             let clipFade = 0.14;
             let loopOnce = false;
             const isDribNow = Boolean((showAsHolder || act === 'cut_in') && !n.isGk && speedMps > 0.65);
+
+            // 体の正面向き(yaw)と実移動ベクトル(stepX, stepZ)の内積・外積で前／横左／横右／後退を判定
+            const bodyYaw = n.yaw || 0;
+            const bodyFwdX = Math.sin(bodyYaw);
+            const bodyFwdZ = Math.cos(bodyYaw);
+            const bodyLeftX = Math.cos(bodyYaw);
+            const bodyLeftZ = -Math.sin(bodyYaw);
+            const stepLenW = Math.hypot(stepX, stepZ);
+            const mvNormX = stepLenW > 1e-4 ? (stepX / stepLenW) : bodyFwdX;
+            const mvNormZ = stepLenW > 1e-4 ? (stepZ / stepLenW) : bodyFwdZ;
+            const moveDotFwd = mvNormX * bodyFwdX + mvNormZ * bodyFwdZ;
+            const moveDotLeft = mvNormX * bodyLeftX + mvNormZ * bodyLeftZ;
+            const isAtkTeamNow = Boolean(curHolderNode && curHolderNode.side === n.side);
+            const ballCurYNow = (match3d.ballMesh && match3d.ballMesh.position) ? match3d.ballMesh.position.y : (b.y + 0.05);
+            const hasClip = (cname) => Boolean(n.actions[cname]);
 
             if (match3d.fullTimeHold) {
               const wSideFt = match3d.fullTimeWinnerSide || 'draw';
@@ -7210,46 +7225,129 @@ const Stadium3DViewer = (() => {
             } else if (act === 'throw_hold') {
               clipName = 'throw_hold'; clipSpeed = 0.90; clipFade = 0.12;
             } else if (act === 'throw') {
-              clipName = 'throw'; clipSpeed = 1.30; clipFade = 0.08; loopOnce = true;
+              clipName = (n.isGk && hasClip('gk_throw')) ? 'gk_throw' : 'throw';
+              clipSpeed = n.isGk ? 1.25 : 1.30; clipFade = 0.08; loopOnce = true;
             } else if (act === 'dive_l') {
               clipName = 'gk_dive_l'; clipSpeed = 1.18; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'dive_r' || act === 'dive' || act === 'jump_save' || act === 'gk_1v1_spread') {
+            } else if (act === 'dive_r' || act === 'dive') {
               clipName = 'gk_dive_r'; clipSpeed = 1.18; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'slide_tackle' || act === 'block_lunge') {
+            } else if (act === 'jump_save') {
+              clipName = hasClip('gk_catch_high') ? 'gk_catch_high' : 'gk_dive_r';
+              clipSpeed = 1.22; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'gk_1v1_spread') {
+              clipName = hasClip('gk_body_block') ? 'gk_body_block' : 'gk_dive_r';
+              clipSpeed = 1.20; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'block_lunge') {
+              clipName = hasClip('block_lunge') ? 'block_lunge' : 'slide_tackle';
+              clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'slide_tackle') {
               clipName = 'slide_tackle'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'header') {
-              clipName = 'header'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'volley' || act === 'acrobatic_volley') {
+              const useStandHeader = hasClip('header_stand') && (ballCurYNow < b.y + 0.52) && (((Number(n.number) || i) % 2) === 0);
+              clipName = useStandHeader ? 'header_stand' : 'header';
+              clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'acrobatic_volley') {
+              clipName = hasClip('volley_scissor') ? 'volley_scissor' : 'volley';
+              clipSpeed = 1.22; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'volley') {
               clipName = 'volley'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'double_touch') {
               clipName = 'double_touch'; clipSpeed = 1.24; clipFade = 0.06; loopOnce = true;
             } else if (act === 'scissors' || act === 'feint') {
               clipName = 'scissors'; clipSpeed = 1.22; clipFade = 0.06; loopOnce = true;
             } else if (act === 'trap') {
-              clipName = 'trap'; clipSpeed = 1.22; clipFade = 0.08; loopOnce = true;
+              if (n.isGk) {
+                clipName = (ballCurYNow < b.y + 0.22 && hasClip('gk_scoop'))
+                  ? 'gk_scoop'
+                  : (hasClip('gk_catch') ? 'gk_catch' : 'trap');
+                clipSpeed = 1.20;
+              } else {
+                clipName = 'trap';
+                clipSpeed = 1.30;
+              }
+              clipFade = 0.08; loopOnce = true;
             } else if (act === 'miss_react') {
               clipName = 'defeat'; clipSpeed = 0.95; clipFade = 0.16;
-            } else if (act === 'one_touch' || act === 'through_pass' || act === 'intercept_stretch') {
+            } else if (act === 'one_touch' || act === 'chip') {
+              const qName = kickIsLeftFoot ? 'kick_quick_l' : 'kick_quick_r';
+              clipName = hasClip(qName) ? qName : (kickIsLeftFoot ? 'pass_l' : 'pass_r');
+              clipSpeed = 1.25; clipFade = 0.05; loopOnce = true;
+            } else if (act === 'through_pass' || act === 'intercept_stretch') {
               clipName = kickIsLeftFoot ? 'pass_l' : 'pass_r';
-              clipSpeed = 1.38; clipFade = 0.06; loopOnce = true;
-            } else if (
-              act === 'kick' || act === 'long_kick' || act === 'curve_kick'
-              || act === 'pinpoint_cross' || act === 'power_long' || act === 'chip' || act === 'low_punt'
-            ) {
-              clipName = kickIsLeftFoot ? 'kick_l' : 'kick_r';
+              clipSpeed = 1.35; clipFade = 0.06; loopOnce = true;
+            } else if (act === 'low_punt') {
+              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+              clipName = (n.isGk && hasClip('gk_drop_kick')) ? 'gk_drop_kick' : (hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r'));
+              clipSpeed = 1.25; clipFade = 0.06; loopOnce = true;
+            } else if (act === 'power_long' || act === 'long_kick' || act === 'pinpoint_cross') {
+              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+              clipName = hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r');
+              clipSpeed = 1.26; clipFade = 0.06; loopOnce = true;
+            } else if (act === 'kick' || act === 'curve_kick') {
+              // 走り込み中ならランニングキック、踏み込み打ちならパワーキックで自然なバリエーションを出し分け
+              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+              const rName = kickIsLeftFoot ? 'kick_l' : 'kick_r';
+              clipName = (speedMps < 3.4 && hasClip(pName)) ? pName : rName;
               clipSpeed = 1.28; clipFade = 0.06; loopOnce = true;
-            } else if (n.isGk && !showAsHolder && speedMps < 2.2) {
-              clipName = 'gk_ready'; clipSpeed = 0.95; clipFade = 0.16;
+            } else if (n.isGk && !showAsHolder) {
+              // GK移動：ゴールライン上の横スライド／後退／構えを専用モキャップで出し分け
+              if (speedMps < 0.38) {
+                clipName = 'gk_ready'; clipSpeed = 0.95; clipFade = 0.16;
+              } else if (Math.abs(moveDotLeft) > 0.45 && speedMps < 5.6) {
+                const ss = moveDotLeft > 0 ? 'gk_sidestep_l' : 'gk_sidestep_r';
+                clipName = hasClip(ss) ? ss : 'gk_ready';
+                clipSpeed = Math.max(0.75, Math.min(1.55, 0.72 + speedMps * 0.22));
+                clipFade = 0.12;
+              } else if (moveDotFwd < -0.45 && speedMps < 5.2 && hasClip('backpedal')) {
+                clipName = 'backpedal';
+                clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.6));
+                clipFade = 0.14;
+              } else if (speedMps < 2.2) {
+                clipName = 'gk_ready'; clipSpeed = 1.05; clipFade = 0.16;
+              } else if (speedMps < 4.5) {
+                clipName = 'jog'; clipSpeed = Math.max(0.85, Math.min(1.38, speedMps / 3.35)); clipFade = 0.14;
+              } else {
+                clipName = 'sprint'; clipSpeed = Math.max(0.95, Math.min(1.38, speedMps / 6.5)); clipFade = 0.12;
+              }
             } else if (isDefJockey) {
-              clipName = 'jockey';
-              clipSpeed = Math.max(0.75, Math.min(1.45, 0.72 + speedMps * 0.15));
-              clipFade = 0.14;
+              // 守備ジョッキー：保持者に正対したまま後退・横スライド・構えを8方向で出し分け
+              if (speedMps < 0.45) {
+                clipName = 'jockey'; clipSpeed = 0.92; clipFade = 0.16;
+              } else if (moveDotFwd < -0.45 && hasClip('backpedal')) {
+                clipName = 'backpedal';
+                clipSpeed = Math.max(0.75, Math.min(1.48, speedMps / 2.75));
+                clipFade = 0.13;
+              } else if (Math.abs(moveDotLeft) > 0.45) {
+                const st = moveDotLeft > 0 ? 'strafe_l' : 'strafe_r';
+                clipName = hasClip(st) ? st : 'jockey';
+                clipSpeed = Math.max(0.75, Math.min(1.52, speedMps / 2.65));
+                clipFade = 0.13;
+              } else if (speedMps > 3.1) {
+                clipName = 'jog';
+                clipSpeed = Math.max(0.84, Math.min(1.38, speedMps / 3.35));
+                clipFade = 0.14;
+              } else {
+                clipName = 'jockey';
+                clipSpeed = Math.max(0.80, Math.min(1.40, 0.72 + speedMps * 0.16));
+                clipFade = 0.14;
+              }
             } else if (isDribNow) {
               clipName = 'dribble';
               clipSpeed = Math.max(0.78, Math.min(1.55, 0.68 + speedMps * 0.17));
               clipFade = 0.12;
             } else if (speedMps < 0.45) {
-              clipName = 'idle'; clipSpeed = 0.92; clipFade = 0.18;
+              // 待機：攻撃側や前線選手はオフェンシブ待機で個性出し
+              const useOffIdle = hasClip('idle_offense') && (isAtkTeamNow || ((Number(n.number) || i) % 2 === 1));
+              clipName = useOffIdle ? 'idle_offense' : 'idle';
+              clipSpeed = 0.92; clipFade = 0.20;
+            } else if (speedMps < 3.6 && moveDotFwd < -0.55 && hasClip('backpedal')) {
+              clipName = 'backpedal';
+              clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.75));
+              clipFade = 0.15;
+            } else if (speedMps < 3.6 && Math.abs(moveDotLeft) > 0.65 && hasClip(moveDotLeft > 0 ? 'strafe_l' : 'strafe_r')) {
+              clipName = moveDotLeft > 0 ? 'strafe_l' : 'strafe_r';
+              clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.65));
+              clipFade = 0.15;
             } else if (speedMps < 2.4) {
               clipName = 'walk';
               clipSpeed = Math.max(0.70, Math.min(1.38, speedMps / 1.75));
