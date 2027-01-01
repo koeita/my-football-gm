@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2400';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2430';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -2175,9 +2175,11 @@ const Stadium3DViewer = (() => {
         collar = obj;
       } else if (mName === 'Mat_Sleeve') {
         obj.material = initSleeveMat;
+        obj.visible = (initSleeveStyle !== 'long');
         sleeveMeshes.push(obj);
       } else if (mName === 'Mat_SleeveCuff') {
-        obj.material = initSleeveStyle === 'long' ? initSleeveMat : initTrimMat;
+        obj.material = initTrimMat;
+        obj.visible = (initSleeveStyle !== 'long');
         sleeveCuffMeshes.push(obj);
       } else if (mName === 'Mat_LongSleeve') {
         obj.material = initSleeveMat;
@@ -2433,9 +2435,10 @@ const Stadium3DViewer = (() => {
     const isInner = st === 'inner';
 
     if (node.isGlbPlayer) {
+      if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) { m.material = slMat; m.visible = !isLong; } });
+      if (node.sleeveCuffMeshes) node.sleeveCuffMeshes.forEach(m => { if (m) { m.material = trimMat; m.visible = !isLong; } });
       if (node.longSleeveMeshes) node.longSleeveMeshes.forEach(m => { if (m) { m.material = slMat; m.visible = isLong; } });
       if (node.longSleeveCuffMeshes) node.longSleeveCuffMeshes.forEach(m => { if (m) { m.material = trimMat; m.visible = isLong; } });
-      if (node.sleeveCuffMeshes) node.sleeveCuffMeshes.forEach(m => { if (m) m.material = isLong ? slMat : trimMat; });
       if (node.foreArmMeshes) {
         const fm = isInner ? innerArmMat : (isLong ? slMat : skinMat);
         if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });

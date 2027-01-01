@@ -275,29 +275,28 @@ def _subdivide_bmesh_object(bm, name, mat_list, levels=1):
     return out_bm
 
 
-def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
+def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips, long_sleeve=False):
     """
-    Builds a single continuous all-quad soccer jersey shell:
-      - Torso with longer natural untucked hem (Z=0.224) + inner hem return
-      - Smoothly rounded set-in shoulders (2-ring deltoid curve, zero boxy corner!)
-      - Longer sleeves reaching just above elbow (d=0.059) with clean cuff clearance
-      - Crisp, slim ribbed V-dip collar (Mat_Collar)
-    Applied with Catmull-Clark Subsurf (level=1).
+    Builds a single continuous all-quad soccer jersey shell with Catmull-Clark Subsurf(level=1):
+      - When long_sleeve=False: returns full jersey (Mat_Jersey, Mat_Collar, Mat_Sleeve, Mat_SleeveCuff).
+      - When long_sleeve=True : builds the EXACT SAME torso cage + ONE continuous seamless long sleeve
+        (Mat_LongSleeve -> Mat_LongSleeveCuff) from shoulder armhole to wrist, subdivides together so
+        the shoulder boundary matches Mat_Jersey vertex-for-vertex, then returns ONLY the long-sleeve faces!
     """
     bm = bmesh.new()
     n_t = 12
 
-    # (z, rx, ry, y_off, front_bulge, back_bulge, v_dip, strip_mat_to_next)
+    # Clean outward drape at untucked hem (Z=0.224..0.252) so shorts waistband never clips through back hem!
     torso_rings_spec = [
-        (0.236, 0.059, 0.043,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 0: Inner hem fold lining
-        (0.224, 0.066, 0.048,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
-        (0.229, 0.068, 0.049,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
-        (0.252, 0.064, 0.046, -0.001, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
-        (0.276, 0.061, 0.044, -0.001, 0.003, 0.002, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
-        (0.298, 0.067, 0.047, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
+        (0.236, 0.062, 0.046,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 0: Inner hem fold lining
+        (0.224, 0.068, 0.051,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 1: Untucked jersey hem bottom edge
+        (0.229, 0.070, 0.052,  0.000, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 2: Hem drape lip
+        (0.252, 0.066, 0.049, -0.001, 0.002, 0.004, 0.0000, "Mat_Jersey"),  # 3: Lower torso / hip cover
+        (0.276, 0.063, 0.046, -0.001, 0.003, 0.003, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
+        (0.298, 0.068, 0.048, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
         (0.312, 0.073, 0.049, -0.002, 0.008, 0.004, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
-        (0.331, 0.075, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
-        (0.346, 0.056, 0.040,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (smooth sloped shoulder crest)
+        (0.330, 0.074, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
+        (0.344, 0.055, 0.039,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (rounded trapezius slope)
         (0.357, 0.036, 0.033, -0.001, 0.000, 0.000, 0.0055, "Mat_Collar"),  # 9: Slim collar base seam
         (0.364, 0.033, 0.030, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 10: Slim ribbed collar outer crest
         (0.364, 0.029, 0.026, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 11: Collar inner top rim
@@ -309,8 +308,8 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         pts = make_ellipse_ring(0.0, cy, z, rx, ry, n=n_t, front_bulge=fb, back_bulge=bb, v_dip=vd)
         v_rings.append([bm.verts.new(p) for p in pts])
 
-    # Smoothly slope outer shoulder-top verts (ring 8 at j=2,3,4 and j=8,9,10) for rounded athletic shoulders
-    for j_sh, dz in ((3, 0.007), (9, 0.007), (2, 0.003), (4, 0.003), (8, 0.003), (10, 0.003)):
+    # Smooth natural downward shoulder slope so shoulders look rounded even with arms straight down in idle
+    for j_sh, dz in ((3, 0.010), (9, 0.010), (2, 0.005), (4, 0.005), (8, 0.005), (10, 0.005)):
         p = getattr(v_rings[8][j_sh], "co")
         p.z -= dz
 
@@ -343,6 +342,34 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         ( 1.0,  0.0),  # 7: front
     ]
 
+    if long_sleeve:
+        sleeve_specs = [
+            (0.008, 0.0265, 0.0222, -0.0045, "Mat_LongSleeve"),      # Smooth sloped deltoid cap
+            (0.022, 0.0260, 0.0235, -0.0025, "Mat_LongSleeve"),      # Upper deltoid
+            (0.038, 0.0252, 0.0236, -0.0010, "Mat_LongSleeve"),      # Mid bicep
+            (0.054, 0.0246, 0.0234,  0.0000, "Mat_LongSleeve"),      # Lower bicep
+            (0.064, 0.0238, 0.0228,  0.0000, "Mat_LongSleeve"),      # Above elbow (bend ring 1)
+            (0.072, 0.0232, 0.0222,  0.0000, "Mat_LongSleeve"),      # Elbow center (bend ring 2)
+            (0.082, 0.0226, 0.0216,  0.0000, "Mat_LongSleeve"),      # Below elbow (bend ring 3)
+            (0.098, 0.0210, 0.0198,  0.0000, "Mat_LongSleeve"),      # Mid forearm taper
+            (0.114, 0.0184, 0.0170,  0.0000, "Mat_LongSleeve"),      # Lower forearm
+            (0.120, 0.0168, 0.0152,  0.0000, "Mat_LongSleeveCuff"),  # Ribbed wrist cuff seam
+            (0.126, 0.0166, 0.0150,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff outer rim
+            (0.126, 0.0142, 0.0124,  0.0000, "Mat_LongSleeveCuff"),  # Wrist cuff thickness edge
+            (0.116, 0.0136, 0.0118,  0.0000, "Mat_LongSleeve"),      # Inner wrist cuff return
+        ]
+    else:
+        sleeve_specs = [
+            (0.008, 0.0265, 0.0222, -0.0045, "Mat_Sleeve"),          # Smooth sloped deltoid cap
+            (0.022, 0.0260, 0.0235, -0.0025, "Mat_Sleeve"),          # Upper deltoid
+            (0.036, 0.0258, 0.0242, -0.0010, "Mat_Sleeve"),          # Mid sleeve
+            (0.049, 0.0258, 0.0246,  0.0000, "Mat_Sleeve"),          # Lower sleeve
+            (0.056, 0.0260, 0.0248,  0.0000, "Mat_Sleeve"),          # Cuff seam
+            (0.061, 0.0264, 0.0252,  0.0000, "Mat_SleeveCuff"),      # Slim sleeve cuff trim
+            (0.061, 0.0236, 0.0226,  0.0000, "Mat_SleeveCuff"),      # Cuff thickness edge
+            (0.048, 0.0216, 0.0208,  0.0000, "Mat_Sleeve"),          # Hollow inner sleeve return
+        ]
+
     for side in (1, -1):
         sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
         if side > 0:
@@ -355,19 +382,6 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
                 v_rings[6][10], v_rings[6][9], v_rings[6][8], v_rings[7][8],
                 v_rings[8][8], v_rings[8][9], v_rings[8][10], v_rings[7][10],
             ]
-
-        # Extra intermediate shoulder cap ring (d=0.006 -> d=0.018) rounds out the shoulder cleanly
-        # and keeps full sleeve diameter all the way to the cuff (zero inner-arm poke-through!)
-        sleeve_specs = [
-            (0.006, 0.0275, 0.0232, -0.0035, "Mat_Sleeve"),      # Smooth sloped deltoid cap
-            (0.019, 0.0268, 0.0242, -0.0020, "Mat_Sleeve"),      # Upper deltoid slope
-            (0.034, 0.0263, 0.0246, -0.0008, "Mat_Sleeve"),      # Mid sleeve
-            (0.048, 0.0260, 0.0248,  0.0000, "Mat_Sleeve"),      # Lower sleeve
-            (0.055, 0.0262, 0.0250,  0.0000, "Mat_Sleeve"),      # Cuff seam
-            (0.060, 0.0266, 0.0254,  0.0000, "Mat_SleeveCuff"),  # Slim sleeve cuff trim (blends into sleeve on long-sleeve)
-            (0.060, 0.0236, 0.0226,  0.0000, "Mat_SleeveCuff"),  # Cuff thickness edge
-            (0.046, 0.0216, 0.0208,  0.0000, "Mat_Sleeve"),      # Hollow inner sleeve return
-        ]
 
         prev_loop = hole_loop
         for (d, rf, ru, u_off, mat_name) in sleeve_specs:
@@ -388,7 +402,35 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
                 f.smooth = True
             prev_loop = cur_loop
 
-    sub_bm = _subdivide_bmesh_object(bm, "Seamless_Jersey", mat_list, levels=1)
+    sub_bm = _subdivide_bmesh_object(bm, "Seamless_LongJersey" if long_sleeve else "Seamless_Jersey", mat_list, levels=1)
+
+    if long_sleeve:
+        m_ls = mat_idx["Mat_LongSleeve"]
+        m_lsc = mat_idx["Mat_LongSleeveCuff"]
+        del_faces = [f for f in sub_bm.faces if f.material_index not in (m_ls, m_lsc)]
+        bmesh.ops.delete(sub_bm, geom=del_faces, context="FACES")
+        loose_verts = [v for v in sub_bm.verts if not v.link_faces]
+        if loose_verts:
+            bmesh.ops.delete(sub_bm, geom=loose_verts, context="VERTS")
+        uv_layer = sub_bm.loops.layers.uv.verify()
+        for f in sub_bm.faces:
+            f.material_index = 0 if f.material_index == m_ls else 1
+            side_s = 1 if f.calc_center_median().x >= 0 else -1
+            sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side_s]
+            us, vs = [], []
+            for lp in f.loops:
+                pos = getattr(lp.vert, "co")
+                rel = pos - sh_pos
+                along = rel.dot(arm_dir)
+                perp = rel - arm_dir * along
+                ang = math.atan2(perp.dot(up_v), perp.dot(fwd_v))
+                us.append((ang / math.tau) % 1.0)
+                vs.append(max(0.0, min(1.0, along / 0.128)))
+            if max(us) - min(us) > 0.5:
+                us = [u + 1.0 if u < 0.5 else u for u in us]
+            for lp, u, v in zip(f.loops, us, vs):
+                lp[uv_layer].uv = (u, v)
+        return sub_bm
 
     uv_layer = sub_bm.loops.layers.uv.verify()
     z_uv_min, z_uv_max = 0.224, 0.357
@@ -397,8 +439,7 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         if f.material_index in m_sleeve_set:
             side_s = 1 if f.calc_center_median().x >= 0 else -1
             sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side_s]
-            us = []
-            vs = []
+            us, vs = [], []
             for lp in f.loops:
                 pos = getattr(lp.vert, "co")
                 rel = pos - sh_pos
@@ -412,8 +453,7 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
             for lp, u, v in zip(f.loops, us, vs):
                 lp[uv_layer].uv = (u, v)
         else:
-            us = []
-            vs = []
+            us, vs = [], []
             for lp in f.loops:
                 pos = getattr(lp.vert, "co")
                 th = math.atan2(pos.x, -pos.y)
@@ -444,10 +484,10 @@ def _build_seamless_shorts_bm(mat_idx, mat_list):
 
     # Upper pelvis rings (16 verts: j=0 front center, j=4 left, j=8 back center, j=12 right)
     pelvis_specs = [
-        (0.250, 0.058, 0.043, 0.000, 0.000, 0.002),  # 0: Waistband tucked inside jersey hem
-        (0.232, 0.065, 0.048, 0.001, 0.001, 0.004),  # 1: Upper hip
-        (0.214, 0.072, 0.050, 0.001, 0.002, 0.006),  # 2: Full hips / glutes
-        (0.197, 0.076, 0.049, 0.001, 0.001, 0.005),  # 3: Crotch fork perimeter
+        (0.250, 0.054, 0.038, 0.000, 0.000, 0.001),  # 0: Waistband tucked deeply inside jersey
+        (0.232, 0.060, 0.042, 0.000, 0.001, 0.002),  # 1: Upper hip tucked cleanly inside jersey hem
+        (0.214, 0.070, 0.048, 0.001, 0.002, 0.005),  # 2: Full hips / glutes below jersey hem
+        (0.197, 0.075, 0.049, 0.001, 0.001, 0.005),  # 3: Crotch fork perimeter
     ]
     p_rings = []
     for (z, rx, ry, cy, fb, bb) in pelvis_specs:
@@ -576,6 +616,8 @@ PART_LEG_L = 6
 PART_LEG_R = 7
 PART_BOOT_L = 8
 PART_BOOT_R = 9
+PART_SLEEVE_L = 10
+PART_SLEEVE_R = 11
 
 
 def build_player_meshes(mats):
@@ -599,8 +641,32 @@ def build_player_meshes(mats):
     tag_layer = bm.verts.layers.int.new("part_tag")
 
     # 1. SEAMLESS SUBDIVIDED JERSEY (Torso + Shoulders + Longer Sleeves + Slim Collar + Longer Hem)
-    bm_jersey = _build_seamless_jersey_bm(mat_idx, body_mats, arm_hand_tips)
-    _merge_bmesh_tagged(bm, bm_jersey, PART_JERSEY, tag_layer)
+    bm_jersey = _build_seamless_jersey_bm(mat_idx, body_mats, arm_hand_tips, long_sleeve=False)
+    sleeve_mat_ids = {mat_idx["Mat_Sleeve"], mat_idx["Mat_SleeveCuff"]}
+    dst_uv_j = bm.loops.layers.uv.verify()
+    src_uv_j = bm_jersey.loops.layers.uv.active
+    vmap_j = {}
+    bm_jersey.verts.ensure_lookup_table()
+    for sv in bm_jersey.verts:
+        pos = getattr(sv, "co")
+        nv = bm.verts.new(pos)
+        has_sl = any(f.material_index in sleeve_mat_ids for f in sv.link_faces)
+        has_tr = any(f.material_index not in sleeve_mat_ids for f in sv.link_faces)
+        if has_sl and not has_tr:
+            nv[tag_layer] = PART_SLEEVE_L if pos.x >= 0 else PART_SLEEVE_R
+        else:
+            nv[tag_layer] = PART_JERSEY
+        vmap_j[sv.index] = nv
+    for sf in bm_jersey.faces:
+        try:
+            nf = bm.faces.new([vmap_j[v.index] for v in sf.verts])
+            nf.material_index = sf.material_index
+            nf.smooth = sf.smooth
+            if src_uv_j is not None:
+                for dl, sl in zip(nf.loops, sf.loops):
+                    dl[dst_uv_j].uv = sl[src_uv_j].uv
+        except ValueError:
+            pass
     bm_jersey.free()
 
     # 2. SEAMLESS Y-SPLIT SUBDIVIDED SHORTS (Pelvis + Crotch + Longer Legs)
@@ -801,8 +867,8 @@ def build_player_meshes(mats):
         bm_arm = bmesh.new()
 
         skin_arm_profile = [
-            (0.034, 0.0172, 0.0172,  0.0000,  0.0000, 0.000, 0.00),  # Embedded inside sleeve
-            (0.054, 0.0184, 0.0184,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging cleanly from cuff
+            (0.044, 0.0160, 0.0160,  0.0000,  0.0000, 0.000, 0.00),  # Tapered top inside sleeve (zero poke-through!)
+            (0.054, 0.0182, 0.0182,  0.0000,  0.0000, 0.000, 0.00),  # Bicep emerging cleanly from cuff
             (0.060, 0.0185, 0.0185,  0.0000,  0.0000, 0.000, 0.00),  # Above elbow (bend ring 1)
             (0.068, 0.0180, 0.0180,  0.0000,  0.0000, 0.000, 0.00),  # Elbow center (bend ring 2)
             (0.076, 0.0182, 0.0178,  0.0000,  0.0000, 0.000, 0.00),  # Below elbow (bend ring 3)
@@ -949,40 +1015,11 @@ def build_player_meshes(mats):
     glove_obj = bpy.data.objects.new("Player_Gloves", glove_mesh)
     bpy.context.collection.objects.link(glove_obj)
 
-    # C. SEPARATE SKINNED LONG SLEEVES MESH (visible for long-sleeve field players & GK)
-    #    Seamless continuation from short sleeve (d=0.048) down to ribbed wrist cuff (d=0.125)
-    bm_ls = bmesh.new()
-    for side in (1, -1):
-        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
-        # (d, r_fwd, r_up, mat_index: 0=Mat_LongSleeve, 1=Mat_LongSleeveCuff)
-        ls_profile = [
-            (0.044, 0.0248, 0.0236, 0),  # 0: Tucked cleanly inside short sleeve
-            (0.052, 0.0256, 0.0244, 0),  # 1: Gentle rise matching short-sleeve taper
-            (0.058, 0.0262, 0.0250, 0),  # 2: Flush seam directly under short-sleeve cuff
-            (0.062, 0.0258, 0.0246, 0),  # 3: Smooth continuation into upper arm/elbow
-            (0.068, 0.0248, 0.0238, 0),  # 4: Above elbow (smooth bend ring 1)
-            (0.074, 0.0238, 0.0230, 0),  # 5: Elbow center (ring 2)
-            (0.084, 0.0230, 0.0220, 0),  # 6: Below elbow (ring 3)
-            (0.098, 0.0216, 0.0204, 0),  # 7: Mid forearm athletic drape
-            (0.114, 0.0188, 0.0174, 0),  # 8: Tapered lower forearm
-            (0.119, 0.0168, 0.0154, 1),  # 9: Ribbed wrist cuff start
-            (0.125, 0.0166, 0.0152, 1),  # 10: Wrist cuff outer edge
-            (0.125, 0.0142, 0.0124, 1),  # 11: Wrist cuff thickness lip
-            (0.118, 0.0136, 0.0118, 0),  # 12: Inner wrist cuff return
-        ]
-        ls_rings = [
-            make_limb_ring(sh_pos + arm_dir * d, fwd_v, up_v, r1, r2, n=16)
-            for (d, r1, r2, _) in ls_profile
-        ]
-        add_lofted_tube(
-            bm_ls,
-            ls_rings,
-            mat_idx_fn=lambda ri, lp=ls_profile: lp[ri][3],
-            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(ls_profile) - 1)),
-            cap_bottom=False,
-            cap_top=False,
-        )
-    bmesh.ops.recalc_face_normals(bm_ls, faces=bm_ls.faces)
+    # C. SEPARATE SKINNED FULL-LENGTH SEAMLESS LONG SLEEVES MESH (replaces Mat_Sleeve/Mat_SleeveCuff when long!)
+    #    Built from the EXACT same subdivided torso+armhole cage -> 100% seamless shoulder-to-wrist long sleeve!
+    ls_all_mats = body_mats + [mats["Mat_LongSleeve"], mats["Mat_LongSleeveCuff"]]
+    ls_mat_idx = {m.name: i for i, m in enumerate(ls_all_mats)}
+    bm_ls = _build_seamless_jersey_bm(ls_mat_idx, ls_all_mats, arm_hand_tips, long_sleeve=True)
     ls_mesh = bpy.data.meshes.new("Player_LongSleeve_Mesh")
     bm_ls.to_mesh(ls_mesh)
     bm_ls.free()
@@ -1015,7 +1052,7 @@ def bake_vertex_ao(body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_par
 
         ao *= 0.95 + 0.05 * smoothstep(0.02, 0.36, z)
 
-        if tag == PART_JERSEY:
+        if tag in (PART_JERSEY, PART_SLEEVE_L, PART_SLEEVE_R):
             side = 1 if x >= 0 else -1
             sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
             rel = p - sh_pos
@@ -1107,9 +1144,11 @@ def bake_vertex_ao(body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_par
         rel = p - sh_pos
         along = rel.dot(arm_dir)
         perp_vec = rel - arm_dir * along
-        ao = 0.96 + 0.04 * smoothstep(0.02, 0.36, p.z)
+        ao = 0.95 + 0.05 * smoothstep(0.02, 0.36, p.z)
+        under_arm = smoothstep(-0.002, -0.024, perp_vec.dot(up_v))
+        ao *= 1.0 - 0.20 * gauss(along, 0.008, 0.024) * under_arm * smoothstep(0.048, 0.072, abs(p.x))
         inner_el = smoothstep(0.002, 0.018, perp_vec.dot(fwd_v))
-        ao *= 1.0 - 0.09 * gauss(along, 0.070, 0.015) * inner_el
+        ao *= 1.0 - 0.08 * gauss(along, 0.070, 0.015) * inner_el
         # Subtle wrist cuff edge shading
         if along > 0.117 and perp_vec.length < 0.0148:
             ao *= 0.80
@@ -1197,7 +1236,7 @@ def assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_han
         tag = body_part_tags[v.index]
         weights = {}
 
-        if tag == PART_JERSEY:
+        if tag in (PART_JERSEY, PART_SLEEVE_L, PART_SLEEVE_R):
             t_hs = smoothstep(0.232, Z_SPINE + 0.018, z)
             t_sc = smoothstep(Z_SPINE + 0.004, Z_CHEST + 0.020, z)
             w_hips = 1.0 - t_hs
@@ -1213,30 +1252,39 @@ def assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_han
             rel_sh = p - sh_pos
             along = rel_sh.dot(arm_dir)
             perp = (rel_sh - arm_dir * along).length
-            in_sh_zone = smoothstep(0.048, 0.072, ax) * smoothstep(0.278, 0.306, z) * smoothstep(0.056, 0.036, perp)
-            if in_sh_zone > 1e-4 and along > -0.026:
-                t_sh = smoothstep(-0.024, 0.012, along)
-                t_ua = smoothstep(-0.008, 0.034, along)
-                t_fa = smoothstep(UPPER_ARM_LEN - 0.020, UPPER_ARM_LEN + 0.014, along)
 
-                w_arm_total = in_sh_zone * max(t_sh * 0.45, t_ua)
-                w_body_rem = max(0.0, 1.0 - w_arm_total)
-                w_ua = w_arm_total * (0.30 + 0.70 * t_ua) * (1.0 - t_fa)
-                w_fa = w_arm_total * (0.30 + 0.70 * t_ua) * t_fa
-                w_cl = max(0.0, w_arm_total - w_ua - w_fa)
-
-                weights["Hips"] = w_hips * w_body_rem
-                weights["Spine"] = w_spine * w_body_rem
-                weights["Chest"] = w_chest * w_body_rem
-                weights["Neck"] = w_neck * w_body_rem
-                weights[f"Shoulder_{suf}"] = w_cl
-                weights[f"UpperArm_{suf}"] = w_ua
-                weights[f"ForeArm_{suf}"] = w_fa
+            if tag in (PART_SLEEVE_L, PART_SLEEVE_R):
+                # Sleeve vertices: NO z-cutoff! Smooth shoulder -> 100% UpperArm/ForeArm by along=0.024
+                if along >= 0.024:
+                    t_fa = smoothstep(UPPER_ARM_LEN - 0.020, UPPER_ARM_LEN + 0.020, along)
+                    weights[f"UpperArm_{suf}"] = 1.0 - t_fa
+                    weights[f"ForeArm_{suf}"] = t_fa
+                else:
+                    t_ua = smoothstep(-0.014, 0.024, along)
+                    t_cl = (1.0 - t_ua) * 0.45 * smoothstep(-0.026, 0.004, along)
+                    w_body_rem = max(0.0, 1.0 - t_ua - t_cl)
+                    weights["Chest"] = w_body_rem
+                    weights[f"Shoulder_{suf}"] = t_cl
+                    weights[f"UpperArm_{suf}"] = t_ua
             else:
-                weights["Hips"] = w_hips
-                weights["Spine"] = w_spine
-                weights["Chest"] = w_chest
-                weights["Neck"] = w_neck
+                in_sh = smoothstep(0.050, 0.068, ax) * smoothstep(0.296, 0.312, z) * smoothstep(0.048, 0.032, perp)
+                if in_sh > 1e-4 and along > -0.026:
+                    t_ua = smoothstep(-0.014, 0.024, along)
+                    t_cl = (1.0 - t_ua) * 0.45 * smoothstep(-0.026, 0.004, along)
+                    w_ua = in_sh * t_ua
+                    w_cl = in_sh * t_cl
+                    w_body_rem = max(0.0, 1.0 - w_ua - w_cl)
+                    weights["Hips"] = w_hips * w_body_rem
+                    weights["Spine"] = w_spine * w_body_rem
+                    weights["Chest"] = w_chest * w_body_rem
+                    weights["Neck"] = w_neck * w_body_rem
+                    weights[f"Shoulder_{suf}"] = w_cl
+                    weights[f"UpperArm_{suf}"] = w_ua
+                else:
+                    weights["Hips"] = w_hips
+                    weights["Spine"] = w_spine
+                    weights["Chest"] = w_chest
+                    weights["Neck"] = w_neck
 
         elif tag == PART_SHORTS:
             # Synchronize lower shorts legs (Z<=0.172) 100% with Thigh_L/R across ALL 360 deg (incl. inner thigh)
@@ -1328,29 +1376,62 @@ def assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_han
         if t_h > 0.001:
             glove_obj.vertex_groups[f"Hand_{gsuf}"].add([v.index], t_h, "REPLACE")
 
-    # Bind Long Sleeves to UpperArm / ForeArm / Hand (exact same blend as skin arm -> zero clipping!)
-    for name in ("UpperArm_L", "ForeArm_L", "Hand_L", "UpperArm_R", "ForeArm_R", "Hand_R"):
+    # Bind Full-Length Long Sleeves:
+    # For shoulder-seam & upper-sleeve vertices that match body_obj rest coordinates (<0.2mm),
+    # copy the EXACT vertex weights from body_obj so the shoulder seam has 0.00000m gap in EVERY pose!
+    for name in bone_names:
         long_sleeve_obj.vertex_groups.new(name=name)
+    body_vg_names = [g.name for g in body_obj.vertex_groups]
+    body_jersey_verts = [
+        (v, getattr(v, "co"))
+        for v in body_obj.data.vertices
+        if body_part_tags[v.index] in (PART_JERSEY, PART_SLEEVE_L, PART_SLEEVE_R)
+    ]
     for v in long_sleeve_obj.data.vertices:
         p = getattr(v, "co")
         side = 1 if p.x >= 0 else -1
         lsuf = "L" if side > 0 else "R"
         sh_pos, arm_dir, _, _ = arm_hand_tips[side]
         along = (p - sh_pos).dot(arm_dir)
-        if along < UPPER_ARM_LEN + 0.020:
-            t = smoothstep(UPPER_ARM_LEN - 0.020, UPPER_ARM_LEN + 0.020, along)
-            if 1.0 - t > 1e-4:
-                long_sleeve_obj.vertex_groups[f"UpperArm_{lsuf}"].add([v.index], 1.0 - t, "REPLACE")
-            if t > 1e-4:
-                long_sleeve_obj.vertex_groups[f"ForeArm_{lsuf}"].add([v.index], t, "REPLACE")
-        elif along < UPPER_ARM_LEN + FORE_ARM_LEN + 0.010:
-            t = smoothstep(UPPER_ARM_LEN + FORE_ARM_LEN - 0.010, UPPER_ARM_LEN + FORE_ARM_LEN + 0.010, along)
-            if 1.0 - t > 1e-4:
-                long_sleeve_obj.vertex_groups[f"ForeArm_{lsuf}"].add([v.index], 1.0 - t, "REPLACE")
-            if t > 1e-4:
-                long_sleeve_obj.vertex_groups[f"Hand_{lsuf}"].add([v.index], t, "REPLACE")
-        else:
-            long_sleeve_obj.vertex_groups[f"Hand_{lsuf}"].add([v.index], 1.0, "REPLACE")
+
+        copied = False
+        if along < 0.030:
+            best_v = None
+            best_d = 0.0004
+            for bv, bp in body_jersey_verts:
+                d = (p - bp).length
+                if d < best_d:
+                    best_d = d
+                    best_v = bv
+            if best_v is not None and len(best_v.groups) > 0:
+                for g in best_v.groups:
+                    if g.weight > 1e-4:
+                        long_sleeve_obj.vertex_groups[body_vg_names[g.group]].add([v.index], g.weight, "REPLACE")
+                copied = True
+
+        if not copied:
+            lw = {}
+            if along < 0.024:
+                t_ua = smoothstep(-0.014, 0.024, along)
+                t_cl = (1.0 - t_ua) * 0.45 * smoothstep(-0.026, 0.004, along)
+                w_body_rem = max(0.0, 1.0 - t_ua - t_cl)
+                lw["Chest"] = w_body_rem
+                lw[f"Shoulder_{lsuf}"] = t_cl
+                lw[f"UpperArm_{lsuf}"] = t_ua
+            elif along < UPPER_ARM_LEN + 0.020:
+                t = smoothstep(UPPER_ARM_LEN - 0.020, UPPER_ARM_LEN + 0.020, along)
+                lw[f"UpperArm_{lsuf}"] = 1.0 - t
+                lw[f"ForeArm_{lsuf}"] = t
+            elif along < UPPER_ARM_LEN + FORE_ARM_LEN + 0.010:
+                t = smoothstep(UPPER_ARM_LEN + FORE_ARM_LEN - 0.010, UPPER_ARM_LEN + FORE_ARM_LEN + 0.010, along)
+                lw[f"ForeArm_{lsuf}"] = 1.0 - t
+                lw[f"Hand_{lsuf}"] = t
+            else:
+                lw[f"Hand_{lsuf}"] = 1.0
+            clean_lw = sorted(((k, w) for k, w in lw.items() if w > 1e-4), key=lambda kv: kv[1], reverse=True)[:4]
+            tot_l = sum(w for _, w in clean_lw) or 1.0
+            for bname, w in clean_lw:
+                long_sleeve_obj.vertex_groups[bname].add([v.index], w / tot_l, "REPLACE")
 
     for obj in (body_obj, glove_obj, long_sleeve_obj):
         obj.parent = arm_obj

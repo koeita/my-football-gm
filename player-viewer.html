@@ -610,6 +610,7 @@
       let clipsByName = {};
       let matMap = {};
       let gloveMeshes = [];
+      let shortSleeveMeshes = [];
       let longSleeveMeshes = [];
       let bonesByName = {};
       let curClipName = 'idle';
@@ -674,9 +675,10 @@
         const isLong = curSleeveStyle === 'long';
         const isInner = curSleeveStyle === 'inner';
         // Official Laws of the Game (Law 4): compression undershirt matches main sleeve colour; undershorts match shorts colour
+        shortSleeveMeshes.forEach((m) => { m.visible = !isLong; });
         longSleeveMeshes.forEach((m) => { m.visible = isLong; });
         if (matMap.Mat_SleeveCuff && matMap.Mat_SleeveCuff.color) {
-          matMap.Mat_SleeveCuff.color.set(isLong ? k.sleeve : k.collar);
+          matMap.Mat_SleeveCuff.color.set(k.collar);
         }
         if (matMap.Mat_LongSleeve && matMap.Mat_LongSleeve.color) {
           matMap.Mat_LongSleeve.color.set(k.sleeve);
@@ -820,6 +822,7 @@
         if (skeletonHelper) scene.remove(skeletonHelper);
         matMap = {};
         gloveMeshes = [];
+        shortSleeveMeshes = [];
         longSleeveMeshes = [];
         bonesByName = {};
         actions = {};
@@ -857,6 +860,7 @@
                 obj.material.needsUpdate = true;
               }
               if (mName === 'Mat_Glove') gloveMeshes.push(obj);
+              if (mName === 'Mat_Sleeve' || mName === 'Mat_SleeveCuff') shortSleeveMeshes.push(obj);
               if (mName === 'Mat_LongSleeve' || mName === 'Mat_LongSleeveCuff') longSleeveMeshes.push(obj);
             }
           }
