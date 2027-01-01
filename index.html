@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270102_0020">
+  <link rel="stylesheet" href="style.css?v=20270102_0040">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1775,7 +1775,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="data">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" data-settings-nav="data">
               <span class="settings-label-col">
                 <span class="settings-label">データ管理</span>
               </span>
@@ -1784,7 +1784,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item hidden" id="btn-settings-nav-owners" data-settings-nav="owners">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item hidden" id="btn-settings-nav-owners" data-settings-nav="owners">
               <span class="settings-label-col">
                 <span class="settings-label">オーナーズ設定</span>
               </span>
@@ -1793,7 +1793,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-settings-open-shop">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" id="btn-settings-open-shop">
               <span class="settings-label-col">
                 <span class="settings-label">ストア・拡張パック</span>
               </span>
@@ -1802,7 +1802,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-glossary-modal">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" id="btn-open-glossary-modal">
               <span class="settings-label-col">
                 <span class="settings-label">クラブ経営ガイド</span>
               </span>
@@ -1810,7 +1810,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-trait-encyclopedia-modal">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" id="btn-open-trait-encyclopedia-modal">
               <span class="settings-label-col">
                 <span class="settings-label">選手特徴（スキル）図鑑</span>
               </span>
@@ -1819,7 +1819,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-tab-tour">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" id="btn-open-tab-tour">
               <span class="settings-label-col">
                 <span class="settings-label">各タブ案内を再表示</span>
               </span>
@@ -1827,7 +1827,7 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
-            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-app-info-modal">
+            <button type="button" class="settings-row settings-row-action settings-nav-item settings-non-match-item" id="btn-open-app-info-modal">
               <span class="settings-label-col">
                 <span class="settings-label">アプリ情報・プライバシー</span>
               </span>
@@ -2014,6 +2014,9 @@
         </div>
       </div>
       <div class="settings-modal-footer settings-title-return-row" id="settings-modal-footer">
+        <button type="button" class="btn btn-primary settings-resume-match-btn hidden" id="btn-settings-resume-match">
+          <span>試合へ戻る</span>
+        </button>
         <button type="button" class="settings-title-return-btn" id="btn-settings-return-title">
           <svg class="settings-title-return-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M8 16H4.5A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4H8"/>
@@ -2907,7 +2910,7 @@
   <script src="monetization.js?v=20261230_2224"></script>
   <script src="sim-pitch-engine.js?v=20270101_1630"></script>
   <script src="match-engine.js?v=20270102_0020"></script>
-  <script src="storage.js?v=20270102_0020"></script>
+  <script src="storage.js?v=20270102_0040"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <!-- 各タブ案内チュートリアル オーバーレイ（軽量コーチマーク） -->
@@ -2965,6 +2968,6 @@
   <script src="gm-cinema-events.js?v=20261230_2208"></script>
   <script src="stadium-3d.js?v=20270101_2530"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
-  <script src="main.js?v=20270102_0020"></script>
+  <script src="main.js?v=20270102_0040"></script>
 </body>
 </html>

@@ -3811,16 +3811,20 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
   if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : 'メニュー';
   const footerEl = document.getElementById('settings-modal-footer');
   const titleBtn = document.getElementById('btn-settings-return-title');
+  const resumeMatchBtn = document.getElementById('btn-settings-resume-match');
   const footerBackBtn = document.getElementById('btn-settings-footer-back');
+  const isMatchPauseMenu = overlay.classList.contains('is-match-pause-menu');
   if (footerEl) {
     const mainMenuEl = document.getElementById('main-menu-screen');
     const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
     if (isSub) {
       footerEl.classList.remove('hidden');
+      if (resumeMatchBtn) resumeMatchBtn.classList.add('hidden');
       if (titleBtn) titleBtn.classList.add('hidden');
       if (footerBackBtn) footerBackBtn.classList.remove('hidden');
     } else {
-      footerEl.classList.toggle('hidden', isOnMainMenu);
+      footerEl.classList.toggle('hidden', isOnMainMenu && !isMatchPauseMenu);
+      if (resumeMatchBtn) resumeMatchBtn.classList.toggle('hidden', !isMatchPauseMenu);
       if (titleBtn) titleBtn.classList.toggle('hidden', isOnMainMenu);
       if (footerBackBtn) footerBackBtn.classList.add('hidden');
     }
@@ -3852,6 +3856,7 @@ function openSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) {
     overlay.classList.remove('is-modal-nav-silent', 'is-modal-behind', 'is-bottomsheet-settled', 'is-bottomsheet-settling');
+    overlay.classList.toggle('is-match-pause-menu', isInLiveMatch);
   }
   const soundCheck = document.getElementById('setting-sound-enabled');
   const soundLabel = document.getElementById('setting-sound-enabled-label');
@@ -3932,7 +3937,7 @@ function openSettingsModal() {
   }
   const summaryEl = document.getElementById('settings-mobile-header-summary');
   if (summaryEl) {
-    if (isOnMainMenu) {
+    if (isOnMainMenu || isInLiveMatch) {
       summaryEl.classList.add('hidden');
       summaryEl.innerHTML = '';
     } else {
@@ -4043,7 +4048,7 @@ function closeSettingsModal(options = {}) {
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) {
     overlay.classList.add('hidden');
-    overlay.classList.remove('is-modal-behind', 'is-modal-nav-silent');
+    overlay.classList.remove('is-modal-behind', 'is-modal-nav-silent', 'is-match-pause-menu');
   }
   setSettingsModalPanel(null);
   const resetBar = document.getElementById('settings-reset-confirm-bar');
@@ -4189,6 +4194,13 @@ function initMainMenuAndModals() {
   const btnSettingsReturn = document.getElementById('btn-settings-return-title');
   if (btnSettingsReturn) {
     btnSettingsReturn.addEventListener('click', handleReturnToTitle);
+  }
+  const btnSettingsResumeMatch = document.getElementById('btn-settings-resume-match');
+  if (btnSettingsResumeMatch) {
+    btnSettingsResumeMatch.addEventListener('click', () => {
+      saveSettingsToStorage();
+      closeSettingsModal();
+    });
   }
 
   // Records modal close
