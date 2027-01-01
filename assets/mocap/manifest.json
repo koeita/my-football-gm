@@ -1,0 +1,176 @@
+{
+  "_comment": "assets/mocap/ に置いた FBX / BVH / GLB を 4.1頭身GLB選手 (19ボーン) へ自動リターゲットする設定。ファイルが存在しない項目は自動でスキップされ現行プロシージャル版が使われます。",
+  "clips": {
+    "idle": {
+      "file": "idle.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "walk": {
+      "file": "walk.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "jog": {
+      "file": "jog.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "run": {
+      "file": "run.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "sprint": {
+      "file": "sprint.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "dribble": {
+      "file": "dribble.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "jockey": {
+      "file": "jockey.fbx",
+      "loop": true,
+      "in_place": "xy_linear",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "kick_r": {
+      "file": "kick_r.fbx",
+      "mirror_to": "kick_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "pass_r": {
+      "file": "pass_r.fbx",
+      "mirror_to": "pass_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "double_touch": {
+      "file": "double_touch.fbx",
+      "loop": false,
+      "in_place": "y",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "scissors": {
+      "file": "scissors.fbx",
+      "loop": false,
+      "in_place": "y",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "trap": {
+      "file": "trap.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "header": {
+      "file": "header.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "speed_scale": 1.1,
+      "source_fps": 30
+    },
+    "volley": {
+      "file": "volley.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "speed_scale": 1.1,
+      "source_fps": 30
+    },
+    "slide_tackle": {
+      "file": "slide_tackle.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "speed_scale": 1.1,
+      "source_fps": 30
+    },
+    "gk_ready": {
+      "file": "gk_ready.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "gk_dive_r": {
+      "file": "gk_dive_r.fbx",
+      "mirror_to": "gk_dive_l",
+      "loop": false,
+      "in_place": "y",
+      "ground_clamp": false,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "throw_hold": {
+      "file": "throw_hold.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "throw": {
+      "file": "throw.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "celebrate": {
+      "file": "celebrate.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "defeat": {
+      "file": "defeat.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    }
+  }
+}

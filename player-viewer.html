@@ -209,6 +209,17 @@
       color: var(--muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+    .clip-btn .mocap-tag {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 4px;
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      vertical-align: middle;
+    }
     .clip-btn.active {
       border-color: rgba(46, 204, 113, 0.45);
       border-left-color: var(--accent);
@@ -719,6 +730,21 @@
           loadFallback.classList.add('show');
         });
       };
+
+      // Optional mocap_meta.json to highlight clips sourced from real mocap
+      fetch('assets/models/player/mocap_meta.json?v=' + Date.now())
+        .then((r) => (r && r.ok ? r.json() : null))
+        .then((meta) => {
+          if (!meta || !Array.isArray(meta.mocapClips)) return;
+          const set = new Set(meta.mocapClips);
+          document.querySelectorAll('.clip-btn').forEach((btn) => {
+            if (set.has(btn.dataset.clip) && !btn.querySelector('.mocap-tag')) {
+              const span = btn.querySelector('span');
+              if (span) span.insertAdjacentHTML('beforeend', '<span class="mocap-tag">MOCAP</span>');
+            }
+          });
+        })
+        .catch(() => {});
 
       fetch(GLB_URL)
         .then((res) => {

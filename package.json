@@ -13,7 +13,8 @@
     "test:vitest": "vitest run --changed",
     "test:vitest:all": "vitest run",
     "build:ios-web": "python scripts/build_ios_web.py",
-    "build:ios-web:strict": "python scripts/build_ios_web.py --strict-offline"
+    "build:ios-web:strict": "python scripts/build_ios_web.py --strict-offline",
+    "build:player": "python scripts/build_player_glb.py"
   },
   "keywords": [
     "game",

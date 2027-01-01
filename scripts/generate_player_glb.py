@@ -18,6 +18,7 @@ Usage:
   blender --background --python scripts/generate_player_glb.py
 """
 
+import json
 import math
 import os
 import sys
@@ -25,9 +26,16 @@ import bpy
 import bmesh
 from mathutils import Vector, Euler, Matrix
 
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+import mocap_retarget
+
+ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+MOCAP_DIR = os.path.join(ROOT_DIR, "assets", "mocap")
 OUT_DIR = os.path.join(ROOT_DIR, "assets", "models", "player")
 OUT_GLB = os.path.join(OUT_DIR, "soccer_player.glb")
+OUT_META = os.path.join(OUT_DIR, "mocap_meta.json")
 PREVIEW_PNG = os.path.join(ROOT_DIR, "_tmp_player_preview.png")
 
 # ==============================================================================
@@ -1239,14 +1247,24 @@ def build_all_animations(arm_obj):
     ]
 
     bpy.context.scene.render.fps = FPS
+
+    # 1. Apply any real mocap overrides dropped into assets/mocap/ first
+    mocap_clips = mocap_retarget.load_and_apply_mocap_overrides(arm_obj, MOCAP_DIR, target_fps=FPS)
+
+    # 2. Fill remaining clips with procedural fallback animations
     for name, nf, fn in clips:
+        if name in mocap_clips:
+            continue
         build_action(arm_obj, name, nf, fn)
 
     # Reset pose to clean rest pose before exporting
     for pb in arm_obj.pose.bones:
         pb.location = (0, 0, 0)
+        pb.rotation_quaternion = (1, 0, 0, 0)
         pb.rotation_euler = (0, 0, 0)
         pb.scale = (1, 1, 1)
+
+    return sorted(mocap_clips)
 
 
 # ==============================================================================
@@ -1286,8 +1304,12 @@ def main():
     body_obj, glove_obj, arm_hand_tips = build_player_meshes(mats)
     arm_obj = build_armature(arm_hand_tips)
     assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips)
-    build_all_animations(arm_obj)
+    mocap_clips = build_all_animations(arm_obj)
     export_glb(arm_obj, body_obj, glove_obj)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(OUT_META, "w", encoding="utf-8") as f:
+        json.dump({"mocapClips": mocap_clips}, f, indent=2, ensure_ascii=False)
+    print(f"MOCAP SUMMARY: {len(mocap_clips)}/24 clips from mocap ({mocap_clips})")
 
 
 if __name__ == "__main__":
