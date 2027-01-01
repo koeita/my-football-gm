@@ -4749,7 +4749,7 @@ const Stadium3DViewer = (() => {
       // 初回フレームや長距離リセット時のみ即時反映（通常フレームの最終描画・連続ブレンドは tickMatch3dFrame へ一元化）
       if (typeof match3d._visBallX !== 'number' || fb.isTeleport) {
         match3d._visBallX = bw.x;
-        match3d._visBallY = b.y + 0.052 + bzH;
+        match3d._visBallY = b.y + 0.057 + bzH;
         match3d._visBallZ = bw.z;
         match3d._ballBlendOffX = 0;
         match3d._ballBlendOffY = 0;
@@ -4757,7 +4757,7 @@ const Stadium3DViewer = (() => {
         match3d._dribBall = null;
         match3d.ballCurX = bw.x;
         match3d.ballCurZ = bw.z;
-        match3d.ballMesh.position.set(bw.x, b.y + 0.052 + bzH, bw.z);
+        match3d.ballMesh.position.set(bw.x, b.y + 0.057 + bzH, bw.z);
         match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       }
 
@@ -6807,8 +6807,8 @@ const Stadium3DViewer = (() => {
         let rollVx = match3d.ballVx || 0;
         let rollVz = match3d.ballVz || 0;
         let rollSpin = match3d.scriptBallSpin || 0;
-        let shadowScale = Math.max(0.32, 1.0 - tgtH * 0.28);
-        let shadowOp = Math.max(0.14, 0.56 - tgtH * 0.17);
+        let shadowScale = Math.max(0.28, 1.0 - tgtH * 0.44);
+        let shadowOp = Math.max(0.14, 0.62 - tgtH * 0.28);
 
         if (useHeldBall) {
           const hYaw = hNode.yaw || 0;
