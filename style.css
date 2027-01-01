@@ -55837,23 +55837,26 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   }
 }
 
-/* メニュー（#settings-modal-overlay）：PC・モバイル共通でコンテンツ高さに自然にフィットする中央モーダル */
+/* メニュー（#settings-modal-overlay）：階層遷移してもサイズが一切ブレない固定高さ中央モーダル */
 #settings-modal-overlay .settings-modal-card {
   width: min(440px, calc(100vw - 24px)) !important;
   max-width: 440px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: min(86dvh, 660px) !important;
+  height: min(74dvh, 520px) !important;
+  min-height: min(74dvh, 520px) !important;
+  max-height: min(74dvh, 520px) !important;
   border-radius: var(--radius-modal, 18px) !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow: none !important;
 }
 
 #settings-modal-overlay .settings-modal-body {
-  flex: 0 1 auto;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
 }
 
-/* 試合観戦中ポーズメニュー：試合中に不要な項目を隠し、試合へ戻る＋音量/演出へ最短アクセス */
+/* 試合観戦中ポーズメニュー：試合中に不要な項目を隠し、サイズ一定のコンパクト中央モーダルに統一 */
 #settings-modal-overlay.is-match-pause-menu .settings-non-match-item {
   display: none !important;
 }
@@ -55861,6 +55864,9 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 #settings-modal-overlay.is-match-pause-menu .settings-modal-card {
   width: min(360px, calc(100vw - 32px)) !important;
   max-width: 360px !important;
+  height: min(64dvh, 450px) !important;
+  min-height: min(64dvh, 450px) !important;
+  max-height: min(64dvh, 450px) !important;
 }
 
 #settings-modal-overlay .settings-modal-footer {
@@ -55911,9 +55917,19 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     animation: modalCenterPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
+  /* メニューはモバイルでもサブ画面遷移時に高さがブレない固定サイズに維持 */
+  body #settings-modal-overlay.modal-overlay > .modal-card {
+    height: min(72dvh, 520px) !important;
+    min-height: min(72dvh, 520px) !important;
+    max-height: min(72dvh, 520px) !important;
+  }
+
   body #settings-modal-overlay.is-match-pause-menu.modal-overlay > .modal-card {
     width: min(352px, calc(100vw - 32px)) !important;
     max-width: min(352px, calc(100vw - 32px)) !important;
+    height: min(64dvh, 450px) !important;
+    min-height: min(64dvh, 450px) !important;
+    max-height: min(64dvh, 450px) !important;
   }
 
   /* 中央モーダルも統一スリムヘッダー（#1c2024・横線なし・padding 7px 14px・min-height 42px）を遵守 */
@@ -55998,6 +56014,26 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     background: #1c2024 !important;
     flex-shrink: 0 !important;
     touch-action: manipulation !important;
+  }
+
+  /* 全画面モーダル内のスクロール本体から旧 max-height: calc(85vh - 110px) 制約を完全解除し下端余白を解消 */
+  body #match-precheck-modal .precheck-modal-body,
+  body #initial-staff-setup-modal #staff-setup-body,
+  body #global-club-editor-modal .global-club-editor-body,
+  body #club-identity-modal .club-identity-modal-body,
+  body #player-editor-modal .player-editor-body,
+  body #season-summary-hub-modal .modal-body,
+  body #trophy-room-modal .modal-body,
+  body #trophy-room-modal .trophy-room-modal-body,
+  body #records-modal-overlay .modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  body #trophy-room-modal .trophy-room-modal-body,
+  body #records-modal-overlay .modal-body {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 20px) !important;
   }
 
   body #match-precheck-modal .precheck-modal-footer,
