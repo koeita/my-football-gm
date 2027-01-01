@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270101_0855">
+  <link rel="stylesheet" href="style.css?v=20270102_0020">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -67,7 +67,7 @@
             </button>
 
             <button type="button" class="menu-list-row" id="btn-menu-settings">
-              <span class="menu-list-label">設定</span>
+              <span class="menu-list-label">メニュー</span>
               <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
             </button>
           </div>
@@ -168,12 +168,12 @@
       </div>
 
       <div class="header-utility-actions">
-        <button type="button" class="btn btn-secondary btn-header-settings" id="btn-header-settings" title="設定を開く（タイトル画面へ戻る、各種設定）" aria-label="設定">
+        <button type="button" class="btn btn-secondary btn-header-settings" id="btn-header-settings" title="メニューを開く（タイトル画面へ戻る、各種設定）" aria-label="メニュー">
           <svg class="header-settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
-          <span class="btn-text-pc mono">設定</span>
+          <span class="btn-text-pc mono">メニュー</span>
         </button>
       </div>
     </header>
@@ -1740,13 +1740,13 @@
     <div class="modal-card settings-modal-card">
       <div class="profile-modal-header">
         <div class="profile-header-left">
-          <button type="button" class="settings-back-btn hidden" id="btn-settings-back" aria-label="設定一覧へ戻る">
+          <button type="button" class="settings-back-btn hidden" id="btn-settings-back" aria-label="メニューへ戻る">
             <span aria-hidden="true">‹</span>
             <span>戻る</span>
           </button>
           <div class="profile-identity">
-            <span class="hidden modal-category mono">SYSTEM PREFERENCES</span>
-            <h2 class="profile-player-name" id="settings-modal-title">設定</h2>
+            <span class="hidden modal-category mono">MENU</span>
+            <h2 class="profile-player-name" id="settings-modal-title">メニュー</h2>
           </div>
         </div>
         <button type="button" class="btn-modal-close mono" id="btn-close-settings-modal" aria-label="閉じる">✕</button>
@@ -1756,7 +1756,7 @@
         <div id="settings-nav-root" class="settings-nav-root">
           <div id="settings-mobile-header-summary" class="settings-mobile-header-summary hidden" aria-label="クラブステータス詳細"></div>
 
-          <div class="settings-nav-list" role="menu" aria-label="設定メニュー一覧">
+          <div class="settings-nav-list" role="menu" aria-label="メニュー一覧">
             <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="sound">
               <span class="settings-label-col">
                 <span class="settings-label">サウンド</span>
@@ -2024,7 +2024,7 @@
         </button>
         <button type="button" class="settings-sub-back-footer-btn hidden" id="btn-settings-footer-back">
           <span aria-hidden="true">‹</span>
-          <span>設定一覧へ戻る</span>
+          <span>メニューへ戻る</span>
         </button>
       </div>
     </div>
@@ -2576,13 +2576,24 @@
         <!-- 下部コントロールバー -->
         <div class="match-live-controls">
           <div class="match-live-action-right">
-            <button type="button" class="btn btn-secondary btn-sm mono hidden" id="btn-match-toggle-pause" aria-pressed="false" title="試合を一時停止 / 再開">
+            <button type="button" class="btn btn-secondary btn-sm mono hidden match-hud-icon-btn" id="btn-match-toggle-pause" aria-pressed="false" aria-label="一時停止 / 再開" title="試合を一時停止 / 再開">
               <span class="match-pause-icon" id="match-pause-icon" aria-hidden="true">
-                <svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>
               </span>
-              <span id="match-pause-label">停止</span>
+              <span id="match-pause-label" class="sr-only">停止</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へ</button>
+            <button type="button" class="btn btn-secondary btn-sm mono match-hud-icon-btn" id="btn-match-skip-to-summary" aria-label="結果へスキップ" title="試合経過をスキップして結果サマリーを表示">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <polygon points="2,3 9.2,8 2,13"/>
+                <rect x="10.8" y="3" width="2.4" height="10" rx="0.7"/>
+              </svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm mono match-hud-icon-btn" id="btn-match-open-menu" aria-label="メニュー" title="メニューを開く">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </button>
           </div>
         </div>
         <!-- 試合終了後：サマリー遷移ボタン専用中央固定バー -->
@@ -2699,11 +2710,35 @@
         </div>
         <div class="skip-stop-section">
           <div class="skip-stop-title">自動停止条件</div>
-          <div class="skip-stop-options" role="group" aria-label="自動停止条件">
-            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-offers" checked><span>オファー</span></label>
-            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-injury" checked><span>主力負傷</span></label>
-            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked><span>警告</span></label>
-            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked><span>締切日</span></label>
+          <div class="skip-stop-options skip-stop-toggle-grid" role="group" aria-label="自動停止条件">
+            <label class="skip-stop-toggle-row">
+              <span class="skip-stop-toggle-name">オファー</span>
+              <span class="skip-stop-switch-wrap">
+                <input type="checkbox" id="setting-skip-stop-offers" class="settings-switch-input" checked>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </span>
+            </label>
+            <label class="skip-stop-toggle-row">
+              <span class="skip-stop-toggle-name">主力負傷</span>
+              <span class="skip-stop-switch-wrap">
+                <input type="checkbox" id="setting-skip-stop-injury" class="settings-switch-input" checked>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </span>
+            </label>
+            <label class="skip-stop-toggle-row">
+              <span class="skip-stop-toggle-name">警告</span>
+              <span class="skip-stop-switch-wrap">
+                <input type="checkbox" id="setting-skip-stop-board" class="settings-switch-input" checked>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </span>
+            </label>
+            <label class="skip-stop-toggle-row">
+              <span class="skip-stop-toggle-name">締切日</span>
+              <span class="skip-stop-switch-wrap">
+                <input type="checkbox" id="setting-skip-stop-deadline" class="settings-switch-input" checked>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </span>
+            </label>
           </div>
         </div>
         <div class="skip-date-summary-wrap">
@@ -2871,8 +2906,8 @@
   <script src="ios-native.js?v=20261229_0225"></script>
   <script src="monetization.js?v=20261230_2224"></script>
   <script src="sim-pitch-engine.js?v=20270101_1630"></script>
-  <script src="match-engine.js?v=20270101_1600"></script>
-  <script src="storage.js?v=20261231_1855"></script>
+  <script src="match-engine.js?v=20270102_0020"></script>
+  <script src="storage.js?v=20270102_0020"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <!-- 各タブ案内チュートリアル オーバーレイ（軽量コーチマーク） -->
@@ -2930,6 +2965,6 @@
   <script src="gm-cinema-events.js?v=20261230_2208"></script>
   <script src="stadium-3d.js?v=20270101_2530"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
-  <script src="main.js?v=20270101_0845"></script>
+  <script src="main.js?v=20270102_0020"></script>
 </body>
 </html>

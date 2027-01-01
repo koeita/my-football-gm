@@ -13025,6 +13025,7 @@ function transitionToMatchSummary(isQuickResult = false) {
   const phaseSummary = document.getElementById('match-phase-summary');
   const btnSkip = document.getElementById('btn-match-skip-to-summary');
   const btnPause = document.getElementById('btn-match-toggle-pause');
+  const btnMenu = document.getElementById('btn-match-open-menu');
   const btnClose = document.getElementById('btn-close-match-modal');
   const summaryBody = document.getElementById('match-summary-body');
 
@@ -13033,6 +13034,7 @@ function transitionToMatchSummary(isQuickResult = false) {
   if (phaseSummary) phaseSummary.classList.remove('hidden');
   if (btnSkip) btnSkip.classList.add('hidden');
   if (btnPause) btnPause.classList.add('hidden');
+  if (btnMenu) btnMenu.classList.add('hidden');
   if (btnClose) btnClose.classList.add('hidden'); // ユーザー指示：マッチサマリー右上の✕ボタンをなくす
   if (!summaryBody || !matchLiveState.matchData) return;
 
@@ -13965,6 +13967,8 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   if (phasePitch) phasePitch.classList.remove('hidden');
   if (phaseSummary) phaseSummary.classList.add('hidden');
   if (btnSkip) btnSkip.classList.remove('hidden');
+  const btnMenuShow = document.getElementById('btn-match-open-menu');
+  if (btnMenuShow) btnMenuShow.classList.remove('hidden');
   if (btnClose) btnClose.classList.add('hidden');
   if (btnSummaryFooter) btnSummaryFooter.classList.add('hidden');
   if (htOverlay) htOverlay.classList.add('hidden');
@@ -14004,6 +14008,12 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
     if (btnPauseInit) {
       btnPauseInit.addEventListener('click', () => {
         if (typeof toggleSimPitchPause === 'function') toggleSimPitchPause();
+      });
+    }
+    const btnMenuInit = document.getElementById('btn-match-open-menu');
+    if (btnMenuInit) {
+      btnMenuInit.addEventListener('click', () => {
+        if (typeof openSettingsModal === 'function') openSettingsModal();
       });
     }
     const btnResume = document.getElementById('btn-match-resume-second-half');
@@ -14090,11 +14100,23 @@ function syncMatchPauseButtonUi(paused, visible = true) {
   }
   if (iconEl) {
     iconEl.innerHTML = paused
-      ? '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><polygon points="4,2.5 13,8 4,13.5"/></svg>'
-      : '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>';
+      ? '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><polygon points="4,2.5 13,8 4,13.5"/></svg>'
+      : '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>';
   }
   if (labelEl) labelEl.textContent = paused ? '再開' : '停止';
   if (clockEl) clockEl.classList.toggle('is-paused', Boolean(paused && visible));
+}
+
+function isSimPitchPlaybackPaused() {
+  return Boolean(_simPitchUserPaused);
+}
+
+function setSimPitchPlaybackPaused(wantPaused) {
+  if (typeof _simPitchPauseToggleFn !== 'function') return false;
+  const target = Boolean(wantPaused);
+  if (Boolean(_simPitchUserPaused) === target) return false;
+  _simPitchPauseToggleFn();
+  return Boolean(_simPitchUserPaused) === target;
 }
 
 function toggleSimPitchPause() {
