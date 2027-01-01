@@ -558,6 +558,8 @@
       ball.vz = loftZ;
       ball.spin = appliedSpin;
       ball.holderId = null;
+      ball.lastPasserId = (!isShotKind && kind !== 'clearance') ? p.id : null;
+      ball.lastPassTime = (!isShotKind && kind !== 'clearance') ? (ball._curTimeSec || 0) : -99;
       ball.lastTouchSide = p.side;
       ball.lastTouchId = p.id;
       ball.inFlight = true;
@@ -601,6 +603,7 @@
     }
 
     function decideHolderAction(p, minute, timeSec) {
+      ball._curTimeSec = timeSec;
       const isHome = p.side === 'home';
       const dir = isHome ? 1 : -1;
       const oppGoalX = isHome ? PITCH_W : 0;
@@ -646,7 +649,7 @@
         if (rng() < otProb) {
           const targetY = pickShotTargetY(clamp(0.44 + (Number(p.skillMods && p.skillMods.oneTouchBonus) || 0) * 0.9, 0.40, 0.66));
           const finStat = (p.attrs && p.attrs.finishing) || p.ovr;
-          const otSpeed = 25.4 + (finStat - 60) * 0.14 + rng() * 4.2;
+          const otSpeed = 28.2 + (finStat - 60) * 0.15 + rng() * 4.6;
           const otOnTgt = targetY >= GOAL_Y_MIN && targetY <= GOAL_Y_MAX;
           const otLoft = calcShotLoftZ(distGoal, otSpeed, 'one_touch', otOnTgt, ball.z || 0);
           kickBallTo(p, oppGoalX, targetY, otSpeed, otLoft, 'shot', 'one_touch');
@@ -679,7 +682,7 @@
               ? (aimTop ? (GOAL_Y_MIN + 0.55 + rng() * 1.45) : (GOAL_Y_MAX - 0.55 - rng() * 1.45))
               : pickShotTargetY(0.0);
             const brFin = (p.attrs && p.attrs.finishing) || p.ovr;
-            const brSpeed = 26.0 + (brFin - 60) * 0.14 + rng() * 4.0;
+            const brSpeed = 28.6 + (brFin - 60) * 0.15 + rng() * 4.4;
             const brOnTgt = targetY >= GOAL_Y_MIN && targetY <= GOAL_Y_MAX;
             const brLoft = calcShotLoftZ(distGoal, brSpeed, 'breakaway', brOnTgt, 0);
             kickBallTo(p, oppGoalX, targetY, brSpeed, brLoft, 'shot', 'breakaway');
@@ -734,9 +737,9 @@
           } else {
             targetY = pickShotTargetY(onTargetRate);
           }
-          const baseV = shotKind === 'long' ? 28.6 : (shotKind === 'cutin' ? 27.0 : (shotKind === 'box' ? 26.0 : 26.0));
+          const baseV = shotKind === 'long' ? 31.6 : (shotKind === 'cutin' ? 29.8 : (shotKind === 'box' ? 28.8 : 28.4));
           const finStat = (p.attrs && p.attrs.finishing) || p.ovr;
-          const shotSpeed = baseV + (finStat - 60) * 0.14 + (shotKind === 'long' ? (Number(smShot.longShotBonus) || 0) * 12 : 0) + rng() * 4.5;
+          const shotSpeed = baseV + (finStat - 60) * 0.15 + (shotKind === 'long' ? (Number(smShot.longShotBonus) || 0) * 12 : 0) + rng() * 4.8;
           const shotOnTgt = targetY >= GOAL_Y_MIN && targetY <= GOAL_Y_MAX;
           const loftZ = calcShotLoftZ(distGoal, shotSpeed, shotKind, shotOnTgt, 0);
           // カットインやミドル・コントロールシュートでたまに強烈なカーブ回転を掛ける
@@ -893,7 +896,9 @@
         // 中央からフリーのサイド（WG/SM/SB）へ展開するボーナス（wingplay で強化）
         const isWideTarget = (isRoleWideAtk(m.role) || isRoleWideMid(m.role) || isRoleFb(m.role)) && Math.abs(m.y - oppGoalY) > 15;
         const wideSwitchBonus = (Math.abs(p.y - oppGoalY) < 14 && isWideTarget && minOppD > 4.5) ? (3.8 * tac.wingDrive) : 0;
-        const score = advance * 0.65 + Math.min(minOppD, 12) * 1.25 - blockedPenalty - Math.abs(d - 14) * 0.30 + crossBonus + wideSwitchBonus + (rng() - 0.5) * 6;
+        const isPingPongReturn = (ball.lastPasserId === m.id && (timeSec - (ball.lastPassTime || -99)) < 1.35);
+        const pingPongPenalty = isPingPongReturn ? 9.5 : 0;
+        const score = advance * 0.65 + Math.min(minOppD, 12) * 1.25 - blockedPenalty - pingPongPenalty - Math.abs(d - 14) * 0.30 + crossBonus + wideSwitchBonus + (rng() - 0.5) * 6;
         if (score > bestScore) {
           bestScore = score;
           bestMate = m;
@@ -1356,20 +1361,34 @@
               movePlayerToward(p, gx, gy, 0.85);
             }
           } else if (setPieceState.type === 'corner') {
+            const isCkRunIn = setPieceState.arrivedTicks >= Math.max(2, requiredPauseTicks - 5);
+            const ckNearSign = setPieceState.y < PITCH_H / 2 ? -1 : 1;
             if (p.side === spSide) {
               if (isRoleFw(p.role) || isRoleCb(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) {
-                const tx = oppGx - dir * (7.5 + (p.idx % 3) * 2.4);
-                const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 3.6, 18, PITCH_H - 18);
-                movePlayerToward(p, tx, ty, 0.90);
+                if (isCkRunIn) {
+                  // キッカーの助走に連動してニア・中央・ファーポスト前へ一斉に飛び込むラン・イン
+                  const lane = p.idx % 3; // 0:ニア, 1:中央, 2:ファー
+                  const runX = oppGx - dir * (lane === 0 ? 5.8 : (lane === 1 ? 8.2 : 7.0));
+                  const runY = clamp(PITCH_H / 2 + (lane === 0 ? ckNearSign * 4.2 : (lane === 1 ? ((p.idx % 2 === 0) ? -1.4 : 1.4) : -ckNearSign * 4.6)), 18, PITCH_H - 18);
+                  movePlayerToward(p, runX, runY, 1.04);
+                } else {
+                  // 蹴る前はペナルティスポット〜エリア端で構えつつ小刻みに駆け引き（棒立ち解消）
+                  const sway = Math.sin(timeSec * 2.8 + p.idx * 1.4) * 0.9;
+                  const tx = oppGx - dir * (12.8 + (p.idx % 3) * 2.0);
+                  const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.2 + sway, 16, PITCH_H - 16);
+                  movePlayerToward(p, tx, ty, 0.86);
+                }
               } else {
-                const tx = oppGx - dir * (isRoleDm(p.role) ? 24 : 18);
-                const ty = clamp(p.anchorY, 12, PITCH_H - 12);
+                const tx = oppGx - dir * (isRoleDm(p.role) ? 24 : 18.5);
+                const ty = clamp(p.anchorY + Math.sin(timeSec * 1.8 + p.idx) * 0.7, 12, PITCH_H - 12);
                 movePlayerToward(p, tx, ty, 0.82);
               }
             } else {
-              const tx = oppGx - dir * (6.8 + (p.idx % 4) * 2.3);
-              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 3.8, 16, PITCH_H - 16);
-              movePlayerToward(p, tx, ty, 0.88);
+              const defDepth = isCkRunIn ? (5.6 + (p.idx % 4) * 1.9) : (8.0 + (p.idx % 4) * 2.2);
+              const defSway = Math.sin(timeSec * 2.5 + p.idx * 1.7) * 0.6;
+              const tx = oppGx - dir * defDepth;
+              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 3.8 + defSway, 16, PITCH_H - 16);
+              movePlayerToward(p, tx, ty, isCkRunIn ? 0.96 : 0.86);
             }
           } else if (setPieceState.type === 'penalty') {
             // PK時：キッカーとGK以外の全選手はペナルティエリア外（18.5m以遠）へ整列
@@ -1377,6 +1396,7 @@
             const laneY = clamp(PITCH_H / 2 + ((p.idx % 7) - 3) * 5.2, 10, PITCH_H - 10);
             movePlayerToward(p, lineX, laneY, 0.95);
           } else if (setPieceState.type === 'free_kick') {
+            const isFkRunIn = setPieceState.arrivedTicks >= Math.max(2, requiredPauseTicks - 4);
             const wallIdx = wallIds ? wallIds.indexOf(p.id) : -1;
             if (wallIdx >= 0) {
               const ang = Math.atan2(PITCH_H / 2 - setPieceState.y, oppGx - setPieceState.x);
@@ -1387,13 +1407,17 @@
               const wy = clamp(setPieceState.y + Math.sin(ang) * 9.15 + perpY * offset, 6, PITCH_H - 6);
               movePlayerToward(p, wx, wy, 0.95);
             } else if (p.side === spSide) {
-              const tx = oppGx - dir * (11.5 + (p.idx % 3) * 2.6);
-              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.5, 14, PITCH_H - 14);
-              movePlayerToward(p, tx, ty, 0.82);
+              // 助走開始と同時にこぼれ球＆合わせ狙いでゴール前へ走り込む
+              const fkDepth = isFkRunIn ? (7.4 + (p.idx % 3) * 2.1) : (13.2 + (p.idx % 3) * 2.4);
+              const sway = isFkRunIn ? 0 : Math.sin(timeSec * 2.4 + p.idx * 1.3) * 0.7;
+              const tx = oppGx - dir * fkDepth;
+              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.2 + sway, 14, PITCH_H - 14);
+              movePlayerToward(p, tx, ty, isFkRunIn ? 1.00 : 0.82);
             } else {
-              const tx = oppGx - dir * (9.0 + (p.idx % 4) * 2.2);
-              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.2, 14, PITCH_H - 14);
-              movePlayerToward(p, tx, ty, 0.85);
+              const defDepth = isFkRunIn ? (6.8 + (p.idx % 4) * 1.9) : (10.2 + (p.idx % 4) * 2.2);
+              const tx = oppGx - dir * defDepth;
+              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.0, 14, PITCH_H - 14);
+              movePlayerToward(p, tx, ty, isFkRunIn ? 0.95 : 0.85);
             }
           } else if (setPieceState.type === 'goal_kick') {
             // ゴールキック時：FK/CK後のゴール前密集を解き、両チームともしっかりラインを押し上げて中盤へ展開する
@@ -1702,46 +1726,56 @@
         decideHolderAction(holder, minute, timeSec);
       }
       if (!ball.holderId) {
-        // 2. 独立したボール物理の更新（蹴り出しティックから即座に初速移動し0.2秒停滞を解消）
-        if (Math.abs(ball.spin || 0) > 0.05) {
-          const hSpd = Math.hypot(ball.vx, ball.vy);
-          if (hSpd > 3.5) {
-            const dTheta = ball.spin * MAGNUS_K * DT;
-            const cosD = Math.cos(dTheta);
-            const sinD = Math.sin(dTheta);
-            const nvx = ball.vx * cosD - ball.vy * sinD;
-            const nvy = ball.vx * sinD + ball.vy * cosD;
-            ball.vx = nvx;
-            ball.vy = nvy;
+        // 2. 独立したボール物理の更新（4サブステップ=0.05秒精度で空気抵抗・芝摩擦・マグヌスカーブ・着地バウンドを滑らかに積分）
+        const SUB_N = 4;
+        const subDt = DT / SUB_N;
+        const subGrassDrag = Math.pow(cfg.ballGrassFriction, 1 / SUB_N);
+        const subAirDrag = Math.pow(cfg.ballAirDrag, 1 / SUB_N);
+        const subSpinAir = Math.pow(0.96, 1 / SUB_N);
+        const subSpinGrass = Math.pow(0.78, 1 / SUB_N);
+        for (let sb = 0; sb < SUB_N; sb++) {
+          if (Math.abs(ball.spin || 0) > 0.05) {
+            const hSpd = Math.hypot(ball.vx, ball.vy);
+            if (hSpd > 3.5) {
+              const dTheta = ball.spin * MAGNUS_K * subDt;
+              const cosD = Math.cos(dTheta);
+              const sinD = Math.sin(dTheta);
+              const nvx = ball.vx * cosD - ball.vy * sinD;
+              const nvy = ball.vx * sinD + ball.vy * cosD;
+              ball.vx = nvx;
+              ball.vy = nvy;
+            }
+            ball.spin *= (ball.z > 0.05 ? subSpinAir : subSpinGrass);
+            if (Math.abs(ball.spin) < 0.05) ball.spin = 0;
           }
-          ball.spin *= (ball.z > 0.05 ? 0.96 : 0.78);
-          if (Math.abs(ball.spin) < 0.05) ball.spin = 0;
-        }
-        ball.x += ball.vx * DT;
-        ball.y += ball.vy * DT;
-        if (ball.z > 0 || ball.vz > 0) {
-          const prevZ0 = ball.z;
-          const prevVz0 = ball.vz;
-          const nextVz0 = prevVz0 - cfg.ballGravity * DT;
-          ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * DT;
-          if (ball.z <= 0) {
-            ball.z = 0;
-            const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
-            ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
-            ball.vx *= cfg.ballGrassFriction;
-            ball.vy *= cfg.ballGrassFriction;
+          ball.x += ball.vx * subDt;
+          ball.y += ball.vy * subDt;
+          if (ball.z > 0 || ball.vz > 0) {
+            const prevZ0 = ball.z;
+            const prevVz0 = ball.vz;
+            const nextVz0 = prevVz0 - cfg.ballGravity * subDt;
+            ball.z = prevZ0 + (prevVz0 + nextVz0) * 0.5 * subDt;
+            if (ball.z <= 0) {
+              ball.z = 0;
+              const impactV = Math.sqrt(Math.max(0, prevVz0 * prevVz0 + 2 * cfg.ballGravity * Math.max(0, prevZ0)));
+              ball.vz = impactV > 1.75 ? impactV * 0.45 : 0;
+              // 芝へ接地した瞬間のスキッド減速（自然なバウンドの伸びと転がり減衰）
+              ball.vx *= 0.945;
+              ball.vy *= 0.945;
+            } else {
+              ball.vz = nextVz0;
+              ball.vx *= subAirDrag;
+              ball.vy *= subAirDrag;
+            }
           } else {
-            ball.vz = nextVz0;
-            ball.vx *= cfg.ballAirDrag;
-            ball.vy *= cfg.ballAirDrag;
-          }
-        } else {
-          ball.vx *= cfg.ballGrassFriction;
-          ball.vy *= cfg.ballGrassFriction;
-          if (Math.hypot(ball.vx, ball.vy) < 0.25) {
-            ball.vx = 0;
-            ball.vy = 0;
-            ball.inFlight = false;
+            ball.vx *= subGrassDrag;
+            ball.vy *= subGrassDrag;
+            if (Math.hypot(ball.vx, ball.vy) < 0.25) {
+              ball.vx = 0;
+              ball.vy = 0;
+              ball.inFlight = false;
+              break;
+            }
           }
         }
 
@@ -1790,17 +1824,17 @@
                 } else if (isChipShot) {
                   saveProb = clamp(0.855 - dyGk * 0.068 + ovrBonus, 0.48, 0.92);
                 } else if (isCutInShotKind) {
-                  saveProb = clamp(0.885 - dyGk * 0.072 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.48, 0.93);
+                  saveProb = clamp(0.835 - dyGk * 0.075 - Math.max(0, shotSpeed - 27.0) * 0.012 + ovrBonus, 0.42, 0.90);
                 } else if (isVolleyShot) {
-                  saveProb = clamp(0.82 - dyGk * 0.074 + ovrBonus, 0.44, 0.91);
+                  saveProb = clamp(0.77 - dyGk * 0.076 + ovrBonus, 0.38, 0.88);
                 } else if (isHeaderShot) {
-                  saveProb = clamp(0.84 - dyGk * 0.070 + ovrBonus, 0.46, 0.92);
+                  saveProb = clamp(0.79 - dyGk * 0.072 + ovrBonus, 0.40, 0.89);
                 } else if (isLongShotKind) {
-                  saveProb = clamp(0.90 - dyGk * 0.072 - Math.max(0, shotSpeed - 26) * 0.011 + ovrBonus, 0.50, 0.94);
+                  saveProb = clamp(0.855 - dyGk * 0.074 - Math.max(0, shotSpeed - 28.5) * 0.012 + ovrBonus, 0.44, 0.91);
                 } else if (isHighDangerShot) {
-                  saveProb = clamp(0.895 - dyGk * 0.070 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus + (Number(gkSm.oneOnOneSaveBonus) || 0) * 0.45, 0.50, 0.95);
+                  saveProb = clamp(0.84 - dyGk * 0.074 - Math.max(0, shotSpeed - 27.0) * 0.012 + ovrBonus + (Number(gkSm.oneOnOneSaveBonus) || 0) * 0.45, 0.42, 0.91);
                 } else {
-                  saveProb = clamp(0.92 - dyGk * 0.070 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.52, 0.95);
+                  saveProb = clamp(0.87 - dyGk * 0.074 - Math.max(0, shotSpeed - 27.0) * 0.012 + ovrBonus, 0.45, 0.92);
                 }
               }
               if (canReach && rng() < saveProb) {
@@ -2548,7 +2582,7 @@
               if (useVolley) stats[taker.side].volleys += 1;
               const targetY = pickShotTargetY(0.60);
               const rebFin = (taker.attrs && taker.attrs.finishing) || taker.ovr;
-              const rebSpeed = 25.0 + (rebFin - 60) * 0.14 + rng() * 4.5;
+              const rebSpeed = 27.6 + (rebFin - 60) * 0.15 + rng() * 4.8;
               const rebDist = dist2(taker.x, taker.y, oppGx, targetY);
               const rebOnTgt = targetY >= GOAL_Y_MIN && targetY <= GOAL_Y_MAX;
               const rebLoft = calcShotLoftZ(rebDist, rebSpeed, useVolley ? 'volley' : 'rebound', rebOnTgt, ball.z || 0);
@@ -2569,7 +2603,7 @@
               if (useVolley) {
                 stats[taker.side].volleys += 1;
                 taker.skillAct = acroMod > 0 ? 'acrobatic_volley' : 'volley';
-                const volSpeed = 25.2 + (aerFin - 60) * 0.15 + acroMod * 8 + rng() * 4.5;
+                const volSpeed = 28.4 + (aerFin - 60) * 0.16 + acroMod * 8 + rng() * 4.8;
                 const volDist = dist2(taker.x, taker.y, oppGx, targetY);
                 const volOnTgt = targetY >= GOAL_Y_MIN && targetY <= GOAL_Y_MAX;
                 const volLoft = calcShotLoftZ(volDist, volSpeed, 'volley', volOnTgt, ball.z || 0.85);
