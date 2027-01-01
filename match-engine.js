@@ -15395,10 +15395,10 @@ function playSimPitchMatchOn3d(options = {}) {
               const m = metaList && metaList[i];
               const isKickingNow = isKickReleaseStep && Boolean(m && curFrame.holderId === m.id) && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5;
               const doWindupNext = !isKickingNow && !isStrikeAct(curAct) && isStrikeAct(nextAct) && pStepDist <= 6.5 && alpha > 0.12;
-              const doWindup2 = !isKickingNow && !doWindupNext && !isStrikeAct(curAct) && !isStrikeAct(nextAct) && isStrikeAct(next2Act) && Boolean(m && curFrame.holderId === m.id) && pStepDist <= 6.5 && alpha > 0.25;
+              const doWindup2 = !isKickingNow && !doWindupNext && !isStrikeAct(curAct) && !isStrikeAct(nextAct) && isStrikeAct(next2Act) && Boolean(m && curFrame.holderId === m.id) && pStepDist <= 6.5 && alpha > 0.05;
               pObj.act = isKickingNow ? nextAct : curAct;
               pObj.preKickAct = doWindupNext ? nextAct : (doWindup2 ? next2Act : null);
-              pObj.preKickAlpha = doWindupNext ? Math.min(1, (alpha - 0.12) / 0.88) : (doWindup2 ? Math.min(1, (alpha - 0.25) / 0.75) : 0);
+              pObj.preKickAlpha = doWindupNext ? Math.min(1, (alpha - 0.12) / 0.88) : (doWindup2 ? Math.min(1, (alpha - 0.05) / 0.95) : 0);
               if (isKickingNow && p1 && p1.length >= 5 && p1[3] != null) {
                 pObj.faceX = p1[3] * signFlip;
                 pObj.faceY = p1[4] * signFlip;
