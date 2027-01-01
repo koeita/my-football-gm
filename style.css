@@ -43134,7 +43134,16 @@ body::-webkit-scrollbar,
   flex-direction: column !important;
 }
 #settings-modal-overlay .profile-modal-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  min-height: 42px;
+  background: #1c2024;
+  border-bottom: none !important;
+  border-top-left-radius: var(--radius-modal, 18px);
+  border-top-right-radius: var(--radius-modal, 18px);
 }
 #settings-modal-overlay .profile-header-left {
   display: flex;
@@ -43290,9 +43299,11 @@ body::-webkit-scrollbar,
 }
 #settings-modal-overlay .settings-modal-footer {
   flex-shrink: 0;
-  padding: 10px 16px calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 12px) + 4px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px 16px 12px;
+  border-top: none !important;
   background: #171b20;
+  border-bottom-left-radius: var(--radius-modal, 18px);
+  border-bottom-right-radius: var(--radius-modal, 18px);
 }
 #settings-modal-overlay .settings-title-return-btn,
 #settings-modal-overlay .settings-sub-back-footer-btn {
@@ -43325,12 +43336,12 @@ body::-webkit-scrollbar,
   flex-shrink: 0;
 }
 
-/* クラブ情報コンパクトヘッダー（フラット・枠線なし） */
+/* クラブ情報コンパクトヘッダー（フラット・枠線なし・不要な横線撤去） */
 #settings-modal-overlay .settings-mobile-header-summary:not(.hidden) {
   display: block;
-  padding: 2px 0 8px;
+  padding: 6px 0 8px;
   margin-bottom: 2px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none !important;
 }
 #settings-modal-overlay .settings-mh-compact {
   display: flex;
@@ -54548,7 +54559,6 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .profile-modal-footer,
   #negotiation-modal .profile-modal-footer,
   #neg-modal-footer,
-  #settings-modal-overlay .settings-modal-footer,
   .bulk-renewal-footer,
   .season-hub-footer,
   .job-market-footer,
@@ -54557,7 +54567,6 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .global-club-editor-footer,
   .fixture-preview-footer,
   .skip-date-modal-footer,
-  .skip-confirm-footer,
   .modal-footer-bar,
   .single-num-footer,
   .gm-prop-footer,
@@ -55836,8 +55845,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   min-height: 0 !important;
   max-height: min(86dvh, 660px) !important;
   border-radius: var(--radius-modal, 18px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: none !important;
 }
 
 #settings-modal-overlay .settings-modal-body {
@@ -55897,8 +55906,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     max-height: calc(100dvh - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 16px) - max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 16px)) !important;
     margin: auto !important;
     border-radius: 18px !important;
-    border: 1px solid rgba(255, 255, 255, 0.11) !important;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    box-shadow: none !important;
     animation: modalCenterPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
@@ -55907,21 +55916,26 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     max-width: min(352px, calc(100vw - 32px)) !important;
   }
 
+  /* 中央モーダルも統一スリムヘッダー（#1c2024・横線なし・padding 7px 14px・min-height 42px）を遵守 */
   body #settings-modal-overlay .profile-modal-header,
   body #skip-confirm-modal .info-popup-header,
   body #board-crisis-modal .info-popup-header,
   body #gm-job-offer-modal .profile-top-club-bar,
   body #trophy-detail-modal .profile-modal-header {
+    background: #1c2024 !important;
     border-top: none !important;
+    border-bottom: none !important;
     border-top-left-radius: 18px !important;
     border-top-right-radius: 18px !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-    padding: 10px 14px !important;
+    padding: 7px 14px !important;
+    min-height: 42px !important;
     touch-action: manipulation !important;
   }
 
   body #settings-modal-overlay .settings-modal-footer,
   body #skip-confirm-modal .skip-confirm-footer {
+    border-top: none !important;
+    padding-top: 10px !important;
     padding-bottom: 12px !important;
   }
 
@@ -55974,14 +55988,14 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #trophy-room-modal .profile-modal-header,
   body #records-modal-overlay .profile-modal-header {
     border-top: none !important;
+    border-bottom: none !important;
     border-radius: 0 !important;
-    padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 8px) !important;
+    padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 7px) !important;
     padding-left: 14px !important;
     padding-right: 14px !important;
-    padding-bottom: 10px !important;
-    min-height: 44px !important;
-    background: #171b20 !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding-bottom: 7px !important;
+    min-height: 42px !important;
+    background: #1c2024 !important;
     flex-shrink: 0 !important;
     touch-action: manipulation !important;
   }
