@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2100';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2200';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -490,6 +490,7 @@ const Stadium3DViewer = (() => {
                 resolve(null);
                 return;
               }
+              let hasVertexColors = false;
               scene.traverse((obj) => {
                 if (!obj.userData) obj.userData = {};
                 obj.userData.isSharedGlbAsset = true;
@@ -497,6 +498,9 @@ const Stadium3DViewer = (() => {
                   obj.frustumCulled = false;
                   obj.castShadow = false;
                   obj.receiveShadow = false;
+                  if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color) {
+                    hasVertexColors = true;
+                  }
                   if (obj.material && obj.material.name) {
                     obj.userData.origMatName = obj.material.name;
                   }
@@ -508,7 +512,7 @@ const Stadium3DViewer = (() => {
                 const c = animations[i];
                 if (c && c.name) clipMap[c.name] = c;
               }
-              playerGlbTemplate = { scene, animations, clipMap };
+              playerGlbTemplate = { scene, animations, clipMap, hasVertexColors };
               resolve(playerGlbTemplate);
             },
             () => resolve(null)
@@ -1163,7 +1167,7 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
-  function buildTeamKitMaterials3d(THREE, kitSpec, fieldHex, secHex, gkHex, gkSecHex) {
+  function buildTeamKitMaterials3d(THREE, kitSpec, fieldHex, secHex, gkHex, gkSecHex, opts = {}) {
     const accHex = parseSafeColor(kitSpec && kitSpec.accent, secHex);
     const shortsHex = parseSafeColor(kitSpec && kitSpec.shortsColor, secHex);
     const socksHex = parseSafeColor(kitSpec && kitSpec.socksColor, fieldHex);
@@ -1171,51 +1175,74 @@ const Stadium3DViewer = (() => {
     const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
     const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex);
     const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
+    const useVc = Boolean(opts && opts.useVertexColors);
+    const fabricBump = ensureFabricBumpTexture(THREE);
 
     const fieldBody = new THREE.MeshStandardMaterial({
       color: bodyTex ? 0xffffff : new THREE.Color(fieldHex),
       map: bodyTex || null,
-      roughness: 0.74,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0022 : 0,
+      roughness: 0.80,
       metalness: 0.0,
-      envMapIntensity: 0.25
+      envMapIntensity: 0.30,
+      vertexColors: useVc
     });
     const fieldShorts = new THREE.MeshStandardMaterial({
       color: new THREE.Color(shortsHex),
-      roughness: 0.76,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0020 : 0,
+      roughness: 0.82,
       metalness: 0.0,
-      envMapIntensity: 0.25
+      envMapIntensity: 0.28,
+      vertexColors: useVc
     });
     const fieldSleeve = new THREE.MeshStandardMaterial({
       color: new THREE.Color(useAltSleeve ? secHex : fieldHex),
-      roughness: 0.74,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0022 : 0,
+      roughness: 0.80,
       metalness: 0.0,
-      envMapIntensity: 0.25
+      envMapIntensity: 0.30,
+      vertexColors: useVc
     });
     const fieldSocks = new THREE.MeshStandardMaterial({
       color: new THREE.Color(socksHex),
-      roughness: 0.78,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0026 : 0,
+      roughness: 0.86,
       metalness: 0.0,
-      envMapIntensity: 0.22
+      envMapIntensity: 0.24,
+      vertexColors: useVc
     });
     const gkBody = new THREE.MeshStandardMaterial({
       color: new THREE.Color(gkHex),
-      roughness: 0.72,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0022 : 0,
+      roughness: 0.78,
       metalness: 0.0,
-      envMapIntensity: 0.25
+      envMapIntensity: 0.30,
+      vertexColors: useVc
     });
     const gkShorts = new THREE.MeshStandardMaterial({
       color: new THREE.Color(gkSecHex || '#111827'),
-      roughness: 0.76,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0020 : 0,
+      roughness: 0.82,
       metalness: 0.0,
-      envMapIntensity: 0.25
+      envMapIntensity: 0.28,
+      vertexColors: useVc
     });
     const gkSleeve = gkBody;
     const gkSocks = gkShorts;
     const gkGlove = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f8fafc'),
-      roughness: 0.70,
-      metalness: 0.0,
-      envMapIntensity: 0.25
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.0018 : 0,
+      roughness: 0.62,
+      metalness: 0.02,
+      envMapIntensity: 0.34,
+      vertexColors: useVc
     });
     return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
   }
@@ -1461,6 +1488,43 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
+  let cachedFabricBumpTexture = null;
+  function ensureFabricBumpTexture(THREE) {
+    if (cachedFabricBumpTexture) return cachedFabricBumpTexture;
+    if (typeof document === 'undefined') return null;
+    const S = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(S, S);
+    const d = img.data;
+    // スポーツ用ポリエステルの細かな鹿の子/メッシュ織り目（repeat=1でも全柄テクスチャと干渉せず質感が出る周波数）
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const w1 = Math.sin(x * Math.PI * 0.5) * Math.sin(y * Math.PI * 0.5);
+        const w2 = Math.cos((x + y) * Math.PI * 0.25) * 0.38;
+        const rib = Math.sin(y * Math.PI * 0.25) * 0.16;
+        const v = Math.max(0, Math.min(255, Math.round(128 + (w1 * 34 + w2 * 22 + rib * 12))));
+        const idx = (y * S + x) * 4;
+        d[idx] = v;
+        d[idx + 1] = v;
+        d[idx + 2] = v;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    if (THREE.RepeatWrapping) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
+    tex.needsUpdate = true;
+    cachedFabricBumpTexture = tex;
+    return tex;
+  }
+
   function createMiniPlayerRigParts(THREE) {
     // バランス寄りデフォルメ（約2.7頭身）＋丸みのある関節球（肩・肘・膝・足首）で俯瞰シルエットと関節の滑らかさを両立
     const torsoGeo = new THREE.CylinderGeometry(0.078, 0.063, 0.158, 12);
@@ -1587,8 +1651,9 @@ const Stadium3DViewer = (() => {
     const contactTex = ensureContactShadowTexture(THREE);
     const contactGeo = new THREE.PlaneGeometry(0.48, 0.48);
     contactGeo.rotateX(-Math.PI / 2);
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.18 });
-    const soleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.60, metalness: 0.05 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.30, metalness: 0.16, envMapIntensity: 0.55 });
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.42 });
+    const glbSoleMat = new THREE.MeshStandardMaterial({ color: 0xdce3ec, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.45, vertexColors: true });
     const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.50, metalness: 0.10 });
     const hairTieMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.70, metalness: 0.05 });
     const headbandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide });
@@ -1599,7 +1664,7 @@ const Stadium3DViewer = (() => {
       shoulderGeo, sleeveGeo, cuffGeo, elbowJointGeo, foreArmGeo, handGeo, gloveGeo,
       neckGeo, headGeo, earGeo, faceGeo, faceMat,
       hairGeos, headbandGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo,
-      bootMat, soleMat, armbandMat, hairTieMat, headbandMat
+      bootMat, soleMat, glbSoleMat, armbandMat, hairTieMat, headbandMat
     };
   }
 
@@ -2052,6 +2117,7 @@ const Stadium3DViewer = (() => {
     const initSkinMat = opts.skinMat;
     const initHairMat = opts.hairMat;
     const initBootMat = opts.bootMat || parts.bootMat;
+    const initBootSoleMat = opts.bootSoleMat || (glbTemplate && glbTemplate.hasVertexColors ? parts.glbSoleMat : parts.soleMat);
 
     let torso = null;
     let collar = null;
@@ -2094,6 +2160,8 @@ const Stadium3DViewer = (() => {
       } else if (mName === 'Mat_Boot') {
         obj.material = initBootMat;
         bootMeshes.push(obj);
+      } else if (mName === 'Mat_BootSole') {
+        obj.material = initBootSoleMat;
       } else if (mName === 'Mat_Glove') {
         obj.material = teamMats.gkGlove;
         obj.visible = isGk;
@@ -4058,8 +4126,10 @@ const Stadium3DViewer = (() => {
     const homeGkHex = parseSafeColor(homeGkKit.primary, '#f1c40f');
     const awayGkHex = parseSafeColor(awayGkKit.primary, '#00d2d3');
 
-    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'));
-    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'));
+    const useGlbRigForMatch = Boolean(playerGlbTemplate && playerGlbTemplate.scene);
+    const useGlbVc = Boolean(useGlbRigForMatch && playerGlbTemplate.hasVertexColors);
+    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'), { useVertexColors: useGlbVc });
+    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'), { useVertexColors: useGlbVc });
 
     // 肌色・髪色マテリアルをキャッシュ共有（22人分の重複生成を削減）
     const skinMatCache = new Map();
@@ -4068,14 +4138,26 @@ const Stadium3DViewer = (() => {
     const getSharedSkinMat = (hex) => {
       const key = parseSafeColor(hex, '#d29462');
       if (!skinMatCache.has(key)) {
-        skinMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.85, metalness: 0.01 }));
+        skinMatCache.set(key, new THREE.MeshStandardMaterial({
+          color: new THREE.Color(key),
+          roughness: 0.64,
+          metalness: 0.02,
+          envMapIntensity: 0.32,
+          vertexColors: useGlbVc
+        }));
       }
       return skinMatCache.get(key);
     };
     const getSharedHairMat = (hex) => {
       const key = parseSafeColor(hex, '#1a1a1a');
       if (!hairMatCache.has(key)) {
-        hairMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), map: sharedHairTex || null, roughness: 0.86, metalness: 0.02 }));
+        hairMatCache.set(key, new THREE.MeshStandardMaterial({
+          color: new THREE.Color(key),
+          map: sharedHairTex || null,
+          roughness: 0.62,
+          metalness: 0.04,
+          envMapIntensity: 0.36
+        }));
       }
       return hairMatCache.get(key);
     };
@@ -4083,7 +4165,13 @@ const Stadium3DViewer = (() => {
     const getSharedBootMat = (hex) => {
       const key = parseSafeColor(hex, '#111827');
       if (!bootMatCache.has(key)) {
-        bootMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.40, metalness: 0.20 }));
+        bootMatCache.set(key, new THREE.MeshStandardMaterial({
+          color: new THREE.Color(key),
+          roughness: 0.30,
+          metalness: 0.16,
+          envMapIntensity: 0.55,
+          vertexColors: useGlbVc
+        }));
       }
       return bootMatCache.get(key);
     };
@@ -4137,6 +4225,8 @@ const Stadium3DViewer = (() => {
           isGk,
           skinMat: initSkinMat,
           hairMat: initHairMat,
+          bootMat: getSharedBootMat('#111827'),
+          bootSoleMat: useGlbVc ? playerParts.glbSoleMat : playerParts.soleMat,
           hairStyle: 'short',
           isBald: false,
           backNumTex: initNumTex,

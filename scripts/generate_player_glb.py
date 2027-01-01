@@ -73,15 +73,16 @@ def clear_scene():
 
 def create_materials():
     specs = [
-        ("Mat_Jersey",   (0.18, 0.72, 0.42, 1.0), 0.72, 0.0),
-        ("Mat_Collar",   (0.95, 0.96, 0.98, 1.0), 0.74, 0.0),
-        ("Mat_Sleeve",   (0.18, 0.72, 0.42, 1.0), 0.72, 0.0),
-        ("Mat_Shorts",   (0.94, 0.95, 0.97, 1.0), 0.76, 0.0),
-        ("Mat_Skin",     (0.84, 0.60, 0.42, 1.0), 0.64, 0.0),
-        ("Mat_Socks",    (0.18, 0.72, 0.42, 1.0), 0.78, 0.0),
-        ("Mat_SockTrim", (0.94, 0.95, 0.97, 1.0), 0.76, 0.0),
-        ("Mat_Boot",     (0.10, 0.11, 0.14, 1.0), 0.40, 0.12),
-        ("Mat_Glove",    (0.96, 0.97, 0.99, 1.0), 0.68, 0.0),
+        ("Mat_Jersey",   (0.18, 0.72, 0.42, 1.0), 0.80, 0.00),
+        ("Mat_Collar",   (0.95, 0.96, 0.98, 1.0), 0.80, 0.00),
+        ("Mat_Sleeve",   (0.18, 0.72, 0.42, 1.0), 0.80, 0.00),
+        ("Mat_Shorts",   (0.94, 0.95, 0.97, 1.0), 0.82, 0.00),
+        ("Mat_Skin",     (0.84, 0.60, 0.42, 1.0), 0.64, 0.02),
+        ("Mat_Socks",    (0.18, 0.72, 0.42, 1.0), 0.86, 0.00),
+        ("Mat_SockTrim", (0.94, 0.95, 0.97, 1.0), 0.84, 0.00),
+        ("Mat_Boot",     (0.10, 0.11, 0.14, 1.0), 0.30, 0.16),
+        ("Mat_BootSole", (0.85, 0.88, 0.92, 1.0), 0.44, 0.12),
+        ("Mat_Glove",    (0.96, 0.97, 0.99, 1.0), 0.62, 0.02),
     ]
     mats = {}
     for name, rgba, rough, metal in specs:
@@ -164,7 +165,10 @@ def add_lofted_tube(bm, rings, mat_idx_fn, uv_fn=None, cap_bottom=False, cap_top
                 pass
 
 
-def make_ellipse_ring(cx, cy, cz, rx, ry, n=16, front_bulge=0.0, back_bulge=0.0, flat_chest=0.0):
+def make_ellipse_ring(
+    cx, cy, cz, rx, ry, n=16,
+    front_bulge=0.0, back_bulge=0.0, flat_chest=0.0, v_dip=0.0,
+):
     """
     Creates ring in XY plane at height cz.
     Angle theta=0 at -Y (front), +pi/2 at +X (left), pi at +Y (back), -pi/2 at -X (right).
@@ -178,27 +182,49 @@ def make_ellipse_ring(cx, cy, cz, rx, ry, n=16, front_bulge=0.0, back_bulge=0.0,
         sy = -math.cos(th)
         x = cx + sx * rx
         y = cy + sy * ry
-        # Subtle anatomical chest/back shaping
+        z = cz
+        # Subtle anatomical chest/back shaping & collar front V-dip
         if sy < 0:
             y -= front_bulge * ((-sy) ** 1.6)
             if flat_chest > 0:
                 y += flat_chest * (abs(sx) ** 2) * (-sy)
+            if v_dip > 0:
+                z -= v_dip * ((-sy) ** 2.4)
         else:
             y += back_bulge * (sy ** 1.6)
-        pts.append(Vector((x, y, cz)))
+        pts.append(Vector((x, y, z)))
     return pts
 
 
-def make_limb_ring(center, axis_u, axis_v, ru, rv, n=12, y_stretch=0.0):
+def make_limb_ring(center, axis_u, axis_v, ru, rv, n=12, finger_ridge=0.0):
     """Ring around a limb axis with orthonormal basis (axis_u, axis_v)."""
     pts = []
     for j in range(n):
         th = (j / n) * math.tau
         cu = math.cos(th)
         sv = math.sin(th)
-        p = center + axis_u * (cu * ru) + axis_v * (sv * rv)
+        r_mod = 1.0 + finger_ridge * math.cos(4.0 * th) if finger_ridge > 0.0 else 1.0
+        p = center + axis_u * (cu * ru) + axis_v * (sv * rv * r_mod)
         pts.append(p)
     return pts
+
+
+def add_boot_stud(bm, cx, cy, z_bot, z_top, r_bot, r_top, mat_index, n_seg=6):
+    """Adds a low-poly tapered football boot stud with flat ground contact at z_bot."""
+    rings = [
+        make_ellipse_ring(cx, cy, z_bot, r_bot, r_bot, n=n_seg),
+        make_ellipse_ring(cx, cy, z_top, r_top, r_top, n=n_seg),
+    ]
+    add_lofted_tube(
+        bm,
+        rings,
+        mat_idx_fn=lambda ri: mat_index,
+        uv_fn=lambda ri, j, n, pt: (j / n, ri * 0.2),
+        cap_bottom=True,
+        cap_top=True,
+        mat_cap_bot=mat_index,
+        mat_cap_top=mat_index,
+    )
 
 
 def build_player_meshes(mats):
@@ -206,43 +232,48 @@ def build_player_meshes(mats):
     mat_idx = {name: i for i, name in enumerate(mats.keys())}
 
     # ==========================================================================
-    # A. MAIN BODY MESH (Torso + Pelvis + Neck + Head + Arms + Legs + Boots)
+    # A. MAIN BODY MESH (Torso + Collar + Hem + Neck + Head + Arms/Hands + Legs/Shorts/Socks + Boots/Studs)
     # ==========================================================================
     bm = bmesh.new()
 
-    # 1. TORSO + PELVIS + NECK (4.1-head athletic stylized torso: broad chest, solid hips)
-    #    Each tuple: (z, rx, ry, y_off, front_bulge, back_bulge, strip_mat)
+    # 1. TORSO + PELVIS + UNTUCKED JERSEY HEM + RIBBED V-DIP COLLAR + NECK
+    #    Each tuple: (z, rx, ry, y_off, front_bulge, back_bulge, v_dip, strip_mat)
     torso_profile = [
-        (0.196, 0.051, 0.042,  0.002, 0.000, 0.004, "Mat_Shorts"),  # Crotch base
-        (0.214, 0.066, 0.049,  0.003, 0.002, 0.007, "Mat_Shorts"),  # Glutes / hips
-        (0.236, 0.066, 0.047,  0.001, 0.002, 0.005, "Mat_Shorts"),  # Upper shorts
-        (0.250, 0.061, 0.044,  0.000, 0.001, 0.002, "Mat_Jersey"),  # Waistband / jersey hem
-        (0.268, 0.059, 0.043, -0.001, 0.002, 0.002, "Mat_Jersey"),  # Athletic waist
-        (0.292, 0.067, 0.047, -0.002, 0.006, 0.003, "Mat_Jersey"),  # Lower ribs
-        (0.318, 0.076, 0.050, -0.003, 0.008, 0.004, "Mat_Jersey"),  # Broad chest / pecs
-        (0.340, 0.079, 0.047, -0.001, 0.004, 0.003, "Mat_Jersey"),  # Upper chest / shoulders
-        (0.352, 0.052, 0.036,  0.000, 0.000, 0.000, "Mat_Collar"),  # Collar base
-        (0.360, 0.028, 0.026,  0.000, 0.000, 0.000, "Mat_Skin"),    # Collar top / neck start
-        (0.378, 0.023, 0.023, -0.001, 0.000, 0.000, "Mat_Skin"),    # Neck top (into head)
+        (0.196, 0.052, 0.042,  0.002, 0.000, 0.005, 0.0000, "Mat_Shorts"),  # 0: Crotch base
+        (0.214, 0.067, 0.049,  0.003, 0.002, 0.008, 0.0000, "Mat_Shorts"),  # 1: Glutes / hips
+        (0.236, 0.065, 0.046,  0.001, 0.002, 0.005, 0.0000, "Mat_Shorts"),  # 2: Upper shorts
+        (0.246, 0.059, 0.042,  0.000, 0.000, 0.002, 0.0000, "Mat_Jersey"),  # 3: Tucked waist under jersey hem
+        (0.248, 0.066, 0.047,  0.000, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 4: Untucked jersey hem overhang rim
+        (0.256, 0.064, 0.046, -0.001, 0.002, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower jersey drape
+        (0.273, 0.060, 0.044, -0.001, 0.003, 0.002, 0.0000, "Mat_Jersey"),  # 6: Athletic tapered waist
+        (0.295, 0.068, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Lower ribs / lats
+        (0.318, 0.077, 0.051, -0.003, 0.009, 0.005, 0.0000, "Mat_Jersey"),  # 8: Broad chest / pecs
+        (0.339, 0.079, 0.048, -0.001, 0.005, 0.004, 0.0000, "Mat_Jersey"),  # 9: Upper chest / shoulders
+        (0.350, 0.054, 0.038,  0.000, 0.001, 0.001, 0.0030, "Mat_Collar"),  # 10: Collar base seam (subtle V-dip)
+        (0.358, 0.037, 0.032, -0.001, 0.000, 0.000, 0.0075, "Mat_Collar"),  # 11: Raised ribbed collar outer crest
+        (0.359, 0.030, 0.027, -0.001, 0.000, 0.000, 0.0070, "Mat_Collar"),  # 12: Collar top inner lip
+        (0.354, 0.025, 0.024, -0.001, 0.000, 0.000, 0.0035, "Mat_Skin"),    # 13: Recessed neck base inside collar
+        (0.366, 0.024, 0.024, -0.001, 0.000, 0.000, 0.0000, "Mat_Skin"),    # 14: Mid neck
+        (0.380, 0.023, 0.023, -0.001, 0.000, 0.000, 0.0000, "Mat_Skin"),    # 15: Neck top (into head)
     ]
-    n_torso = 20
+    n_torso = 24
     torso_rings = [
-        make_ellipse_ring(0.0, cy, z, rx, ry, n=n_torso, front_bulge=fb, back_bulge=bb)
-        for (z, rx, ry, cy, fb, bb, _) in torso_profile
+        make_ellipse_ring(0.0, cy, z, rx, ry, n=n_torso, front_bulge=fb, back_bulge=bb, v_dip=vd)
+        for (z, rx, ry, cy, fb, bb, vd, _) in torso_profile
     ]
 
     # Jersey cylindrical UV: matches createKitPatternTexture3d() where
     # u=0 (and u=1) is FRONT center (-Y), u=0.5 is BACK center (+Y), v=0 bottom..1 top
     def torso_uv(ri, j, n_seg, pt):
         u = j / n_seg
-        z_min, z_max = 0.250, 0.352
+        z_min, z_max = 0.248, 0.352
         v = max(0.0, min(1.0, (pt.z - z_min) / (z_max - z_min)))
         return (u, v)
 
     add_lofted_tube(
         bm,
         torso_rings,
-        mat_idx_fn=lambda ri: mat_idx[torso_profile[ri][6]],
+        mat_idx_fn=lambda ri: mat_idx[torso_profile[ri][7]],
         uv_fn=torso_uv,
         cap_bottom=True,
         cap_top=True,
@@ -287,152 +318,287 @@ def build_player_meshes(mats):
                 f.material_index = mat_idx["Mat_Skin"]
                 f.smooth = True
 
-    # 3. LEGS (Left = +1, Right = -1) — Beefy athletic shorts -> quads -> calf/socks -> pronounced boot
+    # 3. LEGS (Left = +1, Right = -1)
+    #    Shorts hem overhang with hollow recess -> quads -> knee -> ribbed sock cuff + shin guard -> ankle tape -> sculpted boot + outsole + studs
     for side in (1, -1):
         lx = side * HIP_X
-        # (z, rx, ry, x_off, y_off, mat_name)
+        # (z, rx, ry, x_off, y_off, front_bulge, back_bulge, mat_name)
         leg_profile = [
-            (0.222, 0.043, 0.045, lx * 0.88,  0.001, "Mat_Shorts"),    # Hip blend inside shorts
-            (0.198, 0.041, 0.043, lx * 0.96,  0.000, "Mat_Shorts"),    # Mid shorts leg
-            (0.168, 0.040, 0.041, lx * 1.00,  0.000, "Mat_Shorts"),    # Shorts hem (loose)
-            (0.164, 0.031, 0.033, lx * 1.00, -0.001, "Mat_Skin"),      # Inner thigh step under shorts
-            (0.146, 0.029, 0.031, lx * 1.00, -0.002, "Mat_Skin"),      # Lower quad
-            (0.128, 0.026, 0.028, lx * 1.00, -0.002, "Mat_Skin"),      # Knee joint
-            (0.118, 0.027, 0.028, lx * 1.00,  0.000, "Mat_SockTrim"),  # Sock top trim band
-            (0.108, 0.027, 0.028, lx * 1.00,  0.001, "Mat_Socks"),     # Below sock trim
-            (0.090, 0.028, 0.030, lx * 1.00,  0.004, "Mat_Socks"),     # Athletic calf muscle bulge
-            (0.062, 0.022, 0.024, lx * 1.00,  0.002, "Mat_Socks"),     # Tapered lower shin
-            (0.038, 0.019, 0.021, lx * 1.00,  0.000, "Mat_Boot"),      # Ankle / boot collar
-            (0.024, 0.020, 0.022, lx * 1.00,  0.000, "Mat_Boot"),      # Boot heel cup
+            (0.222, 0.0430, 0.0450, lx * 0.88,  0.001, 0.0000, 0.0000, "Mat_Shorts"),    # 0: Hip blend inside shorts
+            (0.198, 0.0420, 0.0440, lx * 0.96,  0.000, 0.0000, 0.0000, "Mat_Shorts"),    # 1: Mid shorts leg
+            (0.172, 0.0425, 0.0435, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_Shorts"),    # 2: Shorts hem outer flare
+            (0.168, 0.0415, 0.0425, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_Shorts"),    # 3: Shorts hem bottom lip
+            (0.171, 0.0320, 0.0340, lx * 1.00, -0.001, 0.0000, 0.0000, "Mat_Shorts"),    # 4: Recessed hollow hem return
+            (0.164, 0.0310, 0.0330, lx * 1.00, -0.001, 0.0000, 0.0000, "Mat_Skin"),      # 5: Upper thigh under shorts
+            (0.146, 0.0290, 0.0310, lx * 1.00, -0.002, 0.0015, 0.0000, "Mat_Skin"),      # 6: Muscular lower quad
+            (0.128, 0.0255, 0.0275, lx * 1.00, -0.003, 0.0010, 0.0000, "Mat_Skin"),      # 7: Knee joint
+            (0.121, 0.0255, 0.0270, lx * 1.00, -0.001, 0.0000, 0.0000, "Mat_SockTrim"),  # 8: Below knee / sock top step
+            (0.119, 0.0282, 0.0292, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_SockTrim"),  # 9: Raised ribbed sock cuff
+            (0.109, 0.0278, 0.0288, lx * 1.00,  0.000, 0.0010, 0.0000, "Mat_Socks"),     # 10: Below sock trim band
+            (0.092, 0.0282, 0.0308, lx * 1.00,  0.003, 0.0036, 0.0042, "Mat_Socks"),     # 11: Calf muscle + shin guard contour
+            (0.068, 0.0235, 0.0260, lx * 1.00,  0.001, 0.0028, 0.0015, "Mat_Socks"),     # 12: Tapered lower shin / shin guard
+            (0.045, 0.0198, 0.0218, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_SockTrim"),  # 13: Ankle sock tape band
+            (0.038, 0.0192, 0.0212, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_Boot"),      # 14: Ankle into boot collar
+            (0.026, 0.0200, 0.0220, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_Boot"),      # 15: Embedded inside boot heel
         ]
+        n_leg = 16
         leg_rings = [
-            make_ellipse_ring(x_o, y_o, z, rx, ry, n=14)
-            for (z, rx, ry, x_o, y_o, _) in leg_profile
+            make_ellipse_ring(x_o, y_o, z, rx, ry, n=n_leg, front_bulge=fb, back_bulge=bb)
+            for (z, rx, ry, x_o, y_o, fb, bb, _) in leg_profile
         ]
+        def leg_uv(ri, j, n_seg, pt):
+            return (j / n_seg, max(0.0, min(1.0, (pt.z - 0.026) / 0.196)))
         add_lofted_tube(
             bm,
             leg_rings,
-            mat_idx_fn=lambda ri, lp=leg_profile: mat_idx[lp[ri][5]],
+            mat_idx_fn=lambda ri, lp=leg_profile: mat_idx[lp[ri][7]],
+            uv_fn=leg_uv,
             cap_bottom=True,
             cap_top=True,
             mat_cap_bot=mat_idx["Mat_Boot"],
             mat_cap_top=mat_idx["Mat_Shorts"],
         )
 
-        # Pronounced Stylized Soccer Boot (heel at +Y, toe pointing forward toward -Y, sole at Z=0.000)
+        # Sculpted Soccer Boot Upper (heel at +Y, toe pointing forward toward -Y, resting on outsole)
+        # (y, half_w, x_bias, z_bot, z_top, lace_ridge, collar_dip)
         boot_sections = [
-            # (y, half_w, z_bot, z_top)
-            ( 0.025, 0.017, 0.003, 0.032),  # Heel back
-            ( 0.007, 0.021, 0.000, 0.038),  # Ankle collar
-            (-0.014, 0.022, 0.000, 0.030),  # Instep / laces
-            (-0.038, 0.023, 0.000, 0.023),  # Forefoot
-            (-0.058, 0.019, 0.002, 0.017),  # Toe box
-            (-0.068, 0.010, 0.004, 0.012),  # Toe tip
+            ( 0.028, 0.0155,  0.0000, 0.0090, 0.0335, 0.0000, 0.0000),  # 0: Heel counter back
+            ( 0.017, 0.0200,  0.0000, 0.0075, 0.0385, 0.0000, 0.0020),  # 1: Achilles heel collar peak
+            ( 0.004, 0.0212,  0.0000, 0.0075, 0.0365, 0.0010, 0.0040),  # 2: Ankle collar dip
+            (-0.012, 0.0218, -0.0005, 0.0075, 0.0335, 0.0026, 0.0000),  # 3: Tongue & upper instep
+            (-0.028, 0.0226, -0.0012, 0.0075, 0.0272, 0.0022, 0.0000),  # 4: Midfoot lace ridge
+            (-0.045, 0.0230, -0.0018, 0.0078, 0.0222, 0.0008, 0.0000),  # 5: Forefoot flex zone
+            (-0.060, 0.0182, -0.0022, 0.0086, 0.0172, 0.0000, 0.0000),  # 6: Asymmetric toe box
+            (-0.070, 0.0095, -0.0020, 0.0100, 0.0138, 0.0000, 0.0000),  # 7: Sculpted toe tip
         ]
         boot_rings = []
-        n_boot = 12
-        for (by, hw, zb, zt) in boot_sections:
+        n_boot = 16
+        for (by, hw, xb, zb, zt, ridge, cdip) in boot_sections:
             zc = (zb + zt) * 0.5
             hz = (zt - zb) * 0.5
             ring = []
             for j in range(n_boot):
-                # Ring in XZ plane; outward normal needs CCW around -Y (from front to back)
                 th = (j / n_boot) * math.tau
                 cx = math.cos(th)
                 sz = math.sin(th)
-                # Flatten sole cleanly at bottom
                 z_val = zb if sz < -0.55 else (zc + sz * hz)
-                x_val = lx + cx * hw
+                # Subtle tongue/lace ridge along top center
+                if ridge > 0.0 and sz > 0.55:
+                    z_val += ridge * ((sz - 0.55) / 0.45) ** 1.5
+                # Ankle bone cutout dip on left/right sides of collar
+                if cdip > 0.0 and sz > 0.15:
+                    z_val -= cdip * (abs(cx) ** 1.8) * sz
+                x_val = lx + side * xb + cx * hw
                 ring.append(Vector((x_val, by, z_val)))
             boot_rings.append(ring)
         add_lofted_tube(
             bm,
             boot_rings,
             mat_idx_fn=lambda ri: mat_idx["Mat_Boot"],
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(boot_sections) - 1)),
             cap_bottom=True,
             cap_top=True,
             mat_cap_bot=mat_idx["Mat_Boot"],
             mat_cap_top=mat_idx["Mat_Boot"],
         )
 
-    # 4. ARMS (Left = +1, Right = -1) — Beefier shoulders, forearms & clear hands in 34-deg A-pose
+        # Distinct Athletic Outsole Plate (Mat_BootSole: crisp welt rim around bottom of boot, Z=0.0040..0.0088)
+        sole_sections = [
+            ( 0.029, 0.0168,  0.0000, 0.0046, 0.0095),
+            ( 0.016, 0.0214,  0.0000, 0.0042, 0.0086),
+            (-0.006, 0.0198, -0.0004, 0.0046, 0.0086),  # Slight arch taper at midfoot
+            (-0.032, 0.0238, -0.0014, 0.0042, 0.0086),
+            (-0.052, 0.0226, -0.0020, 0.0044, 0.0088),
+            (-0.065, 0.0162, -0.0022, 0.0056, 0.0096),
+            (-0.071, 0.0088, -0.0020, 0.0074, 0.0108),
+        ]
+        sole_rings = []
+        n_sole = 12
+        for (sy_p, hw, xb, zb, zt) in sole_sections:
+            zc = (zb + zt) * 0.5
+            hz = (zt - zb) * 0.5
+            ring = []
+            for j in range(n_sole):
+                th = (j / n_sole) * math.tau
+                cx = math.cos(th)
+                sz = math.sin(th)
+                z_val = zb if sz < -0.45 else (zt if sz > 0.45 else (zc + sz * hz))
+                x_val = lx + side * xb + cx * hw
+                ring.append(Vector((x_val, sy_p, z_val)))
+            sole_rings.append(ring)
+        add_lofted_tube(
+            bm,
+            sole_rings,
+            mat_idx_fn=lambda ri: mat_idx["Mat_BootSole"],
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(sole_sections) - 1)),
+            cap_bottom=True,
+            cap_top=True,
+            mat_cap_bot=mat_idx["Mat_BootSole"],
+            mat_cap_top=mat_idx["Mat_BootSole"],
+        )
+
+        # 6 Low-Poly Turf Studs (tips flush at Z_SOLE = 0.000: 4 forefoot + 2 heel)
+        stud_coords = [
+            (lx - side * 0.012, -0.052),  # Forefoot front-inner
+            (lx + side * 0.011, -0.049),  # Forefoot front-outer
+            (lx - side * 0.014, -0.032),  # Forefoot mid-inner
+            (lx + side * 0.013, -0.030),  # Forefoot mid-outer
+            (lx - side * 0.010,  0.014),  # Heel inner
+            (lx + side * 0.010,  0.014),  # Heel outer
+        ]
+        for (sx_s, sy_s) in stud_coords:
+            add_boot_stud(bm, sx_s, sy_s, Z_SOLE, 0.0052, 0.0021, 0.0036, mat_idx["Mat_BootSole"], n_seg=6)
+
+    # 4. ARMS (Left = +1, Right = -1)
+    #    Sleeve cuff trim & recessed hollow opening -> forearm -> tapered wrist -> sculpted palm + curved 4-finger arch + independent thumb
     arm_hand_tips = {}
     for side in (1, -1):
         sh_pos = Vector((side * SHOULDER_X, 0.001, SHOULDER_Z))
         arm_dir = Vector((side * math.cos(ARM_DROP_RAD), -0.04, -math.sin(ARM_DROP_RAD))).normalized()
-        # Orthonormal cross-section axes perpendicular to arm_dir
-        up_ref = Vector((0, 0, 1))
-        axis_fwd = arm_dir.cross(up_ref).normalized()  # roughly forward/back
-        if side < 0:
-            axis_fwd = -axis_fwd
-        axis_up = axis_fwd.cross(arm_dir).normalized()
-        if side < 0:
-            # Keep winding consistent so normals point outward for both arms
-            axis_u, axis_v = axis_up, axis_fwd
-        else:
-            axis_u, axis_v = axis_fwd, axis_up
+        # Canonical orthonormal basis identical in anatomical meaning for both L and R:
+        #   fwd_v = forward (-Y, thumb side)
+        #   up_v  = dorsal / upward (+Z, back of hand); -up_v = palm / inner side
+        fwd_raw = Vector((0.0, -1.0, 0.0))
+        fwd_v = (fwd_raw - arm_dir * fwd_raw.dot(arm_dir)).normalized()
+        up_raw = fwd_v.cross(arm_dir) if side > 0 else arm_dir.cross(fwd_v)
+        up_v = up_raw.normalized()
+        if up_v.z < 0:
+            up_v = -up_v
 
-        # (dist_along_arm, r_fwd, r_up, mat_name)
+        # (dist_along_arm, r_fwd, r_up, off_fwd, off_up, finger_ridge, mat_name)
         arm_profile = [
-            (-0.014, 0.031, 0.032, "Mat_Sleeve"),  # Embedded deltoid inside torso
-            ( 0.008, 0.029, 0.030, "Mat_Sleeve"),  # Broad shoulder cap
-            ( 0.040, 0.025, 0.026, "Mat_Sleeve"),  # Short sleeve hem
-            ( 0.043, 0.020, 0.021, "Mat_Skin"),    # Bicep emerging from sleeve
-            ( 0.068, 0.019, 0.019, "Mat_Skin"),    # Elbow
-            ( 0.098, 0.018, 0.018, "Mat_Skin"),    # Muscular forearm
-            ( 0.130, 0.014, 0.013, "Mat_Skin"),    # Wrist
-            ( 0.146, 0.018, 0.013, "Mat_Skin"),    # Stylized readable palm/fist
-            ( 0.162, 0.013, 0.009, "Mat_Skin"),    # Fingers tip
+            (-0.014, 0.0315, 0.0325,  0.0000,  0.0000, 0.000, "Mat_Sleeve"),  # 0: Embedded deltoid inside torso
+            ( 0.008, 0.0295, 0.0305,  0.0000,  0.0000, 0.000, "Mat_Sleeve"),  # 1: Broad shoulder cap
+            ( 0.034, 0.0252, 0.0262,  0.0000,  0.0000, 0.000, "Mat_Collar"),  # 2: Sleeve cuff trim start
+            ( 0.041, 0.0258, 0.0268,  0.0000,  0.0000, 0.000, "Mat_Collar"),  # 3: Sleeve cuff outer flare lip
+            ( 0.038, 0.0205, 0.0215,  0.0000,  0.0000, 0.000, "Mat_Collar"),  # 4: Recessed hollow sleeve opening
+            ( 0.043, 0.0198, 0.0208,  0.0000,  0.0000, 0.000, "Mat_Skin"),    # 5: Bicep emerging from sleeve
+            ( 0.068, 0.0188, 0.0188,  0.0000,  0.0000, 0.000, "Mat_Skin"),    # 6: Elbow
+            ( 0.096, 0.0182, 0.0172,  0.0000,  0.0000, 0.000, "Mat_Skin"),    # 7: Muscular forearm
+            ( 0.125, 0.0128, 0.0112,  0.0000,  0.0000, 0.000, "Mat_Skin"),    # 8: Tapered athletic wrist
+            ( 0.133, 0.0155, 0.0102,  0.0010, -0.0005, 0.000, "Mat_Skin"),    # 9: Palm heel / metacarpals
+            ( 0.145, 0.0176, 0.0092,  0.0000, -0.0018, 0.035, "Mat_Skin"),    # 10: Knuckles / broad palm
+            ( 0.155, 0.0160, 0.0070, -0.0012, -0.0062, 0.055, "Mat_Skin"),    # 11: Semi-grip curved fingers mid
+            ( 0.164, 0.0125, 0.0052, -0.0022, -0.0118, 0.045, "Mat_Skin"),    # 12: Relaxed 4-finger arch tips
         ]
+        n_arm = 14
         arm_rings = [
-            make_limb_ring(sh_pos + arm_dir * d, axis_u, axis_v, r1, r2, n=12)
-            for (d, r1, r2, _) in arm_profile
+            make_limb_ring(
+                sh_pos + arm_dir * d + fwd_v * ofw + up_v * oup,
+                fwd_v, up_v, r1, r2, n=n_arm, finger_ridge=fr,
+            )
+            for (d, r1, r2, ofw, oup, fr, _) in arm_profile
         ]
         add_lofted_tube(
             bm,
             arm_rings,
-            mat_idx_fn=lambda ri, ap=arm_profile: mat_idx[ap[ri][3]],
+            mat_idx_fn=lambda ri, ap=arm_profile: mat_idx[ap[ri][6]],
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(arm_profile) - 1)),
             cap_bottom=True,
             cap_top=True,
             mat_cap_bot=mat_idx["Mat_Sleeve"],
             mat_cap_top=mat_idx["Mat_Skin"],
         )
-        arm_hand_tips[side] = (sh_pos, arm_dir, axis_u, axis_v)
+
+        # Independent Sculpted Thumb branching forward (+fwd_v) & slightly palm-ward (-up_v)
+        thumb_base = sh_pos + arm_dir * 0.132 + fwd_v * 0.0090 - up_v * 0.0025
+        thumb_dir = (arm_dir * 0.66 + fwd_v * 0.68 - up_v * 0.32).normalized()
+        th_u = thumb_dir.cross(up_v).normalized()
+        th_v = thumb_dir.cross(th_u).normalized()
+        thumb_profile = [
+            (0.000, 0.0062, 0.0058),
+            (0.008, 0.0055, 0.0052),
+            (0.015, 0.0046, 0.0044),
+            (0.022, 0.0033, 0.0032),
+        ]
+        thumb_rings = [
+            make_limb_ring(thumb_base + thumb_dir * td, th_u, th_v, tr1, tr2, n=8)
+            for (td, tr1, tr2) in thumb_profile
+        ]
+        add_lofted_tube(
+            bm,
+            thumb_rings,
+            mat_idx_fn=lambda ri: mat_idx["Mat_Skin"],
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / 3.0),
+            cap_bottom=True,
+            cap_top=True,
+            mat_cap_bot=mat_idx["Mat_Skin"],
+            mat_cap_top=mat_idx["Mat_Skin"],
+        )
+
+        arm_hand_tips[side] = (sh_pos, arm_dir, fwd_v, up_v)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     body_mesh = bpy.data.meshes.new("Player_Body_Mesh")
     bm.to_mesh(body_mesh)
     bm.free()
     for m in mat_list:
-        body_mesh.materials.append(m)
+        if m.name != "Mat_Glove":
+            body_mesh.materials.append(m)
     body_obj = bpy.data.objects.new("Player_Body", body_mesh)
     bpy.context.collection.objects.link(body_obj)
 
     # ==========================================================================
-    # B. SEPARATE SKINNED GK GLOVES MESH (visible only for GK in Three.js)
+    # B. SEPARATE SKINNED GK GLOVES MESH (Wrist velcro strap + padded palm/mitt + independent thumb)
     # ==========================================================================
     bm_g = bmesh.new()
     for side in (1, -1):
-        sh_pos, arm_dir, axis_u, axis_v = arm_hand_tips[side]
+        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
+        # (d, r_fwd, r_up, off_fwd, off_up, finger_ridge)
         glove_profile = [
-            (0.118, 0.019, 0.018),  # Wrist cuff
-            (0.134, 0.022, 0.017),  # Base of palm
-            (0.154, 0.025, 0.017),  # Padded GK palm (clear in match view)
-            (0.172, 0.019, 0.013),  # Glove fingertips
+            (0.113, 0.0175, 0.0165,  0.0000,  0.0000, 0.000),  # Elastic wrist sleeve start
+            (0.117, 0.0205, 0.0195,  0.0000,  0.0000, 0.000),  # Raised Velcro wrist strap back edge
+            (0.126, 0.0208, 0.0196,  0.0000,  0.0000, 0.000),  # Raised Velcro wrist strap front edge
+            (0.129, 0.0188, 0.0172,  0.0005, -0.0005, 0.000),  # Wrist crease step
+            (0.140, 0.0225, 0.0158,  0.0005, -0.0015, 0.000),  # Padded latex palm base
+            (0.153, 0.0242, 0.0150,  0.0000, -0.0035, 0.030),  # Broad padded GK palm & knuckles
+            (0.164, 0.0218, 0.0124, -0.0012, -0.0078, 0.045),  # Curved padded fingers
+            (0.173, 0.0168, 0.0092, -0.0020, -0.0124, 0.035),  # Glove fingertips
         ]
         g_rings = [
-            make_limb_ring(sh_pos + arm_dir * d, axis_u, axis_v, r1, r2, n=12)
-            for (d, r1, r2) in glove_profile
+            make_limb_ring(
+                sh_pos + arm_dir * d + fwd_v * ofw + up_v * oup,
+                fwd_v, up_v, r1, r2, n=14, finger_ridge=fr,
+            )
+            for (d, r1, r2, ofw, oup, fr) in glove_profile
         ]
         add_lofted_tube(
             bm_g,
             g_rings,
             mat_idx_fn=lambda ri: 0,
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(glove_profile) - 1)),
             cap_bottom=True,
             cap_top=True,
             mat_cap_bot=0,
             mat_cap_top=0,
         )
+
+        # Independent Padded GK Thumb
+        g_thumb_base = sh_pos + arm_dir * 0.134 + fwd_v * 0.0115 - up_v * 0.0025
+        g_thumb_dir = (arm_dir * 0.65 + fwd_v * 0.69 - up_v * 0.32).normalized()
+        gt_u = g_thumb_dir.cross(up_v).normalized()
+        gt_v = g_thumb_dir.cross(gt_u).normalized()
+        g_thumb_profile = [
+            (0.000, 0.0086, 0.0080),
+            (0.010, 0.0080, 0.0075),
+            (0.019, 0.0070, 0.0066),
+            (0.026, 0.0052, 0.0050),
+        ]
+        gt_rings = [
+            make_limb_ring(g_thumb_base + g_thumb_dir * td, gt_u, gt_v, tr1, tr2, n=8)
+            for (td, tr1, tr2) in g_thumb_profile
+        ]
+        add_lofted_tube(
+            bm_g,
+            gt_rings,
+            mat_idx_fn=lambda ri: 0,
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / 3.0),
+            cap_bottom=True,
+            cap_top=True,
+            mat_cap_bot=0,
+            mat_cap_top=0,
+        )
+
     bmesh.ops.recalc_face_normals(bm_g, faces=bm_g.faces)
     glove_mesh = bpy.data.meshes.new("Player_Gloves_Mesh")
     bm_g.to_mesh(glove_mesh)
@@ -442,6 +608,123 @@ def build_player_meshes(mats):
     bpy.context.collection.objects.link(glove_obj)
 
     return body_obj, glove_obj, arm_hand_tips
+
+
+def bake_vertex_ao(body_obj, glove_obj, arm_hand_tips):
+    """
+    Bakes clean analytical Ambient Occlusion into linear FLOAT_COLOR vertex attribute 'Color'
+    (exported as glTF COLOR_0) so collars, sleeve openings, jersey hem overhangs, shorts hems,
+    armpits, palms, knees, ankles, and boot studs read with crisp depth under any stadium lighting.
+    """
+    def gauss(val, center, width):
+        d = (val - center) / max(1e-5, width)
+        return math.exp(-d * d)
+
+    # 1. Body Mesh AO
+    bm_mesh = body_obj.data
+    vert_ao = [1.0] * len(bm_mesh.vertices)
+    for v in bm_mesh.vertices:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        ax = abs(x)
+        r_xy = math.hypot(x, y)
+        ao = 1.0
+
+        # Subtle vertical grounding gradient (brighter shoulders/head, grounded lower legs)
+        ao *= 0.94 + 0.06 * smoothstep(0.02, 0.36, z)
+
+        # Arm check
+        side = 1 if x >= 0 else -1
+        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
+        rel_sh = v.co - sh_pos
+        along = rel_sh.dot(arm_dir)
+        perp_vec = rel_sh - arm_dir * along
+        perp = perp_vec.length
+        is_arm = (along > -0.012 and perp < 0.054 and ax > 0.062 and z > 0.16)
+
+        if is_arm:
+            # Armpit underside shadow
+            under_arm = smoothstep(-0.004, -0.024, perp_vec.dot(up_v))
+            ao *= 1.0 - 0.24 * gauss(along, 0.006, 0.024) * under_arm
+            # Sleeve cuff hollow shadow right inside opening
+            in_cuff = smoothstep(0.0255, 0.0205, perp)
+            ao *= 1.0 - 0.28 * gauss(along, 0.041, 0.006) * in_cuff
+            # Inner elbow crease (subtle)
+            inner_el = smoothstep(0.002, 0.016, perp_vec.dot(fwd_v))
+            ao *= 1.0 - 0.08 * gauss(along, 0.068, 0.014) * inner_el
+            # Palm interior & thumb crotch shadow
+            palm_side = smoothstep(-0.001, -0.012, perp_vec.dot(up_v))
+            ao *= 1.0 - 0.16 * smoothstep(0.128, 0.148, along) * palm_side
+        elif z >= 0.346:
+            # Collar recessed inner neck shadow & under-chin grounding
+            in_collar = smoothstep(0.036, 0.025, r_xy)
+            ao *= 1.0 - 0.30 * gauss(z, 0.356, 0.008) * in_collar
+            # Under chin / jaw shadow (keep front face clean & bright!)
+            under_chin = gauss(z, 0.382, 0.016) * smoothstep(0.045, 0.010, -y)
+            ao *= 1.0 - 0.14 * under_chin
+            # Behind/around ear roots
+            ear_prox = gauss(z, Z_HEAD_CENTER - 0.002, 0.016) * gauss(y, 0.004, 0.014) * smoothstep(0.044, 0.054, ax)
+            ao *= 1.0 - 0.12 * ear_prox
+        elif z >= 0.228:
+            # Torso: untucked jersey hem overhang shadow onto tucked shorts waist
+            in_waist = smoothstep(0.065, 0.056, r_xy)
+            ao *= 1.0 - 0.30 * gauss(z, 0.245, 0.007) * in_waist
+            # Subtle lateral rib / underarm torso shadow
+            side_torso = smoothstep(0.056, 0.076, ax) * gauss(z, 0.312, 0.026)
+            ao *= 1.0 - 0.14 * side_torso
+        else:
+            # Lower body: legs, shorts hem, socks, boots & studs
+            lx = side * HIP_X
+            r_leg = math.hypot(x - lx, y)
+            # Crotch / inner thigh crease
+            ao *= 1.0 - 0.28 * gauss(z, 0.194, 0.020) * smoothstep(0.032, 0.006, ax)
+            # Hollow shadow cast by shorts hem onto emerging thigh
+            in_shorts_open = smoothstep(0.040, 0.031, r_leg)
+            ao *= 1.0 - 0.30 * gauss(z, 0.168, 0.008) * in_shorts_open
+            # Back of knee crease
+            ao *= 1.0 - 0.12 * gauss(z, Z_KNEE, 0.012) * smoothstep(0.004, 0.024, y)
+            # Sock top fold crease
+            ao *= 1.0 - 0.10 * gauss(z, 0.120, 0.004)
+            # Ankle / boot collar transition recess
+            ao *= 1.0 - 0.16 * gauss(z, 0.038, 0.007)
+            # Boot outsole welt & turf stud underside shading
+            if z < 0.012:
+                ao *= 1.0 - 0.24 * smoothstep(0.011, 0.002, z)
+
+        vert_ao[v.index] = max(0.62, min(1.0, ao))
+
+    c_attr = bm_mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+    bm_mesh.color_attributes.active_color = c_attr
+    bm_mesh.color_attributes.default_color_name = "Color"
+    for poly in bm_mesh.polygons:
+        for li in poly.loop_indices:
+            ao = vert_ao[bm_mesh.loops[li].vertex_index]
+            c_attr.data[li].color = (ao, ao, ao, 1.0)
+
+    # 2. GK Gloves Mesh AO
+    gm_mesh = glove_obj.data
+    g_ao = [1.0] * len(gm_mesh.vertices)
+    for v in gm_mesh.vertices:
+        side = 1 if v.co.x >= 0 else -1
+        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
+        rel = v.co - sh_pos
+        along = rel.dot(arm_dir)
+        perp_vec = rel - arm_dir * along
+        ao = 1.0
+        # Velcro strap edge crease
+        ao *= 1.0 - 0.18 * gauss(along, 0.129, 0.004)
+        ao *= 1.0 - 0.14 * gauss(along, 0.115, 0.004)
+        # Palm inner curve shading
+        palm_s = smoothstep(-0.002, -0.014, perp_vec.dot(up_v))
+        ao *= 1.0 - 0.16 * smoothstep(0.132, 0.155, along) * palm_s
+        g_ao[v.index] = max(0.68, min(1.0, ao))
+
+    gc_attr = gm_mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+    gm_mesh.color_attributes.active_color = gc_attr
+    gm_mesh.color_attributes.default_color_name = "Color"
+    for poly in gm_mesh.polygons:
+        for li in poly.loop_indices:
+            ao = g_ao[gm_mesh.loops[li].vertex_index]
+            gc_attr.data[li].color = (ao, ao, ao, 1.0)
 
 
 # ==============================================================================
@@ -532,7 +815,7 @@ def assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips):
         rel_sh = v.co - sh_pos
         along = rel_sh.dot(arm_dir)
         perp = (rel_sh - arm_dir * along).length
-        is_arm = (along > -0.010 and perp < 0.044 and ax > 0.064 and z > 0.16)
+        is_arm = (along > -0.012 and perp < 0.054 and ax > 0.062 and z > 0.16)
 
         if is_arm:
             if along < 0.014:
@@ -1519,6 +1802,7 @@ def export_glb(arm_obj, body_obj, glove_obj):
         export_anim_slide_to_zero=True,
         export_optimize_animation_size=True,
         export_materials="EXPORT",
+        export_vertex_color="ACTIVE",
     )
     size_kb = os.path.getsize(OUT_GLB) / 1024.0
     tri_body = sum(len(p.vertices) - 2 for p in body_obj.data.polygons)
@@ -1530,6 +1814,7 @@ def main():
     clear_scene()
     mats = create_materials()
     body_obj, glove_obj, arm_hand_tips = build_player_meshes(mats)
+    bake_vertex_ao(body_obj, glove_obj, arm_hand_tips)
     arm_obj = build_armature(arm_hand_tips)
     assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips)
     mocap_clips = build_all_animations(arm_obj)
