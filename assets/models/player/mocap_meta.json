@@ -1,3 +1,24 @@
 {
-  "mocapClips": []
+  "mocapClips": [
+    "celebrate",
+    "defeat",
+    "dribble",
+    "gk_dive_l",
+    "gk_dive_r",
+    "gk_ready",
+    "header",
+    "idle",
+    "jockey",
+    "jog",
+    "kick_l",
+    "kick_r",
+    "pass_l",
+    "pass_r",
+    "run",
+    "slide_tackle",
+    "sprint",
+    "throw",
+    "volley",
+    "walk"
+  ]
 }

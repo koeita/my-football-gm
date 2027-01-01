@@ -434,6 +434,7 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
     source_fps = float(cfg.get("source_fps", 30.0))
     yaw_offset_deg = float(cfg.get("yaw_offset_deg", 0.0))
     hips_z_offset = float(cfg.get("hips_z_offset", 0.0))
+    lateral_scale = float(cfg.get("lateral_scale", 1.0))
     mirror_to = cfg.get("mirror_to", None)
 
     src_arm, src_act, new_objs, new_acts = _import_mocap_armature(filepath)
@@ -529,10 +530,10 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
                 hd.y -= drift.y
             elif in_place == "y":
                 # Keep lateral X movement (feints/dives) relative to start, cancel forward Y travel
-                hd.x -= h_first.x
+                hd.x = (hd.x - h_first.x) * lateral_scale
                 hd.y = 0.0
             else:
-                hd.x -= h_first.x
+                hd.x = (hd.x - h_first.x) * lateral_scale
                 hd.y -= h_first.y
             hd.z += hips_z_offset
             world_frames.append((raw_frames[i], hd))

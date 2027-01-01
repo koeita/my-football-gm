@@ -637,38 +637,20 @@ def compute_bone_world_to_local_euler(pb, target_world_euler):
     return local_mat.to_euler("XYZ")
 
 
-def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0)):
+def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0), prev_quats=None):
     """
     pose_dict: { bone_name: (pitch_X, roll_Y, yaw_Z) in radians (world-intuitive!) }
-      NOTE on intuitive signs:
-        - Torso/Head/Hips: pitch > 0 leans FORWARD (-Y), yaw > 0 turns LEFT (+X), roll > 0 tilts RIGHT (-X)
-        - Thigh: pitch > 0 lifts leg FORWARD (-Y), pitch < 0 kicks leg BACKWARD (+Y)
-        - Shin (knee): pitch < 0 bends knee BACKWARD (natural human knee bend!)
-        - Foot (ankle): pitch < 0 points toes DOWN (plantarflexion), pitch > 0 pulls toes UP
-        - UpperArm: pitch > 0 swings arm FORWARD (-Y), pitch < 0 swings BACKWARD (+Y)
-                    roll (around -Y): for Left (+X) arm, roll > 0 raises arm UP, roll < 0 lowers toward body
-                                      for Right (-X) arm, roll < 0 raises arm UP, roll > 0 lowers toward body
-        - ForeArm (elbow): pitch > 0 bends elbow FORWARD/UP naturally
+      Unified QUATERNION rotation_mode across both procedural and mocap clips so glTF
+      exporter evaluates every NLA track cleanly without mode mismatch.
     """
     for pb in arm_obj.pose.bones:
-        pb.rotation_mode = "XYZ"
+        pb.rotation_mode = "QUATERNION"
         if pb.name == "Hips":
-            # Convert world translation (dx, dy, dz) into Hips bone local space
             rest_mat = pb.bone.matrix_local.to_3x3()
             loc_local = rest_mat.transposed() @ Vector(hips_loc)
             pb.location = loc_local
             pb.keyframe_insert(data_path="location", frame=frame)
         rot_tuple = pose_dict.get(pb.name, (0.0, 0.0, 0.0))
-        # Negate pitch for Blender's +X axis (right-hand rule around +X rotates +Z -> -Y, which IS forward!
-        # Wait: let's check right-hand rule around +X:
-        #   Vector (0, 0, 1) rotated by +theta around +X -> (0, -sin, cos) -> FORWARD (-Y)!
-        #   Vector (0, 0, -1) (thigh pointing DOWN) rotated by +theta around +X -> (0, +sin, -cos) -> BACKWARD (+Y)!
-        # So for downward-pointing limbs (Thigh, Shin), +X world rotation swings BACKWARD!
-        # Let's flip pitch sign ONLY for downward bones (Thigh, Shin) so caller always writes:
-        #   Thigh pitch > 0 = leg FORWARD, Shin pitch < 0 = knee BEND BACKWARD!
-        # Negate pitch for downward-pointing limbs (Thigh, Shin, Foot) and arms so caller always writes:
-        #   Thigh/Foot pitch > 0 = forward/toes-up, Shin pitch < 0 = knee bend backward
-        #   UpperArm/ForeArm pitch > 0 = swing/bend forward, roll > 0 for L = raise UP (negate ry for arms!)
         rx, ry, rz = rot_tuple
         if pb.name.startswith(("Thigh_", "Shin_", "Foot_")):
             rx = -rx
@@ -676,24 +658,32 @@ def set_pose_frame(arm_obj, frame, pose_dict, hips_loc=(0.0, 0.0, 0.0)):
             rx = -rx
             ry = -ry
         elif pb.name in ("Hips", "Spine", "Chest", "Neck", "Head"):
-            # Around Blender +Y (back), +ry tilts top (+Z) toward +X (LEFT).
-            # Flip ry so caller convention "roll > 0 = tilt RIGHT (-X)" holds cleanly!
             ry = -ry
-        pb.rotation_euler = compute_bone_world_to_local_euler(pb, (rx, ry, rz))
-        pb.keyframe_insert(data_path="rotation_euler", frame=frame)
+        q = compute_bone_world_to_local_euler(pb, (rx, ry, rz)).to_quaternion().normalized()
+        if prev_quats is not None:
+            if pb.name in prev_quats and q.dot(prev_quats[pb.name]) < 0.0:
+                q = -q
+            prev_quats[pb.name] = q.copy()
+        pb.rotation_quaternion = q
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
 
 def build_action(arm_obj, name, n_frames, pose_fn, cyclic=True):
     act = bpy.data.actions.new(name=name)
     if not arm_obj.animation_data:
         arm_obj.animation_data_create()
+    for tr in arm_obj.animation_data.nla_tracks:
+        tr.mute = True
     arm_obj.animation_data.action = act
 
+    prev_quats = {}
     for f in range(n_frames + 1):
         t = f / n_frames  # 0.0 .. 1.0
         pose_dict, hips_loc = pose_fn(t)
-        set_pose_frame(arm_obj, f, pose_dict, hips_loc)
+        set_pose_frame(arm_obj, f, pose_dict, hips_loc, prev_quats=prev_quats)
 
+    for tr in arm_obj.animation_data.nla_tracks:
+        tr.mute = False
     # Push to NLA track so glTF exporter reliably exports every clip
     track = arm_obj.animation_data.nla_tracks.new()
     track.name = name

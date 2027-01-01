@@ -19,3 +19,9 @@ dist/
 www/
 __pycache__/
 *.pyc
+
+# Raw third-party mocap source files (baked into assets/models/player/soccer_player.glb)
+assets/mocap/*.fbx
+assets/mocap/*.bvh
+assets/mocap/*.glb
+assets/mocap/*.gltf

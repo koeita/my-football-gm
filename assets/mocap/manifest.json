@@ -63,7 +63,9 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": true,
-      "speed_scale": 1.15,
+      "start_frame": 4,
+      "end_frame": 34,
+      "speed_scale": 1.25,
       "source_fps": 30
     },
     "pass_r": {
@@ -72,7 +74,9 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": true,
-      "speed_scale": 1.15,
+      "start_frame": 8,
+      "end_frame": 36,
+      "speed_scale": 1.35,
       "source_fps": 30
     },
     "double_touch": {
@@ -104,7 +108,9 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": false,
-      "speed_scale": 1.1,
+      "start_frame": 14,
+      "end_frame": 52,
+      "speed_scale": 1.35,
       "source_fps": 30
     },
     "volley": {
@@ -112,7 +118,9 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": false,
-      "speed_scale": 1.1,
+      "start_frame": 7,
+      "end_frame": 46,
+      "speed_scale": 1.35,
       "source_fps": 30
     },
     "slide_tackle": {
@@ -120,7 +128,7 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": false,
-      "speed_scale": 1.1,
+      "speed_scale": 1.25,
       "source_fps": 30
     },
     "gk_ready": {
@@ -137,7 +145,10 @@
       "loop": false,
       "in_place": "y",
       "ground_clamp": false,
-      "speed_scale": 1.15,
+      "start_frame": 10,
+      "end_frame": 78,
+      "lateral_scale": 0.40,
+      "speed_scale": 1.50,
       "source_fps": 30
     },
     "throw_hold": {
@@ -153,7 +164,9 @@
       "loop": false,
       "in_place": "xy",
       "ground_clamp": true,
-      "speed_scale": 1.15,
+      "start_frame": 36,
+      "end_frame": 66,
+      "speed_scale": 1.25,
       "source_fps": 30
     },
     "celebrate": {
