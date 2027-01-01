@@ -2006,17 +2006,17 @@ const Stadium3DViewer = (() => {
     }
 
     const hemi = new THREE.HemisphereLight(
-      isMatch ? 0x9bb8db : 0x80a4cf,
-      isMatch ? 0x16202a : 0x0e141c,
-      isSeatMap ? 0.62 : (isMatch ? 0.46 : 0.48)
+      isMatch ? 0xb4cde8 : 0x80a4cf,
+      isMatch ? 0x263844 : 0x0e141c,
+      isSeatMap ? 0.62 : (isMatch ? 0.72 : 0.48)
     );
     lightingGroup.add(hemi);
 
     const keyDir = new THREE.DirectionalLight(
-      isMatch ? 0xfff3dc : 0xfff0d4,
-      isSeatMap ? 1.22 : (isMatch ? 1.58 : 1.24)
+      isMatch ? 0xfff4e0 : 0xfff0d4,
+      isSeatMap ? 1.22 : (isMatch ? 1.26 : 1.24)
     );
-    keyDir.position.set(22, 34, 18);
+    keyDir.position.set(isMatch ? 14 : 22, isMatch ? 48 : 34, isMatch ? 12 : 18);
     keyDir.castShadow = true;
     const qProfile = getQualityProfile();
     // 画質設定に応じて投影範囲 d とシャドウ解像度を調整
@@ -2040,10 +2040,10 @@ const Stadium3DViewer = (() => {
     lightingGroup.add(rimDir);
 
     const pitchLight = new THREE.PointLight(
-      0xffeec8,
-      isSeatMap ? 1.18 : (isMatch ? 0.78 : 0.94),
-      44,
-      1.45
+      0xfff2d6,
+      isSeatMap ? 1.18 : (isMatch ? 0.94 : 0.94),
+      48,
+      1.35
     );
     pitchLight.position.set(0, 12.5, 0);
     lightingGroup.add(pitchLight);
@@ -2245,8 +2245,11 @@ const Stadium3DViewer = (() => {
       : [0xf2d2b6, 0xe8be9b, 0xd4a37a, 0xf7dec6, 0xc9966f];
     const hairTones = [0x1c1816, 0x2b211a, 0x453224, 0x6b4e34, 0xb28f5c, 0x737980, 0x141416];
     const casualColors = isMatchCrowd
-      ? [0x2c3e50, 0x34495e, 0xd8dee9, 0x4b5563, 0x1e293b, 0x64748b, 0x7c2d12, 0x365314, 0x94a3b8]
+      ? [0x1e3a5f, 0x334155, 0x7f1d1d, 0x14532d, 0x92400e, 0x1e293b, 0x3b82f6, 0x475569, 0xd97706, 0x4c1d95, 0x0f766e, 0xe2e8f0]
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
+    const priLum = 0.299 * primaryColor.r + 0.587 * primaryColor.g + 0.114 * primaryColor.b;
+    const secLum = 0.299 * secondaryColor.r + 0.587 * secondaryColor.g + 0.114 * secondaryColor.b;
+    const isLightPrimary = priLum > 0.72;
     const vipBodyColors = [0xfbbf24, 0xfde68a, 0xd97706, 0xe2e8f0, 0x1e293b];
 
     // チームカラー応援フラッグ／マフラー（試合中のみ混在・モバイルは割合を控えめに）
@@ -2329,15 +2332,18 @@ const Stadium3DViewer = (() => {
           tmpColor.setHex(vipBodyColors[Math.floor(rng() * vipBodyColors.length)]);
         } else {
           const r = rng();
-          if (r < 0.58) {
-            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.02, (rng() - 0.5) * 0.08, (rng() - 0.5) * 0.12);
-          } else if (r < 0.76) {
-            tmpColor.copy(secondaryColor).offsetHSL(0, (rng() - 0.5) * 0.06, (rng() - 0.5) * 0.10);
+          // 白系ホームカラー時はサブカラーと私服アクセントの比率を増やしてスタンド全体が灰色化するのを防止
+          const priCut = (isMatchCrowd && isLightPrimary) ? 0.34 : 0.52;
+          const secCut = (isMatchCrowd && isLightPrimary) ? (secLum < 0.78 ? 0.68 : 0.52) : 0.74;
+          if (r < priCut) {
+            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.14);
+          } else if (r < secCut) {
+            tmpColor.copy(secondaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.12);
           } else {
             tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
           }
           if (isMatchCrowd) {
-            tmpColor.multiplyScalar(0.80);
+            tmpColor.multiplyScalar(0.90);
           }
         }
         bodyMesh.setColorAt(i, tmpColor);
@@ -2780,7 +2786,8 @@ const Stadium3DViewer = (() => {
       if (obj.isMesh) {
         // 平面・床・ネット・看板・遠景小物・階段通路等は影を落とさず受けるのみにしてシャドウパスを大幅高速化
         const skipCast = /^(?:Pitch_Turf|Pitch_Apron|Plaza_Surface|Plinth|LED_|Goal_Net_|Dugout_|Flag|Tree_|Bowl_Aisles|Bowl_FrontParapet|Bowl_AisleRail|Bowl_Vomitory|Stand_.*_(?:Aisles|AislePosts|AisleRail|Vomitory|FrontParapet|FrontRail))/i.test(n);
-        obj.castShadow = !skipCast;
+        const skipMatchStandShadow = isMatchMode && /^(?:Bowl_|Stand_|Tier_|Facade|OuterWall|Corner_|Concourse|Canopy|Roof)/i.test(n);
+        obj.castShadow = !skipCast && !skipMatchStandShadow;
         obj.receiveShadow = true;
         if (obj.material && !Array.isArray(obj.material)) {
           const mn = obj.material.name || '';
@@ -3542,11 +3549,12 @@ const Stadium3DViewer = (() => {
       crowdGroup.add(awayGroup);
     }
 
-    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整
+    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整（満員時でも約6%の自然な空席抜けを残す）
+    const organicRatio = Math.min(0.94, attendanceRatio);
     ['match_home_a', 'match_home_b', 'match_goal_away'].forEach((zk) => {
       const entry = seatZoneRegistry[zk];
       if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
-      const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * attendanceRatio)));
+      const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * organicRatio)));
       entry.visibleSlots = visibleCount;
       entry.crowdMeshes.forEach((im) => { im.count = visibleCount; });
       if (Array.isArray(entry.flagMeshes)) {
@@ -4745,11 +4753,15 @@ const Stadium3DViewer = (() => {
       match3d.ballVx = bvx;
       match3d.ballVz = bvz;
       match3d.scriptBallSpin = Number(fb.spin) || 0;
+      if (fb.isHeavyStrike && (match3d._shotShakeCd || 0) <= 0) {
+        match3d._shotShakeTimer = 0.17;
+        match3d._shotShakeCd = 0.45;
+      }
 
       // 初回フレームや長距離リセット時のみ即時反映（通常フレームの最終描画・連続ブレンドは tickMatch3dFrame へ一元化）
       if (typeof match3d._visBallX !== 'number' || fb.isTeleport) {
         match3d._visBallX = bw.x;
-        match3d._visBallY = b.y + 0.052 + bzH;
+        match3d._visBallY = b.y + 0.057 + bzH;
         match3d._visBallZ = bw.z;
         match3d._ballBlendOffX = 0;
         match3d._ballBlendOffY = 0;
@@ -4757,7 +4769,7 @@ const Stadium3DViewer = (() => {
         match3d._dribBall = null;
         match3d.ballCurX = bw.x;
         match3d.ballCurZ = bw.z;
-        match3d.ballMesh.position.set(bw.x, b.y + 0.052 + bzH, bw.z);
+        match3d.ballMesh.position.set(bw.x, b.y + 0.057 + bzH, bw.z);
         match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       }
 
@@ -6807,8 +6819,8 @@ const Stadium3DViewer = (() => {
         let rollVx = match3d.ballVx || 0;
         let rollVz = match3d.ballVz || 0;
         let rollSpin = match3d.scriptBallSpin || 0;
-        let shadowScale = Math.max(0.32, 1.0 - tgtH * 0.28);
-        let shadowOp = Math.max(0.14, 0.56 - tgtH * 0.17);
+        let shadowScale = Math.max(0.28, 1.0 - tgtH * 0.44);
+        let shadowOp = Math.max(0.14, 0.62 - tgtH * 0.28);
 
         if (useHeldBall) {
           const hYaw = hNode.yaw || 0;
@@ -6823,14 +6835,23 @@ const Stadium3DViewer = (() => {
             const curVisX = (typeof match3d._visBallX === 'number') ? match3d._visBallX : tgtX;
             const curVisZ = (typeof match3d._visBallZ === 'number') ? match3d._visBallZ : tgtZ;
             const initDist = Math.hypot(curVisX - baseX, curVisZ - baseZ);
+            // クッション・トラップ：飛来したボールの運動量を約28%引き継いで足元で自然に吸収減速（0秒ピタ止め感を解消）
+            const inVx = Number(match3d.ballVx) || 0;
+            const inVz = Number(match3d.ballVz) || 0;
+            const inSpd = Math.hypot(inVx, inVz);
+            const carryRatio = inSpd > 0.35 ? 0.28 : 0.0;
+            const capCarry = Math.min(1.15, inSpd * carryRatio);
+            const cVx = inSpd > 0.05 ? (inVx / inSpd) * capCarry : 0;
+            const cVz = inSpd > 0.05 ? (inVz / inSpd) * capCarry : 0;
             match3d._dribBall = {
               holder: hNode,
-              x: initDist < 0.42 ? curVisX : (baseX + fwdX * 0.16 + leftX * footLat),
-              z: initDist < 0.42 ? curVisZ : (baseZ + fwdZ * 0.16 + leftZ * footLat),
-              vx: (hNode.vx || 0) * 0.65,
-              vz: (hNode.vz || 0) * 0.65,
-              touchCd: 0.14,
-              bounceT: 0
+              x: initDist < 0.52 ? curVisX : (baseX + fwdX * 0.17 + leftX * footLat),
+              z: initDist < 0.52 ? curVisZ : (baseZ + fwdZ * 0.17 + leftZ * footLat),
+              vx: (hNode.vx || 0) * 0.62 + cVx * 0.65,
+              vz: (hNode.vz || 0) * 0.62 + cVz * 0.65,
+              touchCd: 0.12,
+              bounceT: inSpd > 1.2 ? 0.10 : 0,
+              spinBoost: inSpd > 0.8 ? 0.16 : 0
             };
           }
           const db = match3d._dribBall;
@@ -6895,8 +6916,8 @@ const Stadium3DViewer = (() => {
                 db.x += db.vx * safeDt; db.z += db.vz * safeDt;
               }
             } else if (hSpdMps > 0.65) {
-              // 運んでいる感のあるドリブル物理：足タッチで0.26〜0.34先へスッと押し出し→数歩で追いつく明確な強弱＋イン/アウト左右振り
-              const drag = Math.exp(-3.4 * safeDt);
+              // 物理ベースの自然なドリブル：強制ワープ＆機械的ジグザグを廃止し、芝摩擦＋速度インパルスで押し出して追いかける
+              const drag = Math.exp(-2.85 * safeDt);
               db.vx *= drag;
               db.vz *= drag;
               db.x += db.vx * safeDt;
@@ -6910,38 +6931,44 @@ const Stadium3DViewer = (() => {
               const sideVal = dxB * (-mvZ) + dzB * mvX;
               const sideErr = Math.abs(sideVal);
 
-              // 足先がボールに追いついた瞬間 or 急旋回で切り返す瞬間に足タッチ発火
-              const footReached = (ahead <= 0.155 && db.touchCd <= 0) || (ahead <= 0.110);
-              const needCutTouch = (sideErr > 0.17 && ahead < 0.30 && db.touchCd <= 0.06);
+              // 足が追いついた瞬間 or 進行方向変更でボールが横へ外れかけた瞬間のみ自然にインステップで押し出す
+              const reachLine = 0.14 + normSp * 0.03;
+              const footReached = (ahead <= reachLine && db.touchCd <= 0) || (ahead <= 0.095);
+              const needCutTouch = (sideErr > 0.18 && ahead < 0.34 && db.touchCd <= 0.05);
               if (footReached || needCutTouch) {
                 db.touchCount = (db.touchCount || 0) + 1;
-                const altSign = (db.touchCount % 2 === 0) ? 1 : -1;
-                const contactAhead = Math.max(0.135, Math.min(0.175, ahead));
-                const contactLat = Math.max(-0.075, Math.min(0.075, footLat + altSign * 0.032 + sideVal * 0.18));
-                db.x = baseX + mvX * contactAhead + (-mvZ) * contactLat;
-                db.z = baseZ + mvZ * contactAhead + mvX * contactLat;
-                // 押し出し速度を強め、進行方向へわずかなイン／アウト横成分を加えて運ぶリズムを可視化
-                const pushMult = 1.92 + normSp * 0.28;
-                const pushSpd = Math.max(0.68, Math.min(2.45, pSpdW * pushMult));
-                const latKick = altSign * (0.14 + normSp * 0.08);
-                db.vx = mvX * pushSpd + (-mvZ) * latKick;
-                db.vz = mvZ * pushSpd + mvX * latKick;
-                db.touchCd = 0.27 + (1 - normSp) * 0.11;
-                db.bounceT = 0.16;
-                db.spinBoost = 0.22;
+                // 座標テレポートはせず、体へのめり込みだけ最小限押し戻して速度インパルスを与える
+                if (ahead < 0.105) {
+                  const pushOut = 0.115 - ahead;
+                  db.x += mvX * pushOut;
+                  db.z += mvZ * pushOut;
+                }
+                // 高速スプリント時は大きめに蹴り出して数歩で追いかけ、低速時は足元で細かく運ぶ
+                const pushMult = 1.68 + normSp * 0.56;
+                const pushSpd = Math.max(0.58, Math.min(2.75, pSpdW * pushMult));
+                // 機械的な交互ジグザグをやめ、利き足ライン(footLat)へ緩やかに寄せる自然な補正速度のみ付与
+                const latCorr = Math.max(-0.22, Math.min(0.22, (footLat - sideVal) * 2.4));
+                db.vx = mvX * pushSpd + (-mvZ) * latCorr;
+                db.vz = mvZ * pushSpd + mvX * latCorr;
+                db.touchCd = 0.24 + normSp * 0.12;
+                db.bounceT = 0.08 + normSp * 0.06;
+                db.spinBoost = 0.20;
                 hNode._dribTouchAlt = db.touchCount;
-                hNode._dribTouchTimer = 0.22;
-              } else if (distB > 0.42) {
-                // 離れすぎ防止の自然な芝減速（押し出しの余韻を潰さない0.42以降のみ作動）
-                const brake = Math.exp(-8.5 * safeDt);
-                db.vx *= brake;
-                db.vz *= brake;
-                if (distB > 0.56) {
-                  const pull = 1 - Math.exp(-11.0 * safeDt);
-                  const tgtX2 = baseX + mvX * 0.22 + leftX * footLat;
-                  const tgtZ2 = baseZ + mvZ * 0.22 + leftZ * footLat;
-                  db.x += (tgtX2 - db.x) * pull;
-                  db.z += (tgtZ2 - db.z) * pull;
+                hNode._dribTouchTimer = 0.20;
+              } else {
+                const maxRunDist = 0.38 + normSp * 0.14;
+                if (distB > maxRunDist) {
+                  // 離れすぎ時だけ自然な芝減速を強め、選手が走って追いつく（急な引き戻しワープを防止）
+                  const brake = Math.exp(-6.2 * safeDt);
+                  db.vx *= brake;
+                  db.vz *= brake;
+                  if (distB > maxRunDist + 0.24) {
+                    const pull = 1 - Math.exp(-7.5 * safeDt);
+                    const tgtX2 = baseX + mvX * (0.24 + normSp * 0.08) + leftX * footLat;
+                    const tgtZ2 = baseZ + mvZ * (0.24 + normSp * 0.08) + leftZ * footLat;
+                    db.x += (tgtX2 - db.x) * pull;
+                    db.z += (tgtZ2 - db.z) * pull;
+                  }
                 }
               }
             } else {
@@ -6989,7 +7016,9 @@ const Stadium3DViewer = (() => {
           match3d._ballBlendOffZ = curVisZ - tgtZ;
         }
 
-        const offDecay = Math.exp(-20.0 * safeDt);
+        const isJustReleased = Boolean(!useHeldBall && match3d._prevBallHeld);
+        const decayRate = isJustReleased ? 42.0 : (useHeldBall ? 16.0 : 28.0);
+        const offDecay = Math.exp(-decayRate * safeDt);
         match3d._ballBlendOffX = (match3d._ballBlendOffX || 0) * offDecay;
         match3d._ballBlendOffY = (match3d._ballBlendOffY || 0) * offDecay;
         match3d._ballBlendOffZ = (match3d._ballBlendOffZ || 0) * offDecay;
@@ -7366,6 +7395,9 @@ const Stadium3DViewer = (() => {
         }
       }
     }
+
+    if ((match3d._shotShakeCd || 0) > 0) match3d._shotShakeCd = Math.max(0, match3d._shotShakeCd - dt);
+    if ((match3d._shotShakeTimer || 0) > 0) match3d._shotShakeTimer = Math.max(0, match3d._shotShakeTimer - dt);
 
     // カメラ制御（PK戦・得点シーンは専用アングルへ切替、TV時は中央固定＋ボール方向ズーム、固定席時は座席固定＋パン）
     const activeCamMode = getMatchCameraMode();
@@ -8449,25 +8481,33 @@ const Stadium3DViewer = (() => {
 
   function updateCameraTransform() {
     if (!camera) return;
+    let shkX = 0, shkY = 0;
+    if (activeMode === 'match' && match3d && (match3d._shotShakeTimer || 0) > 0) {
+      const sp = match3d._shotShakeTimer / 0.17;
+      const amp = 0.036 * sp * sp;
+      const phase = match3d._shotShakeTimer * 145.0;
+      shkX = Math.sin(phase) * amp;
+      shkY = Math.cos(phase * 1.37) * amp * 0.85;
+    }
     if (activeMode === 'match' && match3d && !match3d.pkActive && !match3d._isGoalCamActive) {
       const mCam = getMatchCameraMode();
       if (mCam !== 'tv' && match3d._fixedCamReady) {
-        camera.position.set(match3d._fixedCamX, match3d._fixedCamY, match3d._fixedCamZ);
-        camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+        camera.position.set(match3d._fixedCamX + shkX, match3d._fixedCamY + shkY, match3d._fixedCamZ);
+        camera.lookAt(camLookAtX + shkX * 0.4, camLookAtY + shkY * 0.4, camLookAtZ);
         return;
       }
       if (mCam === 'tv' && !userManualOrbit && !manualZoomActive && match3d.viewAnchors && match3d.viewAnchors.tv) {
         const tvPos = match3d.viewAnchors.tv;
-        camera.position.set(tvPos.x, tvPos.y, tvPos.z);
-        camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+        camera.position.set(tvPos.x + shkX, tvPos.y + shkY, tvPos.z);
+        camera.lookAt(camLookAtX + shkX * 0.4, camLookAtY + shkY * 0.4, camLookAtZ);
         return;
       }
     }
     const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
     const y = camRadius * Math.cos(camPhi);
     const z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
-    camera.position.set(camLookAtX + x, camLookAtY + y, camLookAtZ + z);
-    camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+    camera.position.set(camLookAtX + x + shkX, camLookAtY + y + shkY, camLookAtZ + z);
+    camera.lookAt(camLookAtX + shkX * 0.4, camLookAtY + shkY * 0.4, camLookAtZ);
   }
 
   function resizeRenderer() {

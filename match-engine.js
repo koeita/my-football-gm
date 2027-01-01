@@ -15334,11 +15334,22 @@ function playSimPitchMatchOn3d(options = {}) {
             instVx = dx1 / dtStep;
             instVy = dy1 / dtStep;
           }
-          // 高さZ: 空中飛行時は重力放物線 (0.5 * g * dt^2 * u * (1 - u)) を加算して離散的な折れ線を完全解消
+          // 高さZ: 空中滞空・落下着地・バウンド跳ね上がりを物理形状で厳密分岐（UFO的なフワつき着地を完全解消）
           const z0 = Math.max(0, b0[2] || 0);
           const z1 = Math.max(0, b1[2] || 0);
-          const airArch = (z0 > 0.03 || z1 > 0.03) ? (0.5 * 9.8 * dtStep * dtStep * u * (1 - u)) : 0;
-          rawBz = Math.max(0, z0 + (z1 - z0) * u + airArch);
+          if (z0 > 0.04 && z1 > 0.04) {
+            // 純粋な空中放物線：重力アーチを加算
+            const airArch = 0.5 * 9.8 * dtStep * dtStep * u * (1 - u);
+            rawBz = Math.max(0, z0 + (z1 - z0) * u + airArch);
+          } else if (z0 > 0.04 && z1 <= 0.04) {
+            // 落下着地ステップ：重力加速で地面へシャープに着地（V字バウンドの下り）
+            rawBz = Math.max(0, z0 * Math.pow(1 - u, 1.38));
+          } else if (z0 <= 0.04 && z1 > 0.04) {
+            // 蹴り出し・バウンド上昇ステップ：初速が速く頂点へ減速する自然な放物線（V字バウンドの上り）
+            rawBz = Math.max(0, z1 * (1 - Math.pow(1 - u, 1.55)));
+          } else {
+            rawBz = 0;
+          }
         }
         const rawBx = Math.max(-6, Math.min(106, (interpX / pitchW) * 100));
         const rawBy = Math.max(-5, Math.min(105, (interpY / pitchH) * 100));
@@ -15349,6 +15360,7 @@ function playSimPitchMatchOn3d(options = {}) {
         reusableVf.ball.isTeleport = isBallTeleport;
         reusableVf.ball.touchId = curFrame.touchId || null;
         reusableVf.ball.showTrail = false;
+        reusableVf.ball.isHeavyStrike = Boolean(isKickReleaseStep && Math.hypot(instVx, instVy) > 26.5);
         reusableVf.ball.vx = isBallTeleport ? 0 : (instVx / pitchW) * 100 * signFlip;
         reusableVf.ball.vy = isBallTeleport ? 0 : (instVy / pitchH) * 100 * signFlip;
         reusableVf.ball.spin = (b0.length >= 4 && b0[3] != null) ? Number(b0[3]) : 0;
