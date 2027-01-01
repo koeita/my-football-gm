@@ -324,6 +324,7 @@
       inFlight: false,
       isShot: false
     };
+    let curTickTouchId = null;
 
     const TACTIC_PROFILES = {
       possession: { wingDrive: 0.90, throughPass: 0.95, oneTwo: 1.55, longShot: 1.15, press: 1.08, passTendency: 1.25 },
@@ -577,6 +578,7 @@
       p.faceX = Math.cos(angle);
       p.faceY = Math.sin(angle);
       p.act = 'throw';
+      curTickTouchId = p.id;
     }
 
     const MAGNUS_K = 0.28;
@@ -659,6 +661,7 @@
       } else {
         p.act = 'kick'; p.actAnimName = 'kick'; p.actAnimTicks = 2;
       }
+      curTickTouchId = p.id;
     }
 
     function decideHolderAction(p, minute, timeSec) {
@@ -1168,6 +1171,7 @@
     for (let tick = 0; tick < totalTicks; tick++) {
       const timeSec = tick * DT;
       const minute = Math.min(totalMinutes, Math.floor(timeSec / 60) + 1);
+      curTickTouchId = null;
 
       if (!halfSwitched && timeSec >= (totalMinutes * 60) / 2) {
         halfSwitched = true;
@@ -1376,14 +1380,19 @@
                 ? 11
                 : (isThrowIn ? 6 : 0))));
 
-        // 壁を作る守備選手（直接FK用）
+        // 壁を作る守備選手（直接FK用：開始時に1回だけ確定し、距離に応じて3〜4人で綺麗な壁を固定）
         let wallIds = null;
         if (setPieceState.type === 'free_kick') {
-          const defField = (spIsHome ? awayPlayers : homePlayers)
-            .filter(o => !o.isGk)
-            .slice()
-            .sort((a, b) => dist2(a.x, a.y, setPieceState.x, setPieceState.y) - dist2(b.x, b.y, setPieceState.x, setPieceState.y));
-          wallIds = defField.slice(0, 3).map(o => o.id);
+          if (!Array.isArray(setPieceState.wallIds) || setPieceState.wallIds.length === 0) {
+            const fkGoalDist = dist2(setPieceState.x, setPieceState.y, oppGx, PITCH_H / 2);
+            const wallCount = fkGoalDist <= 24.5 ? 4 : 3;
+            const defField = (spIsHome ? awayPlayers : homePlayers)
+              .filter(o => !o.isGk)
+              .slice()
+              .sort((a, b) => dist2(a.x, a.y, setPieceState.x, setPieceState.y) - dist2(b.x, b.y, setPieceState.x, setPieceState.y));
+            setPieceState.wallIds = defField.slice(0, wallCount).map(o => o.id);
+          }
+          wallIds = setPieceState.wallIds;
         }
 
         for (const p of allPlayers) {
@@ -1470,28 +1479,54 @@
             const laneY = clamp(PITCH_H / 2 + ((p.idx % 7) - 3) * 5.2, 10, PITCH_H - 10);
             movePlayerToward(p, lineX, laneY, 0.95);
           } else if (setPieceState.type === 'free_kick') {
-            const isFkRunIn = setPieceState.arrivedTicks >= Math.max(2, requiredPauseTicks - 4);
+            // 攻撃側のラン・インはキッカーが踏み込む直前2ティックのみに抑え、事前のゴール前団子化を解消
+            const isFkRunIn = setPieceState.arrivedTicks >= Math.max(2, requiredPauseTicks - 2);
             const wallIdx = wallIds ? wallIds.indexOf(p.id) : -1;
+            const angToGoalFk = Math.atan2(PITCH_H / 2 - setPieceState.y, oppGx - setPieceState.x);
             if (wallIdx >= 0) {
-              const ang = Math.atan2(PITCH_H / 2 - setPieceState.y, oppGx - setPieceState.x);
-              const perpX = -Math.sin(ang);
-              const perpY = Math.cos(ang);
-              const offset = (wallIdx - 1) * 1.15;
-              const wx = clamp(setPieceState.x + Math.cos(ang) * 9.15 + perpX * offset, 4, PITCH_W - 4);
-              const wy = clamp(setPieceState.y + Math.sin(ang) * 9.15 + perpY * offset, 6, PITCH_H - 6);
-              movePlayerToward(p, wx, wy, 0.95);
+              const wallN = wallIds.length;
+              const perpX = -Math.sin(angToGoalFk);
+              const perpY = Math.cos(angToGoalFk);
+              const offset = (wallIdx - (wallN - 1) * 0.5) * 0.82;
+              const wx = clamp(setPieceState.x + Math.cos(angToGoalFk) * 9.15 + perpX * offset, 4, PITCH_W - 4);
+              const wy = clamp(setPieceState.y + Math.sin(angToGoalFk) * 9.15 + perpY * offset, 6, PITCH_H - 6);
+              if (dist2(p.x, p.y, wx, wy) <= 0.45) {
+                p.x = wx;
+                p.y = wy;
+                p.vx *= 0.2;
+                p.vy *= 0.2;
+                const faceKickerAng = Math.atan2(setPieceState.y - p.y, setPieceState.x - p.x);
+                p.faceX = Math.cos(faceKickerAng);
+                p.faceY = Math.sin(faceKickerAng);
+                p.act = 'idle';
+              } else {
+                movePlayerToward(p, wx, wy, 1.05);
+              }
             } else if (p.side === spSide) {
-              // 助走開始と同時にこぼれ球＆合わせ狙いでゴール前へ走り込む
-              const fkDepth = isFkRunIn ? (7.4 + (p.idx % 3) * 2.1) : (13.2 + (p.idx % 3) * 2.4);
-              const sway = isFkRunIn ? 0 : Math.sin(timeSec * 2.4 + p.idx * 1.3) * 0.7;
-              const tx = oppGx - dir * fkDepth;
-              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.2 + sway, 14, PITCH_H - 14);
-              movePlayerToward(p, tx, ty, isFkRunIn ? 1.00 : 0.82);
+              // 攻撃側：DF/DMはカウンター警戒で中盤へ待機、前線4〜5人だけPA端ラインに並んで直前にこぼれ球へ飛び込む
+              if (isRoleCb(p.role) || isRoleDm(p.role) || isRoleFb(p.role)) {
+                const backDepth = isRoleCb(p.role) ? 44 : (isRoleDm(p.role) ? 35 : 31);
+                const tx = oppGx - dir * backDepth;
+                const ty = clamp(p.anchorY, 8, PITCH_H - 8);
+                movePlayerToward(p, tx, ty, 0.82);
+              } else {
+                const fkDepth = isFkRunIn ? (11.2 + (p.idx % 3) * 1.9) : (16.4 + (p.idx % 3) * 1.4);
+                const tx = oppGx - dir * fkDepth;
+                const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 5.2, 11, PITCH_H - 11);
+                movePlayerToward(p, tx, ty, isFkRunIn ? 0.96 : 0.80);
+              }
             } else {
-              const defDepth = isFkRunIn ? (6.8 + (p.idx % 4) * 1.9) : (10.2 + (p.idx % 4) * 2.2);
-              const tx = oppGx - dir * defDepth;
-              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.0, 14, PITCH_H - 14);
-              movePlayerToward(p, tx, ty, isFkRunIn ? 0.95 : 0.85);
+              // 守備側：FWはカウンター要員で少し前へ、残りの守備4〜5人のみPA内でマンマーク整列
+              if (isRoleFw(p.role)) {
+                const tx = oppGx - dir * 32;
+                const ty = clamp(p.anchorY, 12, PITCH_H - 12);
+                movePlayerToward(p, tx, ty, 0.82);
+              } else {
+                const defDepth = isFkRunIn ? (10.2 + (p.idx % 3) * 1.8) : (13.6 + (p.idx % 3) * 1.6);
+                const tx = oppGx - dir * defDepth;
+                const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 5.0, 11, PITCH_H - 11);
+                movePlayerToward(p, tx, ty, isFkRunIn ? 0.92 : 0.84);
+              }
             }
           } else if (setPieceState.type === 'goal_kick') {
             // ゴールキック時：FK/CK後のゴール前密集を解き、両チームともしっかりラインを押し上げて中盤へ展開する
@@ -1692,13 +1727,15 @@
           setPieceState = null;
         }
         if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
-          frames.push({
+          const spFrame = {
             t: timeSec,
             min: minute,
             ball: makeBallFrameArr(!setPieceState),
             holderId: ball.holderId,
             p: makePlayersFrameArr()
-          });
+          };
+          if (curTickTouchId != null) spFrame.touchId = curTickTouchId;
+          frames.push(spFrame);
         }
         continue;
       }
@@ -2237,8 +2274,21 @@
             }
           }
           if (ball.isShot && !isClearanceBall) {
-            // 惜しい決定機枠外シュート直後の悔しがりリアクション
+            // 枠外シュート結果イベント（実況・ハイライト決着延長用）＋悔しがりリアクション
             const shooterMiss = ball.lastShotActorId ? playerById.get(ball.lastShotActorId) : null;
+            const isOverBarMiss = Boolean(!inGoalZ && inGoalY);
+            events.push({
+              type: 'shot_miss',
+              side: scoringSide,
+              overBar: isOverBarMiss,
+              shotKind: ball.lastShotKind || 'box',
+              minute,
+              t: timeSec,
+              actorId: ball.lastShotActorId || (shooterMiss ? shooterMiss.id : null),
+              actorName: shooterMiss ? shooterMiss.name : '',
+              x: ball.x,
+              y: ball.y
+            });
             if (shooterMiss && !shooterMiss.isGk && Math.abs((isRightGoal ? PITCH_W : 0) - shooterMiss.x) < 22) {
               shooterMiss.act = 'miss_react';
               shooterMiss.actAnimName = 'miss_react';
@@ -2884,13 +2934,18 @@
         }
       }
 
-      // 5.5. 選手同士の反発（敵味方の重なり解消・ゴールエリア付近はやや広めに分離）
+      // 5.5. 選手同士の反発（敵味方の重なり解消・直接FK壁メンバー同士のみ肩を並べられるよう緩和）
+      const activeFkWall = (setPieceState && setPieceState.type === 'free_kick' && Array.isArray(setPieceState.wallIds))
+        ? setPieceState.wallIds
+        : null;
       for (let i = 0; i < allPlayers.length; i++) {
         const a = allPlayers[i];
+        const aInWall = Boolean(activeFkWall && activeFkWall.includes(a.id));
         const aInGoalArea = (a.x < 10 || a.x > PITCH_W - 10) && Math.abs(a.y - PITCH_H / 2) < 14;
         for (let j = i + 1; j < allPlayers.length; j++) {
           const b = allPlayers[j];
-          const minSep = aInGoalArea ? 2.45 : 2.1;
+          const bothInWall = aInWall && Boolean(activeFkWall && activeFkWall.includes(b.id));
+          const minSep = bothInWall ? 0.72 : (aInGoalArea ? 2.45 : 2.1);
           const minSepSq = minSep * minSep;
           const dx = b.x - a.x;
           const dy = b.y - a.y;
@@ -2926,7 +2981,8 @@
           holderId: ball.holderId,
           p: makePlayersFrameArr()
         };
-        if (tickTouchId != null) recFrame.touchId = tickTouchId;
+        const finalTouchId = tickTouchId != null ? tickTouchId : curTickTouchId;
+        if (finalTouchId != null) recFrame.touchId = finalTouchId;
         frames.push(recFrame);
       }
     }

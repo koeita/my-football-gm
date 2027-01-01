@@ -14059,12 +14059,15 @@ function toggleSimPitchPause() {
   return false;
 }
 
-function stopSimPitchPlayback() {
+function stopSimPitchPlayback(opts = null) {
   if (_simPitchRafId) {
     cancelAnimationFrame(_simPitchRafId);
     _simPitchRafId = null;
   }
-  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+  const keepFtPose = Boolean(opts && opts.preserveFullTimePose);
+  if (keepFtPose && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.enterMatchFullTimeHold === 'function') {
+    Stadium3DViewer.enterMatchFullTimeHold((opts && opts.winnerSide) || 'draw');
+  } else if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
     Stadium3DViewer.clearMatchScriptMode('ambient');
   }
   // ジャンプピル・フェード状態を確実にリセット
@@ -14261,20 +14264,46 @@ function playSimPitchMatchOn3d(options = {}) {
     // ゴール時だけ導入尺が長くなって結果が読めるのを防ぐため、主要アクションの導入幅を 4.6〜5.6秒に統一
     const calcUnifiedPreSec = (secVal) => 4.6 + ((Math.abs(Math.round(secVal * 13)) % 11) * 0.1);
     const getEvSec = (ev) => (ev && ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number((ev && ev.minute) || 0) * 60));
+    const isOutcomeEv = (t) => (t === 'goal' || t === 'save' || t === 'post' || t === 'block' || t === 'shot_miss');
     const buildEvWin = (ev, sec, minStart = 0, maxEnd = totalSec) => {
       const isSetPieceStart = ev.type === 'free_kick' || ev.type === 'penalty' || ev.type === 'corner';
       const pre = isSetPieceStart
-        ? (ev.type === 'corner' ? 3.6 : 2.8)
+        ? (ev.type === 'corner' ? 3.2 : 2.4)
         : calcUnifiedPreSec(sec);
-      let post = 2.0;
+      let post = 2.2;
       if (ev.type === 'goal') post = 4.4;
-      else if (ev.type === 'corner') post = 6.6;
-      else if (ev.type === 'penalty') post = 6.2;
-      else if (ev.type === 'free_kick') post = 5.8;
-      else if (ev.type === 'post') post = 2.6;
-      else if (ev.type === 'save') post = ev.saveKind === 'catch' ? 1.4 : 2.1;
-      else if (ev.type === 'block') post = 1.9;
-      return [Math.max(minStart, sec - pre), Math.min(maxEnd, sec + post)];
+      else if (ev.type === 'corner') post = 7.4;
+      else if (ev.type === 'penalty') post = 7.6;
+      else if (ev.type === 'free_kick') post = 8.4;
+      else if (ev.type === 'post') post = 2.8;
+      else if (ev.type === 'save') post = ev.saveKind === 'catch' ? 1.8 : 2.4;
+      else if (ev.type === 'block') post = 2.2;
+      let winEnd = sec + post;
+      // セットプレーやシュートの後続決着（シュート→ゴール/セーブ/ポスト/ブロック/枠外）まで必ず映し切る
+      if (isSetPieceStart || ev.type === 'shot') {
+        const searchLimit = isSetPieceStart ? (sec + 14.5) : (sec + 3.6);
+        let latestShotSec = ev.type === 'shot' ? sec : -1;
+        let resolvedOutcome = null;
+        for (let ei = 0; ei < allEvents.length; ei++) {
+          const fe = allEvents[ei];
+          if (!fe || !fe.type) continue;
+          const fs = getEvSec(fe);
+          if (fs < sec - 0.05 || fs > searchLimit) continue;
+          if (fe.type === 'shot' && fs >= sec) {
+            latestShotSec = Math.max(latestShotSec, fs);
+          } else if (isOutcomeEv(fe.type) && fs >= sec) {
+            resolvedOutcome = { type: fe.type, sec: fs };
+            if (fe.type === 'goal') break;
+          }
+        }
+        if (resolvedOutcome) {
+          const tail = resolvedOutcome.type === 'goal' ? 4.4 : (resolvedOutcome.type === 'post' ? 2.8 : 2.3);
+          winEnd = Math.max(winEnd, resolvedOutcome.sec + tail);
+        } else if (latestShotSec > sec) {
+          winEnd = Math.max(winEnd, latestShotSec + 3.0);
+        }
+      }
+      return [Math.max(minStart, sec - pre), Math.min(maxEnd, winEnd)];
     };
 
     const mandatorySecs = [];
@@ -14349,6 +14378,8 @@ function playSimPitchMatchOn3d(options = {}) {
 
     selectHalfHighlights(0, halfSec);
     selectHalfHighlights(halfSec, totalSec);
+    // 試合終了間際（89:57〜90:00）を短く収録し、最後の見せ場から90:00への空スキップぶつ切りを解消
+    rawWindows.push([Math.max(halfSec, totalSec - 2.6), totalSec]);
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
@@ -14370,9 +14401,9 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
-  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, block: 2, post: 2, save: 2, corner: 3, goal: 4 };
+  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, block: 2, post: 2, save: 2, shot_miss: 2, corner: 3, goal: 4 };
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'post' || e.type === 'block' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'post' || e.type === 'block' || e.type === 'shot_miss' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => {
       if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
@@ -14801,6 +14832,26 @@ function playSimPitchMatchOn3d(options = {}) {
             Stadium3DViewer.triggerMatchCrowdReaction('shot', e.side);
           }
         }
+      } else if (e.type === 'shot_miss') {
+        const msg = e.overBar
+          ? pickTpl([
+              `惜しくもクロスバーの上へ越えていった！`,
+              `わずかに枠の上！ ${sideLabel}、決定機を逃す。`
+            ], seed)
+          : (e.shotKind === 'fk'
+            ? pickTpl([
+                `壁を越えた一撃はわずかにポストの外側へ外れた！`,
+                `惜しい！直接フリーキックは紙一重で枠を捉えきれず！`
+              ], seed)
+            : pickTpl([
+                `わずかにゴールの枠を外れた！ 会場からため息が漏れる。`,
+                `惜しくもポストの横を抜けてゴールキック。`,
+                `シュートは枠を捉えきれず！ ${sideLabel}、あと一歩及ばず。`
+              ], seed));
+        appendLiveCommentary(minLabel, msg, '');
+        if (!silent) {
+          playSimSfx('sfx_crowd_groan', { delayMs: 40, volumeScale: 0.56 });
+        }
       } else if (e.type === 'corner') {
         const msg = pickTpl([
           `${sideLabel}がコーナーキックを獲得。セットプレーのチャンス！`,
@@ -14967,7 +15018,10 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     emitSimFullTimeCommentary();
-    stopSimPitchPlayback();
+    const hFinal = simResult.homeGoals != null ? simResult.homeGoals : 0;
+    const aFinal = simResult.awayGoals != null ? simResult.awayGoals : 0;
+    const ftWinnerSide = hFinal > aFinal ? 'home' : (aFinal > hFinal ? 'away' : 'draw');
+    stopSimPitchPlayback({ preserveFullTimePose: true, winnerSide: ftWinnerSide });
     if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.hapticNotification === 'function') {
       AppNative.hapticNotification('success');
     }
@@ -15052,9 +15106,9 @@ function playSimPitchMatchOn3d(options = {}) {
           pitch3dWrapEl.style.opacity = '0.82';
         }
         if (simJumpPillEl) {
-          const curTs = Math.max(0, Math.floor(curSec));
-          const mm = String(Math.floor(curTs / 60)).padStart(2, '0');
-          const ss = String(curTs % 60).padStart(2, '0');
+          const tgtTs = Math.max(0, Math.floor(clockJumpState.toSec));
+          const mm = String(Math.floor(tgtTs / 60)).padStart(2, '0');
+          const ss = String(tgtTs % 60).padStart(2, '0');
           simJumpPillEl.textContent = `>> ${mm}:${ss}`;
           simJumpPillEl.style.opacity = '1';
         }
@@ -15128,7 +15182,20 @@ function playSimPitchMatchOn3d(options = {}) {
       if (!simHalftimeHandled && prevSimSec < 45 * 60 && simTimeSec >= 45 * 60) {
         if (triggerSimHalftimeBreak(null)) return;
       }
+      // 安全弁：直前2.2秒以内にシュート発射中 or 非保持ボールが高速飛行中なら最大+2.4秒延長して決着まで絶対に見せる
+      let holdMidFlight = false;
       if (simTimeSec > curWin[1] && goalPreCelRoll <= 0 && goalPendingPauseSec <= 0) {
+        const capExt = (curWin._origEnd != null ? curWin._origEnd : (curWin._origEnd = curWin[1])) + 2.4;
+        if (simTimeSec < Math.min(totalSec, capExt)) {
+          const recentShotInFlight = allEvents.some(e => e && e.type === 'shot' && e.t != null && (simTimeSec - e.t) >= 0 && (simTimeSec - e.t) <= 2.2);
+          const fNowIdx = Math.min(simResult.frames.length - 1, Math.max(0, Math.floor(simTimeSec / SimPitchEngine.DT)));
+          const fNow = simResult.frames[fNowIdx];
+          const fNxt = simResult.frames[Math.min(simResult.frames.length - 1, fNowIdx + 1)];
+          const fastFreeBall = Boolean(fNow && fNxt && !fNow.holderId && fNow.ball && fNxt.ball && Math.hypot(fNxt.ball[0] - fNow.ball[0], fNxt.ball[1] - fNow.ball[1]) > 2.2);
+          if (recentShotInFlight && fastFreeBall) holdMidFlight = true;
+        }
+      }
+      if (simTimeSec > curWin[1] && !holdMidFlight && goalPreCelRoll <= 0 && goalPendingPauseSec <= 0) {
         activeWinIdx += 1;
         const nextWin = highlightWindows[activeWinIdx];
         const targetSec = nextWin ? nextWin[0] : totalSec;
@@ -15451,7 +15518,8 @@ function playSimPitchMatchOn3d(options = {}) {
                 pObj.faceY = null;
               }
               pObj.isActive = Boolean(m && curFrame.holderId === m.id && !isKickReleaseStep);
-              pObj.isDirectTouch = Boolean(m && curFrame.touchId != null && curFrame.touchId === m.id);
+              const isReleaseKicker = Boolean(m && (isKickingNow || (curFrame.holderId === m.id && isKickReleaseStep)));
+              pObj.isDirectTouch = Boolean(m && ((curFrame.touchId != null && curFrame.touchId === m.id) || isReleaseKicker));
             }
           }
         };

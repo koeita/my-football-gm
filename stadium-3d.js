@@ -4565,6 +4565,8 @@ const Stadium3DViewer = (() => {
    */
   function applyMatchScriptFrame(frame) {
     if (activeMode !== 'match' || !match3d || !window.THREE || !frame) return false;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = true;
     match3d.pkActive = false;
     match3d.pkGkNode = null;
@@ -4700,7 +4702,7 @@ const Stadium3DViewer = (() => {
         if (node.isDirectTouch && !wasDirectTouch) {
           const nowT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
           match3d.lastTouchNode = node;
-          match3d.lastTouchUntilTs = nowT + 850;
+          match3d.lastTouchUntilTs = nowT + 1250;
           if (match3d.receivePulseMesh && match3d.receivePulseMat) {
             match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
             match3d.receivePulseMesh.scale.set(1.05, 1.05, 1);
@@ -4718,6 +4720,11 @@ const Stadium3DViewer = (() => {
             match3d.touchSparkMesh.visible = true;
             match3d.touchSparkProgress = 0;
           }
+        }
+        if (node.isActive && !wasActive) {
+          const nowTAct = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          match3d.lastTouchNode = node;
+          match3d.lastTouchUntilTs = nowTAct + 1100;
         }
         if (node.isActive && !wasActive && match3d.receivePulseMesh && match3d.receivePulseMat) {
           match3d.receivePulseMesh.position.set(w.x, b.y + 0.025, w.z);
@@ -4936,8 +4943,37 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function enterMatchFullTimeHold(winnerSide = 'draw') {
+    if (!match3d) return;
+    // 試合終了時はセンターサークルへリセットせず、最後のプレー位置のまま勝敗リアクションで静止
+    match3d.fullTimeHold = true;
+    match3d.fullTimeWinnerSide = winnerSide || 'draw';
+    match3d.scriptActive = true;
+    match3d.scriptBallHeld = false;
+    match3d.ballVx = 0;
+    match3d.ballVz = 0;
+    match3d.lastScriptTrailKey = '';
+    const stopNodes = (nodes) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const nd = nodes[i];
+        if (!nd) continue;
+        nd.vx = 0;
+        nd.vz = 0;
+        nd.isActive = false;
+        nd.preKickAct = null;
+        nd.preKickAlpha = 0;
+        nd.scriptAct = 'idle';
+      }
+    };
+    stopNodes(match3d.homeNodes);
+    stopNodes(match3d.awayNodes);
+  }
+
   function clearMatchScriptMode(cameraMode = 'ambient') {
     if (!match3d) return;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = false;
     match3d.scriptCameraMode = cameraMode || 'ambient';
     match3d.lastScriptTrailKey = '';
@@ -4945,6 +4981,8 @@ const Stadium3DViewer = (() => {
 
   function updateMatchState(payload = {}) {
     if (activeMode !== 'match' || !match3d || !window.THREE) return false;
+    match3d.fullTimeHold = false;
+    match3d.fullTimeWinnerSide = null;
     match3d.scriptActive = false;
     match3d.scriptCameraMode = (payload && payload.cameraMode) || 'ambient';
     if (payload.playerSide === 'home' || payload.playerSide === 'away') match3d.playerSide = payload.playerSide;
@@ -6568,6 +6606,42 @@ const Stadium3DViewer = (() => {
                 targetLeftArmZ = 0.22;
               }
             }
+          } else if (match3d.fullTimeHold) {
+            // 試合終了ホイッスル後：最後のプレー位置のまま勝者は穏やかなガッツポーズ、敗者は肩を落とす
+            const wSide = match3d.fullTimeWinnerSide || 'draw';
+            if (wSide === n.side) {
+              const pulse = Math.sin(ts * 0.0055 + i * 1.1) * 0.14;
+              targetPitch = -0.04;
+              targetTorsoPitch = -0.06;
+              targetLeftArm = -2.15 + pulse;
+              targetRightArm = -2.20 - pulse;
+              targetLeftArmZ = -0.35;
+              targetRightArmZ = 0.35;
+              targetLeftElbow = -0.35;
+              targetRightElbow = -0.35;
+              hopY = Math.max(0, Math.sin(ts * 0.006 + i * 0.9)) * 0.022;
+            } else if (wSide !== 'draw') {
+              targetPitch = 0.08;
+              targetTorsoPitch = 0.18;
+              targetHeadPitch = 0.30;
+              overrideHeadGaze = true;
+              targetLeftArm = 0.18;
+              targetRightArm = 0.18;
+              targetLeftArmZ = 0.08;
+              targetRightArmZ = -0.08;
+              targetLeftElbow = -0.18;
+              targetRightElbow = -0.18;
+            } else {
+              // 引き分け：両手を腰付近で息を整える自然な佇み
+              targetTorsoPitch = 0.08;
+              targetHeadPitch = 0.10;
+              targetLeftArm = -0.10;
+              targetRightArm = -0.10;
+              targetLeftArmZ = -0.32;
+              targetRightArmZ = 0.32;
+              targetLeftElbow = -0.82;
+              targetRightElbow = -0.82;
+            }
           } else if (isConcedingReaction) {
             // 失点側のうなだれ（肩を落として首を垂れる）
             targetPitch = 0.10;
@@ -7397,7 +7471,7 @@ const Stadium3DViewer = (() => {
     const recentTouchNode = (match3d.lastTouchNode && ts < (match3d.lastTouchUntilTs || 0) && match3d.lastTouchNode.group && match3d.lastTouchNode.group.visible)
       ? match3d.lastTouchNode
       : null;
-    const plateNode = celPlateNode || activeHolderNode || rawActiveNode || recentTouchNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+    const plateNode = match3d.fullTimeHold ? null : (celPlateNode || activeHolderNode || rawActiveNode || recentTouchNode || (isBallInFlight ? match3d.lastHolderNode : null));
     if (plateNode && !match3d.pkActive && plateNode.group && plateNode.group.visible && (plateNode.name || plateNode.number)) {
       activeLabeledNode = plateNode;
       const tHex = parseSafeColor(plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#2ecc71');
@@ -9727,6 +9801,7 @@ const Stadium3DViewer = (() => {
     endMatchGoalFocus,
     triggerMatchSaveFx,
     triggerMatchCrowdReaction,
+    enterMatchFullTimeHold,
     clearMatchScriptMode,
     playMatchPkVisual,
     adjustZoom,
