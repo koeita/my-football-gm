@@ -170,7 +170,23 @@
     }
   }
 
+  function tryLockPortraitOrientation() {
+    try {
+      const orient = (typeof screen !== 'undefined' && screen) ? screen.orientation : null;
+      if (orient && typeof orient.lock === 'function') {
+        const res = orient.lock('portrait');
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
   function initNativeBridge() {
+    // Web / PWA / Android 等の対応環境で縦画面ロックを試行（iOS Safari は CSS オーバーレイで補完）
+    tryLockPortraitOrientation();
+    if (typeof window !== 'undefined' && !window._portraitLockGestureBound) {
+      window._portraitLockGestureBound = true;
+      window.addEventListener('pointerdown', tryLockPortraitOrientation, { once: true, passive: true });
+    }
     if (!isNativePlatform()) return;
 
     // 1. StatusBar をダークテーマに統一

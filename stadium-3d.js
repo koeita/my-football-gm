@@ -4437,7 +4437,7 @@ const Stadium3DViewer = (() => {
           hairStyle: 'short',
           isBald: false,
           backNumTex: initNumTex,
-          includeRing: true,
+          includeRing: false,
           includeContactShadow: true,
           includeBackNum: true,
           secHex
@@ -4610,20 +4610,9 @@ const Stadium3DViewer = (() => {
     trailRibbonMesh.renderOrder = 8;
     group.add(trailRibbonMesh);
 
-    // パス受信時の足元波紋リング
-    const receivePulseGeo = new THREE.RingGeometry(0.18, 0.27, 24);
-    receivePulseGeo.rotateX(-Math.PI / 2);
-    const receivePulseMat = new THREE.MeshBasicMaterial({
-      color: 0xf1c40f,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const receivePulseMesh = new THREE.Mesh(receivePulseGeo, receivePulseMat);
-    receivePulseMesh.position.set(0, bounds.y + 0.025, 0);
-    receivePulseMesh.visible = false;
-    group.add(receivePulseMesh);
+    // 足元波紋リングは非表示（選手足元のサークル演出を撤去）
+    const receivePulseMat = null;
+    const receivePulseMesh = null;
 
     // ダイレクト接触（ヘディングクリア・ボレー・ブロック・GK弾き）の控えめな3Dインパクトリング
     const touchSparkGeo = new THREE.RingGeometry(0.055, 0.095, 18);
@@ -5834,7 +5823,7 @@ const Stadium3DViewer = (() => {
         node.isActive = Boolean(item.isActive);
         node.pendingReceivePulse = Boolean(node.isActive && !wasActive && !immediate);
         node.isAssister = Boolean(item.isAssister);
-        if (immediate) {
+        if (immediate && node.ring && node.ringMat) {
           if (item.isActive) {
             node.ringMat.color.setHex(0xfbbf24);
             node.ringMat.opacity = 0.98;
@@ -6006,17 +5995,21 @@ const Stadium3DViewer = (() => {
           n.curX = kx; n.curZ = spotZ;
           n.targetX = kx; n.targetZ = spotZ;
           n.group.position.set(kx, b.y, spotZ);
-          n.ringMat.color.setHex(0xf1c40f);
-          n.ringMat.opacity = 0.95;
-          n.ring.scale.set(1.35, 1.35, 1);
+          if (n.ring && n.ringMat) {
+            n.ringMat.color.setHex(0xf1c40f);
+            n.ringMat.opacity = 0.95;
+            n.ring.scale.set(1.35, 1.35, 1);
+          }
         } else if (!isKickerTeam && i === 0) {
           const gx = goalX - 0.12;
           n.curX = gx; n.curZ = 0;
           n.targetX = gx; n.targetZ = 0;
           n.group.position.set(gx, b.y, 0);
-          n.ringMat.color.setHex(0x60a5fa);
-          n.ringMat.opacity = 0.85;
-          n.ring.scale.set(1.25, 1.25, 1);
+          if (n.ring && n.ringMat) {
+            n.ringMat.color.setHex(0x60a5fa);
+            n.ringMat.opacity = 0.85;
+            n.ring.scale.set(1.25, 1.25, 1);
+          }
           match3d.pkGkNode = n;
         } else {
           const idx = isKickerTeam ? i : i + 1;
@@ -6025,8 +6018,10 @@ const Stadium3DViewer = (() => {
           n.curX = xOff; n.curZ = zOff;
           n.targetX = xOff; n.targetZ = zOff;
           n.group.position.set(xOff, b.y, zOff);
-          n.ringMat.opacity = 0.22;
-          n.ring.scale.set(1, 1, 1);
+          if (n.ring && n.ringMat) {
+            n.ringMat.opacity = 0.22;
+            n.ring.scale.set(1, 1, 1);
+          }
         }
       }
     };
@@ -6223,7 +6218,7 @@ const Stadium3DViewer = (() => {
           if (n.isActive) rawActiveNode = n;
           const showAsHolder = n.isActive && !isShotUnheld && (!isBallInFlight || isGoalCelebration);
           const nextRingMode = showAsHolder ? 'holder' : (n.isAssister ? 'assister' : 'idle');
-          if (n._ringMode !== nextRingMode) {
+          if (n.ring && n.ringMat && n._ringMode !== nextRingMode) {
             n._ringMode = nextRingMode;
             if (nextRingMode === 'holder') {
               n.ringMat.color.setHex(0xfbbf24);
