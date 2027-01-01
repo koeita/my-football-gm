@@ -3109,6 +3109,8 @@
         accessories: app ? app.accessories : undefined,
         browStyle: app ? app.browStyle : undefined,
         bootColor: app ? app.bootColor : undefined,
+        sleeveStyle: app ? app.sleeveStyle : undefined,
+        innerShorts: app ? Boolean(app.innerShorts) : false,
         heightScale: app ? app.heightScale : undefined,
         isBald: app ? Boolean(app.isBald) : false,
         preferredFoot: (app && app.preferredFoot) ? app.preferredFoot : 'Right',

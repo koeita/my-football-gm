@@ -7332,6 +7332,8 @@ function resolvePlayer3dAppearance(player) {
   let browStyle = 'normal';
   let isBald = false;
   let bootColor = '#111827';
+  let sleeveStyle = 'short';
+  let innerShorts = false;
   let heightScale = 1.0;
   if (player) {
     const ad = (typeof ensurePlayerAvatarData === 'function')
@@ -7364,11 +7366,19 @@ function resolvePlayer3dAppearance(player) {
     const bootPalette = ['#111827', '#111827', '#f8fafc', '#ef4444', '#2563eb', '#eab308', '#10b981', '#f97316', '#ec4899'];
     bootColor = bootPalette[hu % bootPalette.length];
     const pos = String(player.pos || '').toUpperCase();
+    const sleeveRoll = (hu >>> 16) % 100;
+    if (pos === 'GK') {
+      sleeveStyle = sleeveRoll < 65 ? 'long' : (sleeveRoll < 85 ? 'inner' : 'short');
+      innerShorts = ((hu >>> 24) % 100) < 45;
+    } else {
+      sleeveStyle = sleeveRoll < 55 ? 'short' : (sleeveRoll < 82 ? 'inner' : 'long');
+      innerShorts = ((hu >>> 24) % 100) < 32;
+    }
     const posBias = (pos === 'GK' || pos === 'CB') ? 0.032 : (pos === 'CF' || pos === 'ST' || pos === 'DM' ? 0.014 : ((pos === 'LW' || pos === 'RW' || pos === 'AM' || pos === 'LM' || pos === 'RM') ? -0.018 : 0));
     const jitter = (((hu >>> 8) % 100) / 100 - 0.5) * 0.055;
     heightScale = Math.max(0.94, Math.min(1.06, Number((1.0 + posBias + jitter).toFixed(3))));
   }
-  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, heightScale, isBald };
+  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, sleeveStyle, innerShorts, heightScale, isBald };
 }
 
 /**
@@ -7422,6 +7432,8 @@ function buildTrophyLiftPayload(club) {
       accessories: app.accessories,
       browStyle: app.browStyle,
       bootColor: app.bootColor,
+      sleeveStyle: app.sleeveStyle,
+      innerShorts: Boolean(app.innerShorts),
       heightScale: app.heightScale,
       isBald: Boolean(app.isBald)
     };
@@ -14123,6 +14135,8 @@ function playSimPitchMatchOn3d(options = {}) {
       accessories: app.accessories,
       browStyle: app.browStyle,
       bootColor: app.bootColor,
+      sleeveStyle: app.sleeveStyle,
+      innerShorts: Boolean(app.innerShorts),
       heightScale: app.heightScale,
       isBald: Boolean(app.isBald),
       preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
@@ -14500,6 +14514,8 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].accessories = inApp.accessories;
           appList[slotIdx].browStyle = inApp.browStyle;
           appList[slotIdx].bootColor = inApp.bootColor;
+          appList[slotIdx].sleeveStyle = inApp.sleeveStyle;
+          appList[slotIdx].innerShorts = Boolean(inApp.innerShorts);
           appList[slotIdx].heightScale = inApp.heightScale;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
           appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
@@ -14514,6 +14530,8 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].accessories = inApp.accessories;
           vfList[slotIdx].browStyle = inApp.browStyle;
           vfList[slotIdx].bootColor = inApp.bootColor;
+          vfList[slotIdx].sleeveStyle = inApp.sleeveStyle;
+          vfList[slotIdx].innerShorts = Boolean(inApp.innerShorts);
           vfList[slotIdx].heightScale = inApp.heightScale;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
           vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';

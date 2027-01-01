@@ -73,16 +73,21 @@ def clear_scene():
 
 def create_materials():
     specs = [
-        ("Mat_Jersey",   (0.18, 0.72, 0.42, 1.0), 0.78, 0.00),
-        ("Mat_Collar",   (0.95, 0.96, 0.98, 1.0), 0.78, 0.00),
-        ("Mat_Sleeve",   (0.18, 0.72, 0.42, 1.0), 0.78, 0.00),
-        ("Mat_Shorts",   (0.94, 0.95, 0.97, 1.0), 0.80, 0.00),
-        ("Mat_Skin",     (0.84, 0.60, 0.42, 1.0), 0.64, 0.02),
-        ("Mat_Socks",    (0.18, 0.72, 0.42, 1.0), 0.84, 0.00),
-        ("Mat_SockTrim", (0.94, 0.95, 0.97, 1.0), 0.82, 0.00),
-        ("Mat_Boot",     (0.10, 0.11, 0.14, 1.0), 0.30, 0.16),
-        ("Mat_BootSole", (0.20, 0.24, 0.30, 1.0), 0.44, 0.14),
-        ("Mat_Glove",    (0.96, 0.97, 0.99, 1.0), 0.60, 0.02),
+        ("Mat_Jersey",         (0.18, 0.72, 0.42, 1.0), 0.78, 0.00),
+        ("Mat_Collar",         (0.95, 0.96, 0.98, 1.0), 0.78, 0.00),
+        ("Mat_Sleeve",         (0.18, 0.72, 0.42, 1.0), 0.78, 0.00),
+        ("Mat_SleeveCuff",     (0.95, 0.96, 0.98, 1.0), 0.78, 0.00),
+        ("Mat_Shorts",         (0.94, 0.95, 0.97, 1.0), 0.80, 0.00),
+        ("Mat_Skin",           (0.84, 0.60, 0.42, 1.0), 0.64, 0.02),
+        ("Mat_ForeArm",        (0.84, 0.60, 0.42, 1.0), 0.64, 0.02),
+        ("Mat_InnerShorts",    (0.84, 0.60, 0.42, 1.0), 0.64, 0.02),
+        ("Mat_Socks",          (0.18, 0.72, 0.42, 1.0), 0.84, 0.00),
+        ("Mat_SockTrim",       (0.94, 0.95, 0.97, 1.0), 0.82, 0.00),
+        ("Mat_Boot",           (0.10, 0.11, 0.14, 1.0), 0.30, 0.16),
+        ("Mat_BootSole",       (0.20, 0.24, 0.30, 1.0), 0.44, 0.14),
+        ("Mat_LongSleeve",     (0.18, 0.72, 0.42, 1.0), 0.78, 0.00),
+        ("Mat_LongSleeveCuff", (0.95, 0.96, 0.98, 1.0), 0.78, 0.00),
+        ("Mat_Glove",          (0.96, 0.97, 0.99, 1.0), 0.60, 0.02),
     ]
     mats = {}
     for name, rgba, rough, metal in specs:
@@ -291,8 +296,8 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         (0.276, 0.061, 0.044, -0.001, 0.003, 0.002, 0.0000, "Mat_Jersey"),  # 4: Athletic waist
         (0.298, 0.067, 0.047, -0.002, 0.006, 0.003, 0.0000, "Mat_Jersey"),  # 5: Lower ribs
         (0.312, 0.073, 0.049, -0.002, 0.008, 0.004, 0.0000, "Mat_Jersey"),  # 6: Armhole bottom (armpit line)
-        (0.332, 0.076, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
-        (0.348, 0.062, 0.041,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (sloped shoulder crest)
+        (0.331, 0.075, 0.048, -0.002, 0.007, 0.004, 0.0000, "Mat_Jersey"),  # 7: Armhole center (chest/shoulder)
+        (0.346, 0.056, 0.040,  0.000, 0.002, 0.002, 0.0000, "Mat_Jersey"),  # 8: Armhole top (smooth sloped shoulder crest)
         (0.357, 0.036, 0.033, -0.001, 0.000, 0.000, 0.0055, "Mat_Collar"),  # 9: Slim collar base seam
         (0.364, 0.033, 0.030, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 10: Slim ribbed collar outer crest
         (0.364, 0.029, 0.026, -0.001, 0.000, 0.000, 0.0065, "Mat_Collar"),  # 11: Collar inner top rim
@@ -304,10 +309,10 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         pts = make_ellipse_ring(0.0, cy, z, rx, ry, n=n_t, front_bulge=fb, back_bulge=bb, v_dip=vd)
         v_rings.append([bm.verts.new(p) for p in pts])
 
-    # Gently slope outer shoulder-top verts (ring 8 at j=3 and j=9) for a natural rounded shoulder silhouette
-    for j_sh in (3, 9):
+    # Smoothly slope outer shoulder-top verts (ring 8 at j=2,3,4 and j=8,9,10) for rounded athletic shoulders
+    for j_sh, dz in ((3, 0.007), (9, 0.007), (2, 0.003), (4, 0.003), (8, 0.003), (10, 0.003)):
         p = getattr(v_rings[8][j_sh], "co")
-        p.z -= 0.004
+        p.z -= dz
 
     skip_quads = {
         (6, 2), (6, 3), (7, 2), (7, 3),
@@ -354,14 +359,14 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
         # Extra intermediate shoulder cap ring (d=0.006 -> d=0.018) rounds out the shoulder cleanly
         # and keeps full sleeve diameter all the way to the cuff (zero inner-arm poke-through!)
         sleeve_specs = [
-            (0.006, 0.0285, 0.0255, -0.0025, "Mat_Sleeve"),  # Smooth rounded deltoid cap
-            (0.019, 0.0272, 0.0252, -0.0015, "Mat_Sleeve"),  # Upper deltoid slope
-            (0.034, 0.0265, 0.0250, -0.0005, "Mat_Sleeve"),  # Mid sleeve
-            (0.048, 0.0262, 0.0250,  0.0000, "Mat_Sleeve"),  # Lower sleeve
-            (0.055, 0.0264, 0.0252,  0.0000, "Mat_Sleeve"),  # Cuff seam
-            (0.060, 0.0268, 0.0256,  0.0000, "Mat_Collar"),  # Slim sleeve cuff trim
-            (0.060, 0.0238, 0.0228,  0.0000, "Mat_Collar"),  # Cuff thickness edge
-            (0.046, 0.0218, 0.0210,  0.0000, "Mat_Sleeve"),  # Hollow inner sleeve return
+            (0.006, 0.0275, 0.0232, -0.0035, "Mat_Sleeve"),      # Smooth sloped deltoid cap
+            (0.019, 0.0268, 0.0242, -0.0020, "Mat_Sleeve"),      # Upper deltoid slope
+            (0.034, 0.0263, 0.0246, -0.0008, "Mat_Sleeve"),      # Mid sleeve
+            (0.048, 0.0260, 0.0248,  0.0000, "Mat_Sleeve"),      # Lower sleeve
+            (0.055, 0.0262, 0.0250,  0.0000, "Mat_Sleeve"),      # Cuff seam
+            (0.060, 0.0266, 0.0254,  0.0000, "Mat_SleeveCuff"),  # Slim sleeve cuff trim (blends into sleeve on long-sleeve)
+            (0.060, 0.0236, 0.0226,  0.0000, "Mat_SleeveCuff"),  # Cuff thickness edge
+            (0.046, 0.0216, 0.0208,  0.0000, "Mat_Sleeve"),      # Hollow inner sleeve return
         ]
 
         prev_loop = hole_loop
@@ -387,9 +392,9 @@ def _build_seamless_jersey_bm(mat_idx, mat_list, arm_hand_tips):
 
     uv_layer = sub_bm.loops.layers.uv.verify()
     z_uv_min, z_uv_max = 0.224, 0.357
-    m_sleeve = mat_idx["Mat_Sleeve"]
+    m_sleeve_set = {mat_idx["Mat_Sleeve"], mat_idx["Mat_SleeveCuff"]}
     for f in sub_bm.faces:
-        if f.material_index == m_sleeve:
+        if f.material_index in m_sleeve_set:
             side_s = 1 if f.calc_center_median().x >= 0 else -1
             sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side_s]
             us = []
@@ -574,7 +579,8 @@ PART_BOOT_R = 9
 
 
 def build_player_meshes(mats):
-    body_mats = [m for m in mats.values() if m.name != "Mat_Glove"]
+    separate_mat_names = {"Mat_Glove", "Mat_LongSleeve", "Mat_LongSleeveCuff"}
+    body_mats = [m for m in mats.values() if m.name not in separate_mat_names]
     mat_idx = {m.name: i for i, m in enumerate(body_mats)}
 
     arm_hand_tips = {}
@@ -669,11 +675,10 @@ def build_player_meshes(mats):
 
         bm_leg = bmesh.new()
         leg_profile = [
-            (0.180, 0.0320, 0.0340, lx * 1.00, -0.001, 0.0000, 0.0000, "Mat_Skin"),      # 0: Embedded inside shorts
-            (0.160, 0.0305, 0.0325, lx * 1.00, -0.001, 0.0010, 0.0000, "Mat_Skin"),      # 1: Mid thigh inside hem
-            (0.144, 0.0285, 0.0305, lx * 1.00, -0.002, 0.0016, 0.0000, "Mat_Skin"),      # 2: Above knee (bend ring 1)
-            (0.135, 0.0268, 0.0288, lx * 1.00, -0.002, 0.0014, 0.0000, "Mat_Skin"),      # 3: Upper patella (ring 2)
-            (0.127, 0.0258, 0.0276, lx * 1.00, -0.002, 0.0012, 0.0000, "Mat_Skin"),      # 4: Knee joint center (ring 3)
+            (0.158, 0.0260, 0.0275, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_InnerShorts"),  # 0: Tapered top inside shorts hem (zero poke-through!)
+            (0.146, 0.0288, 0.0306, lx * 1.00, -0.001, 0.0012, 0.0000, "Mat_InnerShorts"),  # 1: Upper thigh at shorts hem
+            (0.133, 0.0272, 0.0290, lx * 1.00, -0.002, 0.0014, 0.0000, "Mat_Skin"),         # 2: Compression spats hem / upper patella
+            (0.127, 0.0258, 0.0276, lx * 1.00, -0.002, 0.0012, 0.0000, "Mat_Skin"),         # 3: Knee joint center
             (0.119, 0.0255, 0.0272, lx * 1.00, -0.001, 0.0005, 0.0000, "Mat_SockTrim"),  # 5: Below knee / sock step (ring 4)
             (0.116, 0.0274, 0.0286, lx * 1.00,  0.000, 0.0000, 0.0000, "Mat_SockTrim"),  # 6: Slim ribbed sock cuff top
             (0.107, 0.0272, 0.0284, lx * 1.00,  0.000, 0.0008, 0.0000, "Mat_Socks"),     # 7: Sock cuff bottom
@@ -694,8 +699,8 @@ def build_player_meshes(mats):
             uv_fn=lambda ri, j, n, pt: (j / n, max(0.0, min(1.0, (pt.z - 0.026) / 0.154))),
             cap_bottom=True,
             cap_top=True,
-            mat_cap_bot=mat_idx["Mat_Boot"],
-            mat_cap_top=mat_idx["Mat_Skin"],
+            mat_cap_bot=mat_idx["Mat_InnerShorts"],
+            mat_cap_top=mat_idx["Mat_Boot"],
         )
         bmesh.ops.recalc_face_normals(bm_leg, faces=bm_leg.faces)
         _merge_bmesh_tagged(bm, bm_leg, leg_tag, tag_layer)
@@ -817,14 +822,16 @@ def build_player_meshes(mats):
             )
             for (d, r1, r2, ofw, oup, fr, pf) in skin_arm_profile
         ]
+        # Strips ri=0..6 span d=0.034..0.125 (sleeve opening to wrist -> Mat_ForeArm for short/inner/long switching)
+        # Strips ri=7..11 span d=0.125..0.164 (wrist -> hand -> fingertips -> always Mat_Skin)
         add_lofted_tube(
             bm_arm,
             arm_rings,
-            mat_idx_fn=lambda ri: mat_idx["Mat_Skin"],
+            mat_idx_fn=lambda ri: mat_idx["Mat_ForeArm"] if ri < 7 else mat_idx["Mat_Skin"],
             uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(skin_arm_profile) - 1)),
             cap_bottom=True,
             cap_top=True,
-            mat_cap_bot=mat_idx["Mat_Skin"],
+            mat_cap_bot=mat_idx["Mat_ForeArm"],
             mat_cap_top=mat_idx["Mat_Skin"],
         )
 
@@ -942,10 +949,50 @@ def build_player_meshes(mats):
     glove_obj = bpy.data.objects.new("Player_Gloves", glove_mesh)
     bpy.context.collection.objects.link(glove_obj)
 
-    return body_obj, glove_obj, arm_hand_tips, body_part_tags
+    # C. SEPARATE SKINNED LONG SLEEVES MESH (visible for long-sleeve field players & GK)
+    #    Seamless continuation from short sleeve (d=0.048) down to ribbed wrist cuff (d=0.125)
+    bm_ls = bmesh.new()
+    for side in (1, -1):
+        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
+        # (d, r_fwd, r_up, mat_index: 0=Mat_LongSleeve, 1=Mat_LongSleeveCuff)
+        ls_profile = [
+            (0.044, 0.0242, 0.0230, 0),  # 0: Tucked seamlessly inside short sleeve
+            (0.056, 0.0258, 0.0246, 0),  # 1: Smooth join at short-sleeve cuff line
+            (0.064, 0.0246, 0.0236, 0),  # 2: Above elbow (smooth bend ring 1)
+            (0.072, 0.0238, 0.0230, 0),  # 3: Elbow center (ring 2)
+            (0.082, 0.0232, 0.0222, 0),  # 4: Below elbow (ring 3)
+            (0.098, 0.0218, 0.0206, 0),  # 5: Mid forearm athletic drape
+            (0.114, 0.0188, 0.0174, 0),  # 6: Tapered lower forearm
+            (0.119, 0.0168, 0.0154, 1),  # 7: Ribbed wrist cuff start
+            (0.125, 0.0166, 0.0152, 1),  # 8: Wrist cuff outer edge
+            (0.125, 0.0142, 0.0124, 1),  # 9: Wrist cuff thickness lip
+            (0.118, 0.0136, 0.0118, 0),  # 10: Inner wrist cuff return
+        ]
+        ls_rings = [
+            make_limb_ring(sh_pos + arm_dir * d, fwd_v, up_v, r1, r2, n=16)
+            for (d, r1, r2, _) in ls_profile
+        ]
+        add_lofted_tube(
+            bm_ls,
+            ls_rings,
+            mat_idx_fn=lambda ri, lp=ls_profile: lp[ri][3],
+            uv_fn=lambda ri, j, n, pt: (j / n, ri / max(1, len(ls_profile) - 1)),
+            cap_bottom=False,
+            cap_top=False,
+        )
+    bmesh.ops.recalc_face_normals(bm_ls, faces=bm_ls.faces)
+    ls_mesh = bpy.data.meshes.new("Player_LongSleeve_Mesh")
+    bm_ls.to_mesh(ls_mesh)
+    bm_ls.free()
+    ls_mesh.materials.append(mats["Mat_LongSleeve"])
+    ls_mesh.materials.append(mats["Mat_LongSleeveCuff"])
+    long_sleeve_obj = bpy.data.objects.new("Player_LongSleeve", ls_mesh)
+    bpy.context.collection.objects.link(long_sleeve_obj)
+
+    return body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_part_tags
 
 
-def bake_vertex_ao(body_obj, glove_obj, arm_hand_tips, body_part_tags):
+def bake_vertex_ao(body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_part_tags):
     """
     Bakes clean, subtle analytical Ambient Occlusion into linear FLOAT_COLOR 'Color'
     (exported as glTF COLOR_0) per part tag.
@@ -1048,6 +1095,32 @@ def bake_vertex_ao(body_obj, glove_obj, arm_hand_tips, body_part_tags):
             ao = g_ao[gm_mesh.loops[li].vertex_index]
             gc_attr.data[li].color = (ao, ao, ao, 1.0)
 
+    # Long Sleeves AO
+    lm_mesh = long_sleeve_obj.data
+    l_ao = [1.0] * len(lm_mesh.vertices)
+    for v in lm_mesh.vertices:
+        p = getattr(v, "co")
+        side = 1 if p.x >= 0 else -1
+        sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
+        rel = p - sh_pos
+        along = rel.dot(arm_dir)
+        perp_vec = rel - arm_dir * along
+        ao = 0.96 + 0.04 * smoothstep(0.02, 0.36, p.z)
+        inner_el = smoothstep(0.002, 0.018, perp_vec.dot(fwd_v))
+        ao *= 1.0 - 0.09 * gauss(along, 0.070, 0.015) * inner_el
+        # Subtle wrist cuff edge shading
+        if along > 0.117 and perp_vec.length < 0.0148:
+            ao *= 0.80
+        l_ao[v.index] = max(0.72, min(1.0, ao))
+
+    lc_attr = lm_mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+    lm_mesh.color_attributes.active_color = lc_attr
+    lm_mesh.color_attributes.default_color_name = "Color"
+    for poly in lm_mesh.polygons:
+        for li in poly.loop_indices:
+            ao = l_ao[lm_mesh.loops[li].vertex_index]
+            lc_attr.data[li].color = (ao, ao, ao, 1.0)
+
 
 # ==============================================================================
 # 3. HUMANOID ARMATURE (19 Bones, Clean Canonical Local Axes)
@@ -1108,7 +1181,7 @@ def build_armature(arm_hand_tips):
 # ==============================================================================
 # 4. PART-TAGGED ANALYTICAL SMOOTH SKINNING WEIGHTS (Zero Cross-Part / Shoulder / Hip Artifacts)
 # ==============================================================================
-def assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips, body_part_tags):
+def assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_hand_tips, body_part_tags):
     bone_names = [b.name for b in arm_obj.data.bones]
 
     for name in bone_names:
@@ -1164,20 +1237,24 @@ def assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips, body_part
                 weights["Neck"] = w_neck
 
         elif tag == PART_SHORTS:
-            t_sp = 0.20 * smoothstep(0.236, 0.254, z)
-            t_leg = smoothstep(0.218, 0.174, z)
-            side_sep = smoothstep(0.004, 0.026, ax)
-            w_thigh = t_leg * (0.20 + 0.80 * side_sep)
-            if z < 0.174:
-                t_lower = smoothstep(0.174, 0.150, z)
-                w_thigh = w_thigh + (1.0 - w_thigh) * t_lower * side_sep
-            w_shin = 0.06 * smoothstep(0.154, 0.142, z) * w_thigh
-            w_thigh = max(0.0, w_thigh - w_shin)
-            w_hips = max(0.0, 1.0 - w_thigh - w_shin - t_sp)
-            weights["Spine"] = t_sp
-            weights["Hips"] = w_hips
-            weights[f"Thigh_{suf}"] = w_thigh
-            weights[f"Shin_{suf}"] = w_shin
+            # Synchronize lower shorts legs (Z<=0.172) 100% with Thigh_L/R across ALL 360 deg (incl. inner thigh)
+            # so raising a leg high (kick, volley, double_touch, scissors) NEVER causes thigh poke-through!
+            t_sp = 0.18 * smoothstep(0.236, 0.252, z)
+            if z <= 0.168:
+                # Below Z=0.168: 100% Thigh/Shin blend matching PART_LEG_L/R identically!
+                t_k = smoothstep(Z_KNEE + 0.022, Z_KNEE - 0.022, z)
+                weights[f"Thigh_{suf}"] = 1.0 - t_k
+                weights[f"Shin_{suf}"] = t_k
+            else:
+                # Smooth hip socket -> leg transition (Z=0.216..0.168)
+                t_leg = smoothstep(0.216, 0.168, z)
+                # Centerline bridge stays anchored near Hips ONLY at the very top crotch saddle (Z>0.182)
+                crotch_hold = smoothstep(0.170, 0.192, z) * smoothstep(0.022, 0.002, ax)
+                w_thigh = t_leg * (1.0 - 0.72 * crotch_hold)
+                w_hips = max(0.0, 1.0 - w_thigh - t_sp)
+                weights["Spine"] = t_sp
+                weights["Hips"] = w_hips
+                weights[f"Thigh_{suf}"] = w_thigh
 
         elif tag == PART_HEAD_NECK:
             if z < Z_HEAD_BASE + 0.008:
@@ -1249,7 +1326,31 @@ def assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips, body_part
         if t_h > 0.001:
             glove_obj.vertex_groups[f"Hand_{gsuf}"].add([v.index], t_h, "REPLACE")
 
-    for obj in (body_obj, glove_obj):
+    # Bind Long Sleeves to UpperArm / ForeArm / Hand (exact same blend as skin arm -> zero clipping!)
+    for name in ("UpperArm_L", "ForeArm_L", "Hand_L", "UpperArm_R", "ForeArm_R", "Hand_R"):
+        long_sleeve_obj.vertex_groups.new(name=name)
+    for v in long_sleeve_obj.data.vertices:
+        p = getattr(v, "co")
+        side = 1 if p.x >= 0 else -1
+        lsuf = "L" if side > 0 else "R"
+        sh_pos, arm_dir, _, _ = arm_hand_tips[side]
+        along = (p - sh_pos).dot(arm_dir)
+        if along < UPPER_ARM_LEN + 0.020:
+            t = smoothstep(UPPER_ARM_LEN - 0.020, UPPER_ARM_LEN + 0.020, along)
+            if 1.0 - t > 1e-4:
+                long_sleeve_obj.vertex_groups[f"UpperArm_{lsuf}"].add([v.index], 1.0 - t, "REPLACE")
+            if t > 1e-4:
+                long_sleeve_obj.vertex_groups[f"ForeArm_{lsuf}"].add([v.index], t, "REPLACE")
+        elif along < UPPER_ARM_LEN + FORE_ARM_LEN + 0.010:
+            t = smoothstep(UPPER_ARM_LEN + FORE_ARM_LEN - 0.010, UPPER_ARM_LEN + FORE_ARM_LEN + 0.010, along)
+            if 1.0 - t > 1e-4:
+                long_sleeve_obj.vertex_groups[f"ForeArm_{lsuf}"].add([v.index], 1.0 - t, "REPLACE")
+            if t > 1e-4:
+                long_sleeve_obj.vertex_groups[f"Hand_{lsuf}"].add([v.index], t, "REPLACE")
+        else:
+            long_sleeve_obj.vertex_groups[f"Hand_{lsuf}"].add([v.index], 1.0, "REPLACE")
+
+    for obj in (body_obj, glove_obj, long_sleeve_obj):
         obj.parent = arm_obj
         mod = obj.modifiers.new(name="Armature", type="ARMATURE")
         mod.object = arm_obj
@@ -2140,12 +2241,13 @@ def build_all_animations(arm_obj):
 # ==============================================================================
 # 6. EXPORT GLB + RENDER QUICK VERIFICATION PREVIEW
 # ==============================================================================
-def export_glb(arm_obj, body_obj, glove_obj):
+def export_glb(arm_obj, body_obj, glove_obj, long_sleeve_obj):
     os.makedirs(OUT_DIR, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
     body_obj.select_set(True)
     glove_obj.select_set(True)
+    long_sleeve_obj.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj
 
     bpy.ops.export_scene.gltf(
@@ -2166,18 +2268,19 @@ def export_glb(arm_obj, body_obj, glove_obj):
     size_kb = os.path.getsize(OUT_GLB) / 1024.0
     tri_body = sum(len(p.vertices) - 2 for p in body_obj.data.polygons)
     tri_glove = sum(len(p.vertices) - 2 for p in glove_obj.data.polygons)
-    print(f"EXPORTED: {OUT_GLB} ({size_kb:.1f} KB) | Body tris={tri_body}, Gloves tris={tri_glove}, Bones={len(arm_obj.data.bones)}, Actions={len(bpy.data.actions)}")
+    tri_ls = sum(len(p.vertices) - 2 for p in long_sleeve_obj.data.polygons)
+    print(f"EXPORTED: {OUT_GLB} ({size_kb:.1f} KB) | Body tris={tri_body}, Gloves tris={tri_glove}, LongSleeve tris={tri_ls}, Bones={len(arm_obj.data.bones)}, Actions={len(bpy.data.actions)}")
 
 
 def main():
     clear_scene()
     mats = create_materials()
-    body_obj, glove_obj, arm_hand_tips, body_part_tags = build_player_meshes(mats)
-    bake_vertex_ao(body_obj, glove_obj, arm_hand_tips, body_part_tags)
+    body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_part_tags = build_player_meshes(mats)
+    bake_vertex_ao(body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_part_tags)
     arm_obj = build_armature(arm_hand_tips)
-    assign_smooth_weights(body_obj, glove_obj, arm_obj, arm_hand_tips, body_part_tags)
+    assign_smooth_weights(body_obj, glove_obj, long_sleeve_obj, arm_obj, arm_hand_tips, body_part_tags)
     mocap_clips = build_all_animations(arm_obj)
-    export_glb(arm_obj, body_obj, glove_obj)
+    export_glb(arm_obj, body_obj, glove_obj, long_sleeve_obj)
     os.makedirs(OUT_DIR, exist_ok=True)
     total_actions = len(bpy.data.actions)
     with open(OUT_META, "w", encoding="utf-8") as f:

@@ -375,6 +375,12 @@
           <button class="toggle-btn" data-kit="green">緑 × 白 (FP)</button>
           <button class="toggle-btn" data-kit="gk">黄 × 紺 (GK)</button>
         </div>
+        <div class="kit-row" id="wear-sleeve-presets" style="margin-top:6px;">
+          <button class="toggle-btn active" data-sleeve="short">半袖</button>
+          <button class="toggle-btn" data-sleeve="inner">半袖＋インナー</button>
+          <button class="toggle-btn" data-sleeve="long">長袖</button>
+          <button class="toggle-btn" id="tog-spats">スパッツ OFF</button>
+        </div>
       </div>
     </aside>
   </div>
@@ -604,6 +610,7 @@
       let clipsByName = {};
       let matMap = {};
       let gloveMeshes = [];
+      let longSleeveMeshes = [];
       let bonesByName = {};
       let curClipName = 'idle';
       let curAction = null;
@@ -613,6 +620,8 @@
       let showWireframe = false;
       let showBall = true;
       let curKitKey = 'red';
+      let curSleeveStyle = 'short';
+      let curInnerShorts = false;
       let isScrubbing = false;
 
       // Subtle micro-knit fabric weave bump map (matches stadium-3d.js)
@@ -642,16 +651,69 @@
       };
       const fabricBumpTex = createFabricBumpTex();
       const FABRIC_MAT_BUMP = {
-        Mat_Jersey:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
-        Mat_Collar:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
-        Mat_Sleeve:   { rough: 0.78, metal: 0.00, bump: 0.00028 },
-        Mat_Shorts:   { rough: 0.80, metal: 0.00, bump: 0.00026 },
-        Mat_Socks:    { rough: 0.84, metal: 0.00, bump: 0.00034 },
-        Mat_SockTrim: { rough: 0.82, metal: 0.00, bump: 0.00030 },
-        Mat_Glove:    { rough: 0.60, metal: 0.02, bump: 0.00024 },
-        Mat_Skin:     { rough: 0.64, metal: 0.02, bump: 0.00000 },
-        Mat_Boot:     { rough: 0.30, metal: 0.16, bump: 0.00000 },
-        Mat_BootSole: { rough: 0.44, metal: 0.14, bump: 0.00000 }
+        Mat_Jersey:         { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Collar:         { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Sleeve:         { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_SleeveCuff:     { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_LongSleeve:     { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_LongSleeveCuff: { rough: 0.78, metal: 0.00, bump: 0.00028 },
+        Mat_Shorts:         { rough: 0.80, metal: 0.00, bump: 0.00026 },
+        Mat_Socks:          { rough: 0.84, metal: 0.00, bump: 0.00034 },
+        Mat_SockTrim:       { rough: 0.82, metal: 0.00, bump: 0.00030 },
+        Mat_Glove:          { rough: 0.60, metal: 0.02, bump: 0.00024 },
+        Mat_Skin:           { rough: 0.64, metal: 0.02, bump: 0.00000 },
+        Mat_ForeArm:        { rough: 0.64, metal: 0.02, bump: 0.00000 },
+        Mat_InnerShorts:    { rough: 0.64, metal: 0.02, bump: 0.00000 },
+        Mat_Boot:           { rough: 0.30, metal: 0.16, bump: 0.00000 },
+        Mat_BootSole:       { rough: 0.44, metal: 0.14, bump: 0.00000 }
+      };
+
+      const SKIN_DEFAULT_HEX = '#d6996b';
+      const applyWearStyle = () => {
+        const k = KITS[curKitKey] || KITS.red;
+        const isLong = curSleeveStyle === 'long';
+        const isInner = curSleeveStyle === 'inner';
+        // Official Laws of the Game (Law 4): compression undershirt matches main sleeve colour; undershorts match shorts colour
+        longSleeveMeshes.forEach((m) => { m.visible = isLong; });
+        if (matMap.Mat_SleeveCuff && matMap.Mat_SleeveCuff.color) {
+          matMap.Mat_SleeveCuff.color.set(isLong ? k.sleeve : k.collar);
+        }
+        if (matMap.Mat_LongSleeve && matMap.Mat_LongSleeve.color) {
+          matMap.Mat_LongSleeve.color.set(k.sleeve);
+        }
+        if (matMap.Mat_LongSleeveCuff && matMap.Mat_LongSleeveCuff.color) {
+          matMap.Mat_LongSleeveCuff.color.set(k.collar);
+        }
+        if (matMap.Mat_ForeArm && matMap.Mat_ForeArm.color) {
+          if (isInner || isLong) {
+            matMap.Mat_ForeArm.color.set(k.sleeve);
+            if (isInner) matMap.Mat_ForeArm.color.multiplyScalar(0.95);
+            matMap.Mat_ForeArm.roughness = isInner ? 0.68 : 0.78;
+            matMap.Mat_ForeArm.bumpMap = fabricBumpTex;
+            matMap.Mat_ForeArm.bumpScale = 0.00020;
+          } else {
+            matMap.Mat_ForeArm.color.set(SKIN_DEFAULT_HEX);
+            matMap.Mat_ForeArm.roughness = 0.64;
+            matMap.Mat_ForeArm.bumpMap = null;
+            matMap.Mat_ForeArm.bumpScale = 0;
+          }
+          matMap.Mat_ForeArm.needsUpdate = true;
+        }
+        if (matMap.Mat_InnerShorts && matMap.Mat_InnerShorts.color) {
+          if (curInnerShorts) {
+            matMap.Mat_InnerShorts.color.set(k.shorts);
+            matMap.Mat_InnerShorts.color.multiplyScalar(0.94);
+            matMap.Mat_InnerShorts.roughness = 0.68;
+            matMap.Mat_InnerShorts.bumpMap = fabricBumpTex;
+            matMap.Mat_InnerShorts.bumpScale = 0.00018;
+          } else {
+            matMap.Mat_InnerShorts.color.set(SKIN_DEFAULT_HEX);
+            matMap.Mat_InnerShorts.roughness = 0.64;
+            matMap.Mat_InnerShorts.bumpMap = null;
+            matMap.Mat_InnerShorts.bumpScale = 0;
+          }
+          matMap.Mat_InnerShorts.needsUpdate = true;
+        }
       };
 
       const applyKit = (kitKey) => {
@@ -668,7 +730,9 @@
         setCol('Mat_SockTrim', k.trim);
         setCol('Mat_Boot', k.boot);
         setCol('Mat_BootSole', '#334155');
+        setCol('Mat_Skin', SKIN_DEFAULT_HEX);
         gloveMeshes.forEach((m) => { m.visible = Boolean(k.gk); });
+        applyWearStyle();
       };
 
       const applyWireframe = (flag) => {
@@ -756,6 +820,7 @@
         if (skeletonHelper) scene.remove(skeletonHelper);
         matMap = {};
         gloveMeshes = [];
+        longSleeveMeshes = [];
         bonesByName = {};
         actions = {};
         clipsByName = {};
@@ -792,6 +857,7 @@
                 obj.material.needsUpdate = true;
               }
               if (mName === 'Mat_Glove') gloveMeshes.push(obj);
+              if (mName === 'Mat_LongSleeve' || mName === 'Mat_LongSleeveCuff') longSleeveMeshes.push(obj);
             }
           }
         });
@@ -955,6 +1021,23 @@
         if (!btn) return;
         applyKit(btn.dataset.kit);
         document.querySelectorAll('#kit-presets [data-kit]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+
+      document.getElementById('wear-sleeve-presets').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sleeve]');
+        if (btn) {
+          curSleeveStyle = btn.dataset.sleeve || 'short';
+          document.querySelectorAll('#wear-sleeve-presets [data-sleeve]').forEach((b) => b.classList.toggle('active', b === btn));
+          applyWearStyle();
+          return;
+        }
+      });
+      const togSpatsEl = document.getElementById('tog-spats');
+      togSpatsEl.addEventListener('click', () => {
+        curInnerShorts = !curInnerShorts;
+        togSpatsEl.classList.toggle('active', curInnerShorts);
+        togSpatsEl.textContent = curInnerShorts ? 'スパッツ ON' : 'スパッツ OFF';
+        applyWearStyle();
       });
 
       // Animation loop

@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2330';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2350';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -1244,7 +1244,29 @@ const Stadium3DViewer = (() => {
       envMapIntensity: 0.36,
       vertexColors: useVc
     });
-    return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
+    // サッカー公式競技規則（第4条）準拠：長袖インナー＝袖と同色、インナースパッツ＝ショーツと同色
+    const makeCompressionMat = (hexStr, darken) => {
+      const col = new THREE.Color(hexStr);
+      col.multiplyScalar(darken);
+      return new THREE.MeshStandardMaterial({
+        color: col,
+        bumpMap: fabricBump || null,
+        bumpScale: fabricBump ? 0.00018 : 0,
+        roughness: 0.68,
+        metalness: 0.02,
+        envMapIntensity: 0.36,
+        vertexColors: useVc
+      });
+    };
+    const fieldInnerArm = makeCompressionMat(useAltSleeve ? secHex : fieldHex, 0.95);
+    const fieldInnerShorts = makeCompressionMat(shortsHex, 0.94);
+    const gkInnerArm = makeCompressionMat(gkHex, 0.95);
+    const gkInnerShorts = makeCompressionMat(gkSecHex || '#111827', 0.94);
+    return {
+      fieldBody, fieldShorts, fieldSleeve, fieldSocks, fieldInnerArm, fieldInnerShorts,
+      gkBody, gkShorts, gkSleeve, gkSocks, gkInnerArm, gkInnerShorts, gkGlove,
+      fieldHex, gkHex
+    };
   }
 
   let cachedPlayerFaceTexture = null;
@@ -2118,11 +2140,21 @@ const Stadium3DViewer = (() => {
     const initBootMat = opts.bootMat || parts.bootMat;
     const initBootSoleMat = opts.bootSoleMat || (glbTemplate && glbTemplate.hasVertexColors ? parts.glbSoleMat : parts.soleMat);
 
+    const initSleeveStyle = (opts.sleeveStyle === 'long' || opts.sleeveStyle === 'inner') ? opts.sleeveStyle : (isGk ? 'long' : 'short');
+    const initInnerShorts = Boolean(opts.innerShorts);
+    const initInnerArmMat = isGk ? (teamMats.gkInnerArm || initSleeveMat) : (teamMats.fieldInnerArm || initSleeveMat);
+    const initInnerShortsMat = isGk ? (teamMats.gkInnerShorts || initShortsMat) : (teamMats.fieldInnerShorts || initShortsMat);
+
     let torso = null;
     let collar = null;
     let shorts = null;
     let skinMesh = null;
     const sleeveMeshes = [];
+    const sleeveCuffMeshes = [];
+    const longSleeveMeshes = [];
+    const longSleeveCuffMeshes = [];
+    const foreArmMeshes = [];
+    const innerShortsMeshes = [];
     const shinMeshes = [];
     const sockTrimMeshes = [];
     const bootMeshes = [];
@@ -2144,6 +2176,23 @@ const Stadium3DViewer = (() => {
       } else if (mName === 'Mat_Sleeve') {
         obj.material = initSleeveMat;
         sleeveMeshes.push(obj);
+      } else if (mName === 'Mat_SleeveCuff') {
+        obj.material = initSleeveStyle === 'long' ? initSleeveMat : initTrimMat;
+        sleeveCuffMeshes.push(obj);
+      } else if (mName === 'Mat_LongSleeve') {
+        obj.material = initSleeveMat;
+        obj.visible = (initSleeveStyle === 'long');
+        longSleeveMeshes.push(obj);
+      } else if (mName === 'Mat_LongSleeveCuff') {
+        obj.material = initTrimMat;
+        obj.visible = (initSleeveStyle === 'long');
+        longSleeveCuffMeshes.push(obj);
+      } else if (mName === 'Mat_ForeArm') {
+        obj.material = initSleeveStyle === 'inner' ? initInnerArmMat : (initSleeveStyle === 'long' ? initSleeveMat : initSkinMat);
+        foreArmMeshes.push(obj);
+      } else if (mName === 'Mat_InnerShorts') {
+        obj.material = initInnerShorts ? initInnerShortsMat : initSkinMat;
+        innerShortsMeshes.push(obj);
       } else if (mName === 'Mat_Shorts') {
         obj.material = initShortsMat;
         shorts = obj;
@@ -2344,8 +2393,14 @@ const Stadium3DViewer = (() => {
       sockTrimMeshes,
       bootMeshes,
       sleeveMeshes,
+      sleeveCuffMeshes,
+      longSleeveMeshes,
+      longSleeveCuffMeshes,
+      innerShortsMeshes,
+      sleeveStyle: initSleeveStyle,
+      innerShorts: initInnerShorts,
       cuffMeshes: [],
-      foreArmMeshes: [],
+      foreArmMeshes,
       handMeshes: [],
       gloveMeshes,
       leftLeg: null,
@@ -2362,6 +2417,37 @@ const Stadium3DViewer = (() => {
       ringMat,
       contactShadow
     };
+  }
+
+  function applyPlayerWearStyle3d(node, skinMat) {
+    if (!node || !node.teamMats) return;
+    const tm = node.teamMats;
+    const isGk = Boolean(node.isGk);
+    const st = (node.sleeveStyle === 'long' || node.sleeveStyle === 'inner') ? node.sleeveStyle : 'short';
+    const hasSpats = Boolean(node.innerShorts);
+    const slMat = isGk ? tm.gkSleeve : tm.fieldSleeve;
+    const trimMat = isGk ? tm.gkShorts : tm.fieldShorts;
+    const innerArmMat = isGk ? (tm.gkInnerArm || slMat) : (tm.fieldInnerArm || slMat);
+    const innerShortsMat = isGk ? (tm.gkInnerShorts || trimMat) : (tm.fieldInnerShorts || trimMat);
+    const isLong = st === 'long';
+    const isInner = st === 'inner';
+
+    if (node.isGlbPlayer) {
+      if (node.longSleeveMeshes) node.longSleeveMeshes.forEach(m => { if (m) { m.material = slMat; m.visible = isLong; } });
+      if (node.longSleeveCuffMeshes) node.longSleeveCuffMeshes.forEach(m => { if (m) { m.material = trimMat; m.visible = isLong; } });
+      if (node.sleeveCuffMeshes) node.sleeveCuffMeshes.forEach(m => { if (m) m.material = isLong ? slMat : trimMat; });
+      if (node.foreArmMeshes) {
+        const fm = isInner ? innerArmMat : (isLong ? slMat : skinMat);
+        if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
+      }
+      if (node.innerShortsMeshes) {
+        const im = hasSpats ? innerShortsMat : skinMat;
+        if (im) node.innerShortsMeshes.forEach(m => { if (m) m.material = im; });
+      }
+    } else if (node.foreArmMeshes) {
+      const fm = (isGk || isLong) ? slMat : (isInner ? innerArmMat : skinMat);
+      if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
+    }
   }
 
   function ensureSkyGradientTexture(THREE) {
@@ -5076,8 +5162,10 @@ const Stadium3DViewer = (() => {
         node.preKickAlpha = Number(item.preKickAlpha) || 0;
 
         const isGk = Boolean(item.isGk);
+        let wearDirty = false;
         if (node.isGk !== isGk && node.teamMats) {
           node.isGk = isGk;
+          wearDirty = true;
           const tm = node.teamMats;
           if (node.torso) node.torso.material = isGk ? tm.gkBody : tm.fieldBody;
           if (node.shorts) node.shorts.material = isGk ? tm.gkShorts : tm.fieldShorts;
@@ -5086,21 +5174,30 @@ const Stadium3DViewer = (() => {
           if (node.sockTrimMeshes) node.sockTrimMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
-          if (node.foreArmMeshes) {
-            const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
-            if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
-          }
           if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.visible = !isGk; });
           if (node.gloveMeshes) node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
         }
+        const nextSleeveStyle = (item.sleeveStyle === 'long' || item.sleeveStyle === 'inner' || item.sleeveStyle === 'short')
+          ? item.sleeveStyle
+          : (node.sleeveStyle || (isGk ? 'long' : 'short'));
+        const nextInnerShorts = (typeof item.innerShorts === 'boolean') ? item.innerShorts : Boolean(node.innerShorts);
+        if (node.sleeveStyle !== nextSleeveStyle || Boolean(node.innerShorts) !== nextInnerShorts) {
+          node.sleeveStyle = nextSleeveStyle;
+          node.innerShorts = nextInnerShorts;
+          wearDirty = true;
+        }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
           node.skinHex = item.skinColor;
+          wearDirty = true;
           const sm = match3d.getSharedSkinMat(item.skinColor);
           if (node.head) node.head.material = sm;
           if (node.skinExtraMeshes) node.skinExtraMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.thighMeshes) node.thighMeshes.forEach(m => { if (m) m.material = sm; });
-          if (!node.isGk && node.foreArmMeshes) node.foreArmMeshes.forEach(m => { if (m) m.material = sm; });
+        }
+        if (wearDirty) {
+          const curSkinMat = match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null;
+          applyPlayerWearStyle3d(node, curSkinMat);
         }
         const nextHairStyle = item.isBald ? 'bald' : (typeof item.hairStyle === 'string' && item.hairStyle ? item.hairStyle : null);
         if (nextHairStyle && node.hairStyleKey !== nextHairStyle && node.hairMesh && typeof node.hairMesh.setStyle === 'function') {
@@ -5482,8 +5579,10 @@ const Stadium3DViewer = (() => {
         }
 
         const isGk = Boolean(item.isGk);
+        let wearDirty = false;
         if (node.isGk !== isGk && node.teamMats) {
           node.isGk = isGk;
+          wearDirty = true;
           const tm = node.teamMats;
           if (node.torso) node.torso.material = isGk ? tm.gkBody : tm.fieldBody;
           if (node.shorts) node.shorts.material = isGk ? tm.gkShorts : tm.fieldShorts;
@@ -5492,21 +5591,30 @@ const Stadium3DViewer = (() => {
           if (node.sockTrimMeshes) node.sockTrimMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkShorts : tm.fieldShorts; });
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
-          if (node.foreArmMeshes) {
-            const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
-            if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
-          }
           if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.visible = !isGk; });
           if (node.gloveMeshes) node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
         }
+        const nextSleeveStyle = (item.sleeveStyle === 'long' || item.sleeveStyle === 'inner' || item.sleeveStyle === 'short')
+          ? item.sleeveStyle
+          : (node.sleeveStyle || (isGk ? 'long' : 'short'));
+        const nextInnerShorts = (typeof item.innerShorts === 'boolean') ? item.innerShorts : Boolean(node.innerShorts);
+        if (node.sleeveStyle !== nextSleeveStyle || Boolean(node.innerShorts) !== nextInnerShorts) {
+          node.sleeveStyle = nextSleeveStyle;
+          node.innerShorts = nextInnerShorts;
+          wearDirty = true;
+        }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
           node.skinHex = item.skinColor;
+          wearDirty = true;
           const sm = match3d.getSharedSkinMat(item.skinColor);
           if (node.head) node.head.material = sm;
           if (node.skinExtraMeshes) node.skinExtraMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.handMeshes) node.handMeshes.forEach(m => { if (m) m.material = sm; });
           if (node.thighMeshes) node.thighMeshes.forEach(m => { if (m) m.material = sm; });
-          if (!node.isGk && node.foreArmMeshes) node.foreArmMeshes.forEach(m => { if (m) m.material = sm; });
+        }
+        if (wearDirty) {
+          const curSkinMat = match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null;
+          applyPlayerWearStyle3d(node, curSkinMat);
         }
         const nextHairStyle = item.isBald ? 'bald' : (typeof item.hairStyle === 'string' && item.hairStyle ? item.hairStyle : null);
         if (nextHairStyle && node.hairStyleKey !== nextHairStyle && node.hairMesh && typeof node.hairMesh.setStyle === 'function') {
