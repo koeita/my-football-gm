@@ -7332,6 +7332,12 @@ function resolvePlayer3dAppearance(player) {
   let browStyle = 'normal';
   let isBald = false;
   let bootColor = '#111827';
+  let sleeveStyle = 'short';
+  let innerShorts = false;
+  let wristTape = 'none';
+  let wristTapeColor = '#f8fafc';
+  let headband = false;
+  let headbandColor = '#1e293b';
   let heightScale = 1.0;
   if (player) {
     const ad = (typeof ensurePlayerAvatarData === 'function')
@@ -7364,11 +7370,44 @@ function resolvePlayer3dAppearance(player) {
     const bootPalette = ['#111827', '#111827', '#f8fafc', '#ef4444', '#2563eb', '#eab308', '#10b981', '#f97316', '#ec4899'];
     bootColor = bootPalette[hu % bootPalette.length];
     const pos = String(player.pos || '').toUpperCase();
+    const sleeveRoll = (hu >>> 16) % 100;
+    if (pos === 'GK') {
+      sleeveStyle = sleeveRoll < 65 ? 'long' : (sleeveRoll < 85 ? 'inner' : 'short');
+      innerShorts = ((hu >>> 24) % 100) < 45;
+    } else {
+      sleeveStyle = sleeveRoll < 55 ? 'short' : (sleeveRoll < 82 ? 'inner' : 'long');
+      innerShorts = ((hu >>> 24) % 100) < 32;
+    }
+    // 2次ハッシュで手首テーピング＆スポーツヘアバンドを決定論的に割り当て（俯瞰カメラでの個性強化）
+    const h2 = Math.imul(hu ^ 0x9e3779b9, 2246822519) >>> 0;
+    const tapeRoll = h2 % 100;
+    if (pos !== 'GK') {
+      if (tapeRoll < 14) wristTape = 'right';
+      else if (tapeRoll < 26) wristTape = 'left';
+      else if (tapeRoll < 38) wristTape = 'both';
+    }
+    const tapeColRoll = (h2 >>> 8) % 100;
+    wristTapeColor = tapeColRoll < 66 ? '#f8fafc' : (tapeColRoll < 84 ? '#111827' : 'team');
+
+    const canBand = !isBald && hairStyle !== 'buzz' && hairStyle !== 'afro' && hairStyle !== 'mohawk';
+    const bandRoll = (h2 >>> 16) % 100;
+    const bandRate = (hairStyle === 'long' || hairStyle === 'ponytail' || hairStyle === 'centerpart' || hairStyle === 'perm') ? 28 : 14;
+    headband = (accessories === 'band') || (canBand && bandRoll < bandRate);
+    // 髪色とコントラストが出るバンド色を選定（黒髪・茶髪には白やチームカラーを優先して遠目でも映えるように）
+    const hcLower = String(hairColor || '#1a1a1a').toLowerCase();
+    const isDarkHair = hcLower.startsWith('#0') || hcLower.startsWith('#1') || hcLower.startsWith('#2') || hcLower.startsWith('#3') || hcLower.startsWith('#4') || hcLower.startsWith('#5');
+    const hbColRoll = (h2 >>> 24) % 100;
+    if (isDarkHair) {
+      headbandColor = hbColRoll < 48 ? '#f8fafc' : (hbColRoll < 80 ? 'team' : '#1e293b');
+    } else {
+      headbandColor = hbColRoll < 48 ? '#1e293b' : (hbColRoll < 80 ? 'team' : '#f8fafc');
+    }
+
     const posBias = (pos === 'GK' || pos === 'CB') ? 0.032 : (pos === 'CF' || pos === 'ST' || pos === 'DM' ? 0.014 : ((pos === 'LW' || pos === 'RW' || pos === 'AM' || pos === 'LM' || pos === 'RM') ? -0.018 : 0));
     const jitter = (((hu >>> 8) % 100) / 100 - 0.5) * 0.055;
     heightScale = Math.max(0.94, Math.min(1.06, Number((1.0 + posBias + jitter).toFixed(3))));
   }
-  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, heightScale, isBald };
+  return { skinColor, hairColor, hairStyle, facialHair, accessories, browStyle, bootColor, sleeveStyle, innerShorts, wristTape, wristTapeColor, headband, headbandColor, heightScale, isBald };
 }
 
 /**
@@ -7422,6 +7461,12 @@ function buildTrophyLiftPayload(club) {
       accessories: app.accessories,
       browStyle: app.browStyle,
       bootColor: app.bootColor,
+      sleeveStyle: app.sleeveStyle,
+      innerShorts: Boolean(app.innerShorts),
+      wristTape: app.wristTape,
+      wristTapeColor: app.wristTapeColor,
+      headband: Boolean(app.headband),
+      headbandColor: app.headbandColor,
       heightScale: app.heightScale,
       isBald: Boolean(app.isBald)
     };
@@ -14108,26 +14153,40 @@ function playSimPitchMatchOn3d(options = {}) {
     }
   }
 
-  const buildAppearanceMeta = (tokens) => (tokens || []).map((t, idx) => {
-    const p = t && t.player;
-    const rawName = p && p.name ? String(p.name).trim() : '';
-    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
-    const app = (typeof resolvePlayer3dAppearance === 'function') ? resolvePlayer3dAppearance(p) : { skinColor: '#d29462', hairColor: '#1a1a1a', isBald: false };
-    return {
-      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
-      name: shortName || `P${idx + 1}`,
-      skinColor: app.skinColor,
-      hairColor: app.hairColor,
-      hairStyle: app.hairStyle,
-      facialHair: app.facialHair,
-      accessories: app.accessories,
-      browStyle: app.browStyle,
-      bootColor: app.bootColor,
-      heightScale: app.heightScale,
-      isBald: Boolean(app.isBald),
-      preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
-    };
-  });
+  const buildAppearanceMeta = (tokens, clubObj) => {
+    const capId = (clubObj && clubObj.roles && clubObj.roles.captainId) ? clubObj.roles.captainId : null;
+    const list = (tokens || []).map((t, idx) => {
+      const p = t && t.player;
+      const rawName = p && p.name ? String(p.name).trim() : '';
+      const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+      const app = (typeof resolvePlayer3dAppearance === 'function') ? resolvePlayer3dAppearance(p) : { skinColor: '#d29462', hairColor: '#1a1a1a', isBald: false };
+      return {
+        number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+        name: shortName || `P${idx + 1}`,
+        isCaptain: Boolean(capId && p && p.id === capId),
+        skinColor: app.skinColor,
+        hairColor: app.hairColor,
+        hairStyle: app.hairStyle,
+        facialHair: app.facialHair,
+        accessories: app.accessories,
+        browStyle: app.browStyle,
+        bootColor: app.bootColor,
+        sleeveStyle: app.sleeveStyle,
+        innerShorts: Boolean(app.innerShorts),
+        wristTape: app.wristTape,
+        wristTapeColor: app.wristTapeColor,
+        headband: Boolean(app.headband),
+        headbandColor: app.headbandColor,
+        heightScale: app.heightScale,
+        isBald: Boolean(app.isBald),
+        preferredFoot: (p && p.preferredFoot) ? p.preferredFoot : 'Right'
+      };
+    });
+    if (list.length > 1 && !list.some(item => item.isCaptain)) {
+      list[1].isCaptain = true;
+    }
+    return list;
+  };
 
   const mdTac = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
   const hFallbackTac = (mdTac && (mdTac.homeTactic || (mdTac.homeClub && mdTac.homeClub.tactic))) || 'possession';
@@ -14142,8 +14201,8 @@ function playSimPitchMatchOn3d(options = {}) {
   // 観戦再生は確定済みの matchData（スコア・シュート・枠内・支配率・得点者）を読み取り専用として扱い、
   // 観戦とクイック結果の間で結果やスタッツが上書きされて食い違うのを防ぐ。
   const appearanceMeta = {
-    home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
-    away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
+    home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens, mdTac && mdTac.homeClub),
+    away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens, mdTac && mdTac.awayClub)
   };
   const baseSpeed = Number(options.speed) || 1.25;
   const highlightMode = options.highlightMode !== false;
@@ -14500,6 +14559,12 @@ function playSimPitchMatchOn3d(options = {}) {
           appList[slotIdx].accessories = inApp.accessories;
           appList[slotIdx].browStyle = inApp.browStyle;
           appList[slotIdx].bootColor = inApp.bootColor;
+          appList[slotIdx].sleeveStyle = inApp.sleeveStyle;
+          appList[slotIdx].innerShorts = Boolean(inApp.innerShorts);
+          appList[slotIdx].wristTape = inApp.wristTape;
+          appList[slotIdx].wristTapeColor = inApp.wristTapeColor;
+          appList[slotIdx].headband = Boolean(inApp.headband);
+          appList[slotIdx].headbandColor = inApp.headbandColor;
           appList[slotIdx].heightScale = inApp.heightScale;
           appList[slotIdx].isBald = Boolean(inApp.isBald);
           appList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';
@@ -14514,6 +14579,12 @@ function playSimPitchMatchOn3d(options = {}) {
           vfList[slotIdx].accessories = inApp.accessories;
           vfList[slotIdx].browStyle = inApp.browStyle;
           vfList[slotIdx].bootColor = inApp.bootColor;
+          vfList[slotIdx].sleeveStyle = inApp.sleeveStyle;
+          vfList[slotIdx].innerShorts = Boolean(inApp.innerShorts);
+          vfList[slotIdx].wristTape = inApp.wristTape;
+          vfList[slotIdx].wristTapeColor = inApp.wristTapeColor;
+          vfList[slotIdx].headband = Boolean(inApp.headband);
+          vfList[slotIdx].headbandColor = inApp.headbandColor;
           vfList[slotIdx].heightScale = inApp.heightScale;
           vfList[slotIdx].isBald = Boolean(inApp.isBald);
           vfList[slotIdx].preferredFoot = (inp && inp.preferredFoot) ? inp.preferredFoot : 'Right';

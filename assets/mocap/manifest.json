@@ -1,0 +1,357 @@
+{
+  "_comment": "assets/mocap/ および _pack_raw/ (Soccer Game Pack) から 4.1頭身GLB選手 (19ボーン) へ自動リターゲットする設定。",
+  "clips": {
+    "idle": {
+      "file": "idle.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "idle_offense": {
+      "file": "_pack_raw/offensive idle.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 1,
+      "end_frame": 110,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "walk": {
+      "file": "walk.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "jog": {
+      "file": "jog.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "run": {
+      "file": "run.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "sprint": {
+      "file": "sprint.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "dribble": {
+      "file": "dribble.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "jockey": {
+      "file": "jockey.fbx",
+      "loop": true,
+      "in_place": "xy_linear",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "strafe_l": {
+      "file": "_pack_raw/jog strafe left.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "strafe_r": {
+      "file": "_pack_raw/jog strafe right.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "backpedal": {
+      "file": "_pack_raw/jog backward.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "kick_r": {
+      "file": "_pack_raw/soccer penalty kick.fbx",
+      "mirror_to": "kick_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 14,
+      "end_frame": 36,
+      "speed_scale": 1.25,
+      "source_fps": 30
+    },
+    "kick_quick_r": {
+      "file": "_pack_raw/kick soccerball (2).fbx",
+      "mirror_to": "kick_quick_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 1,
+      "end_frame": 16,
+      "speed_scale": 1.15,
+      "source_fps": 30
+    },
+    "kick_power_r": {
+      "file": "kick_r.fbx",
+      "mirror_to": "kick_power_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 4,
+      "end_frame": 33,
+      "speed_scale": 1.25,
+      "source_fps": 30
+    },
+    "pass_r": {
+      "file": "pass_r.fbx",
+      "mirror_to": "pass_l",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 8,
+      "end_frame": 36,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "double_touch": {
+      "file": "double_touch.fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.65,
+      "ground_clamp": true,
+      "ground_snap": true,
+      "yaw_offset_deg": 14.0,
+      "start_frame": 19,
+      "end_frame": 45,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "scissors": {
+      "file": "scissors.fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.35,
+      "ground_clamp": true,
+      "ground_snap": true,
+      "yaw_offset_deg": 21.0,
+      "start_frame": 27,
+      "end_frame": 62,
+      "speed_scale": 1.45,
+      "source_fps": 30
+    },
+    "trap": {
+      "file": "_pack_raw/receive soccerball.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 68,
+      "end_frame": 110,
+      "speed_scale": 1.40,
+      "source_fps": 30
+    },
+    "header": {
+      "file": "header.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "start_frame": 14,
+      "end_frame": 52,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "header_stand": {
+      "file": "_pack_raw/header soccerball.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 10,
+      "end_frame": 44,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "volley": {
+      "file": "volley.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "start_frame": 7,
+      "end_frame": 46,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "volley_scissor": {
+      "file": "_pack_raw/scissor kick.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "start_frame": 9,
+      "end_frame": 46,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "slide_tackle": {
+      "file": "slide_tackle.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "speed_scale": 1.25,
+      "source_fps": 30
+    },
+    "block_lunge": {
+      "file": "_pack_raw/soccer tackle (3).fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.40,
+      "ground_clamp": false,
+      "start_frame": 3,
+      "end_frame": 38,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "gk_ready": {
+      "file": "gk_ready.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "gk_sidestep_l": {
+      "file": "_pack_raw/goalkeeper sidestep.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "gk_sidestep_r": {
+      "file": "_pack_raw/goalkeeper sidestep (2).fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "gk_dive_r": {
+      "file": "gk_dive_r.fbx",
+      "mirror_to": "gk_dive_l",
+      "loop": false,
+      "in_place": "y",
+      "ground_clamp": false,
+      "start_frame": 10,
+      "end_frame": 78,
+      "lateral_scale": 0.40,
+      "speed_scale": 1.50,
+      "source_fps": 30
+    },
+    "gk_body_block": {
+      "file": "_pack_raw/goalkeeper body block.fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.35,
+      "ground_clamp": false,
+      "start_frame": 6,
+      "end_frame": 56,
+      "speed_scale": 1.45,
+      "source_fps": 30
+    },
+    "gk_catch": {
+      "file": "_pack_raw/goalkeeper catch (2).fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 1,
+      "end_frame": 30,
+      "speed_scale": 1.25,
+      "source_fps": 30
+    },
+    "gk_catch_high": {
+      "file": "_pack_raw/goalkeeper catch (4).fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": false,
+      "start_frame": 7,
+      "end_frame": 46,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "gk_scoop": {
+      "file": "_pack_raw/goalkeeper scoop.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 8,
+      "end_frame": 42,
+      "speed_scale": 1.30,
+      "source_fps": 30
+    },
+    "gk_drop_kick": {
+      "file": "_pack_raw/goalkeeper drop kick.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 46,
+      "end_frame": 92,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "gk_throw": {
+      "file": "_pack_raw/goalkeeper overhand throw.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 22,
+      "end_frame": 58,
+      "speed_scale": 1.30,
+      "source_fps": 30
+    },
+    "throw": {
+      "file": "throw.fbx",
+      "loop": false,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "start_frame": 36,
+      "end_frame": 66,
+      "speed_scale": 1.25,
+      "source_fps": 30
+    },
+    "celebrate": {
+      "file": "celebrate.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    },
+    "defeat": {
+      "file": "defeat.fbx",
+      "loop": true,
+      "in_place": "xy",
+      "ground_clamp": true,
+      "speed_scale": 1.0,
+      "source_fps": 30
+    }
+  }
+}

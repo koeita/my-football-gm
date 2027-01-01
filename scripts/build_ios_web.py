@@ -32,7 +32,7 @@ ROOT_STATIC_FILES = [
 ]
 
 EXCLUDED_ASSET_EXTS = {".md"}
-EXCLUDED_ASSET_DIRS = {"ios"}  # App Store提出用アイコン等 (バンドル本体には不要)
+EXCLUDED_ASSET_DIRS = {"ios", "mocap"}  # App Store提出用アイコンやリターゲット元モキャップ素材 (バンドル本体には不要)
 
 REF_PATTERN = re.compile(r"""(?:src|href)=["']([^"']+)["']""", re.IGNORECASE)
 
