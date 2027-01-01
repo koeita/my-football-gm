@@ -1262,9 +1262,21 @@ const Stadium3DViewer = (() => {
     const fieldInnerShorts = makeCompressionMat(shortsHex, 0.94);
     const gkInnerArm = makeCompressionMat(gkHex, 0.95);
     const gkInnerShorts = makeCompressionMat(gkSecHex || '#111827', 0.94);
+    const fieldAccessoryMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(fieldHex),
+      roughness: 0.78,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
+    const gkAccessoryMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(gkHex),
+      roughness: 0.78,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
     return {
-      fieldBody, fieldShorts, fieldSleeve, fieldSocks, fieldInnerArm, fieldInnerShorts,
-      gkBody, gkShorts, gkSleeve, gkSocks, gkInnerArm, gkInnerShorts, gkGlove,
+      fieldBody, fieldShorts, fieldSleeve, fieldSocks, fieldInnerArm, fieldInnerShorts, fieldAccessoryMat,
+      gkBody, gkShorts, gkSleeve, gkSocks, gkInnerArm, gkInnerShorts, gkAccessoryMat, gkGlove,
       fieldHex, gkHex
     };
   }
@@ -1653,8 +1665,8 @@ const Stadium3DViewer = (() => {
     const ponytailTail = new THREE.ConeGeometry(0.021, 0.088, 10);
     ponytailTail.rotateX(-Math.PI * 0.82); // 根元が結び目側、先端が後ろ下(-Y,-Z)へ垂れる向き
     const hairTieGeo = new THREE.TorusGeometry(0.014, 0.0042, 6, 12);
-    // ヘアバンド：浮き輪状の太いトーラスを廃止し、頭の形にピタッと沿う極薄の帯状オープンシリンダーへ刷新
-    const headbandGeo = new THREE.CylinderGeometry(0.0598, 0.0616, 0.0125, 24, 1, true);
+    // ヘアバンド：頭の形にピタッと沿う帯状オープンシリンダー（俯瞰でも潰れない視認幅 0.0155）
+    const headbandGeo = new THREE.CylinderGeometry(0.0604, 0.0622, 0.0155, 24, 1, true);
     headbandGeo.scale(0.955, 1.0, 1.025);
 
     const hairGeos = {
@@ -1666,7 +1678,24 @@ const Stadium3DViewer = (() => {
 
     const armbandGeo = new THREE.CylinderGeometry(0.0275, 0.0265, 0.020, 8);
     armbandGeo.translate(0, -0.034, 0);
+    // GLB選手専用・実測メッシュ表面に完全密着するキャプテンマーク＆手首テーピング
+    const glbArmbandGeo = new THREE.CylinderGeometry(0.0235, 0.0239, 0.0145, 16);
+    const glbWristTapeGeo = new THREE.CylinderGeometry(0.0154, 0.0166, 0.0155, 14);
     const backNumGeo = new THREE.PlaneGeometry(0.134, 0.118);
+    // GLB背中曲面フィット背番号メッシュ（左右端をわずかに体側へ巻き込み、斜め視点でも浮きゼロ）
+    const glbBackNumGeo = new THREE.PlaneGeometry(0.110, 0.096, 4, 1);
+    {
+      const bp = glbBackNumGeo.attributes && glbBackNumGeo.attributes.position;
+      if (bp) {
+        for (let vi = 0; vi < bp.count; vi++) {
+          const bx = bp.getX(vi);
+          const u = bx / 0.055;
+          bp.setZ(vi, -0.0062 * u * u);
+        }
+        bp.needsUpdate = true;
+        glbBackNumGeo.computeVertexNormals();
+      }
+    }
     const ringGeo = new THREE.RingGeometry(0.130, 0.178, 20);
     ringGeo.rotateX(-Math.PI / 2);
     const contactTex = ensureContactShadowTexture(THREE);
@@ -1675,17 +1704,41 @@ const Stadium3DViewer = (() => {
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.30, metalness: 0.16, envMapIntensity: 0.55 });
     const soleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.42 });
     const glbSoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.14, envMapIntensity: 0.45, vertexColors: true });
-    const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.50, metalness: 0.10 });
+    let armbandTex = null;
+    if (typeof document !== 'undefined') {
+      const acv = document.createElement('canvas');
+      acv.width = 64; acv.height = 32;
+      const actx = acv.getContext('2d');
+      if (actx) {
+        actx.fillStyle = '#facc15';
+        actx.fillRect(0, 0, 64, 32);
+        actx.fillStyle = '#ffffff';
+        actx.fillRect(0, 12, 64, 8);
+        actx.fillStyle = '#111827';
+        actx.font = '900 13px system-ui, sans-serif';
+        actx.textAlign = 'center';
+        actx.textBaseline = 'middle';
+        actx.fillText('C', 16, 16);
+        actx.fillText('C', 48, 16);
+        armbandTex = new THREE.CanvasTexture(acv);
+        if (THREE.SRGBColorSpace) armbandTex.colorSpace = THREE.SRGBColorSpace;
+        armbandTex.needsUpdate = true;
+      }
+    }
+    const armbandMat = new THREE.MeshStandardMaterial({ color: armbandTex ? 0xffffff : 0xfacc15, map: armbandTex || null, roughness: 0.50, metalness: 0.08 });
     const hairTieMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.70, metalness: 0.05 });
     const headbandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide });
+    const headbandWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
+    const wristTapeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.86, metalness: 0.00 });
+    const wristTapeDarkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.84, metalness: 0.02 });
 
     return {
       torsoGeo, collarGeo, shortsGeo, thighGeo, kneeJointGeo, shinGeo, sockTrimGeo, ankleJointGeo,
       bootHeelGeo, bootToeGeo, bootSoleGeo,
       shoulderGeo, sleeveGeo, cuffGeo, elbowJointGeo, foreArmGeo, handGeo, gloveGeo,
       neckGeo, headGeo, earGeo, faceGeo, faceMat,
-      hairGeos, headbandGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo,
-      bootMat, soleMat, glbSoleMat, armbandMat, hairTieMat, headbandMat
+      hairGeos, headbandGeo, armbandGeo, glbArmbandGeo, glbWristTapeGeo, backNumGeo, glbBackNumGeo, ringGeo, contactTex, contactGeo,
+      bootMat, soleMat, glbSoleMat, armbandMat, hairTieMat, headbandMat, headbandWhiteMat, wristTapeWhiteMat, wristTapeDarkMat
     };
   }
 
@@ -2219,7 +2272,7 @@ const Stadium3DViewer = (() => {
       }
     });
 
-    // 背番号を Chest ボーン背面へ直結（走行・ひねり・ダイブに完全追従）
+    // 背番号を Chest ボーン背面（肩甲骨中央）へ曲面フィット直結（走行・ひねり・ダイブに完全追従）
     let backNumMesh = null;
     let backNumMat = null;
     if (opts.includeBackNum !== false) {
@@ -2228,16 +2281,42 @@ const Stadium3DViewer = (() => {
         transparent: true,
         depthWrite: false
       });
-      backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
-      backNumMesh.scale.setScalar(0.90);
+      backNumMesh = new THREE.Mesh(parts.glbBackNumGeo || parts.backNumGeo, backNumMat);
       backNumMesh.rotation.y = Math.PI;
       backNumMesh.visible = Boolean(opts.backNumTex);
       if (bones.Chest) {
-        backNumMesh.position.set(0, 0.004, -0.050);
+        backNumMesh.position.set(0, 0.011, -0.0472);
         bones.Chest.add(backNumMesh);
       } else {
-        backNumMesh.position.set(0, 0.314, -0.050);
+        backNumMesh.position.set(0, 0.321, -0.0472);
         bodyRoot.add(backNumMesh);
+      }
+    }
+
+    // キャプテンマーク（左二の腕 UpperArm_L へ直結・半袖/長袖どちらでも密着）
+    let captainArmbandMesh = null;
+    if (bones.UpperArm_L && parts.glbArmbandGeo && parts.armbandMat) {
+      captainArmbandMesh = new THREE.Mesh(parts.glbArmbandGeo, parts.armbandMat);
+      captainArmbandMesh.position.set(0, 0.036, 0);
+      captainArmbandMesh.visible = Boolean(opts.isCaptain);
+      bones.UpperArm_L.add(captainArmbandMesh);
+    }
+
+    // 手首テーピング／スポーツリストバンド（左右 ForeArm ボーン手首直前へ直結・長袖/GK時は自動非表示）
+    let wristTapeL = null;
+    let wristTapeR = null;
+    if (parts.glbWristTapeGeo && parts.wristTapeWhiteMat) {
+      if (bones.ForeArm_L) {
+        wristTapeL = new THREE.Mesh(parts.glbWristTapeGeo, parts.wristTapeWhiteMat);
+        wristTapeL.position.set(0, 0.0475, 0);
+        wristTapeL.visible = false;
+        bones.ForeArm_L.add(wristTapeL);
+      }
+      if (bones.ForeArm_R) {
+        wristTapeR = new THREE.Mesh(parts.glbWristTapeGeo, parts.wristTapeWhiteMat);
+        wristTapeR.position.set(0, 0.0475, 0);
+        wristTapeR.visible = false;
+        bones.ForeArm_R.add(wristTapeR);
       }
     }
 
@@ -2265,7 +2344,7 @@ const Stadium3DViewer = (() => {
     const headbandMesh = new THREE.Mesh(parts.headbandGeo, parts.headbandMat);
     headbandMesh.position.set(0, 0.021, 0.001);
     headbandMesh.rotation.x = -0.20;
-    headbandMesh.visible = (opts.accessories === 'band');
+    headbandMesh.visible = Boolean(opts.headband) || (opts.accessories === 'band');
     headDecorGroup.add(headbandMesh);
 
     const hairAnchor = new THREE.Group();
@@ -2388,6 +2467,15 @@ const Stadium3DViewer = (() => {
       head: skinMesh,
       faceMesh,
       headbandMesh,
+      captainArmbandMesh,
+      wristTapeL,
+      wristTapeR,
+      partsRef: parts,
+      isCaptain: Boolean(opts.isCaptain),
+      wristTape: opts.wristTape || 'none',
+      wristTapeColor: opts.wristTapeColor || '#f8fafc',
+      headband: Boolean(opts.headband) || (opts.accessories === 'band'),
+      headbandColor: opts.headbandColor || '#1e293b',
       hairMesh: hair,
       skinExtraMeshes: skinMesh ? [skinMesh] : [],
       thighMeshes: [],
@@ -2446,6 +2534,37 @@ const Stadium3DViewer = (() => {
       if (node.innerShortsMeshes) {
         const im = hasSpats ? innerShortsMat : skinMat;
         if (im) node.innerShortsMeshes.forEach(m => { if (m) m.material = im; });
+      }
+      if (node.captainArmbandMesh) {
+        node.captainArmbandMesh.visible = Boolean(node.isCaptain);
+      }
+      const pr = node.partsRef;
+      const teamAccMat = isGk ? (tm.gkAccessoryMat || tm.gkBody) : (tm.fieldAccessoryMat || tm.fieldBody);
+      if (node.wristTapeL || node.wristTapeR) {
+        const canTape = !isGk && !isLong;
+        const wt = canTape ? (node.wristTape || 'none') : 'none';
+        const wtc = node.wristTapeColor || '#f8fafc';
+        const tapeMat = (wtc === 'team')
+          ? teamAccMat
+          : ((wtc === '#111827' && pr && pr.wristTapeDarkMat) ? pr.wristTapeDarkMat : (pr && pr.wristTapeWhiteMat) || teamAccMat);
+        if (node.wristTapeL) {
+          node.wristTapeL.visible = (wt === 'left' || wt === 'both');
+          if (tapeMat) node.wristTapeL.material = tapeMat;
+        }
+        if (node.wristTapeR) {
+          node.wristTapeR.visible = (wt === 'right' || wt === 'both');
+          if (tapeMat) node.wristTapeR.material = tapeMat;
+        }
+      }
+      if (node.headbandMesh) {
+        const showHb = Boolean(node.headband);
+        node.headbandMesh.visible = showHb;
+        if (showHb && pr) {
+          const hbc = node.headbandColor || '#1e293b';
+          node.headbandMesh.material = (hbc === 'team')
+            ? teamAccMat
+            : (hbc === '#f8fafc' ? (pr.headbandWhiteMat || pr.headbandMat) : pr.headbandMat);
+        }
       }
     } else if (node.foreArmMeshes) {
       const fm = (isGk || isLong) ? slMat : (isInner ? innerArmMat : skinMat);
@@ -4274,20 +4393,20 @@ const Stadium3DViewer = (() => {
       const key = `${txt}_${darkText ? 'd' : 'l'}`;
       if (backNumTexCache.has(key)) return backNumTexCache.get(key);
       const cv = document.createElement('canvas');
-      cv.width = 32;
-      cv.height = 32;
+      cv.width = 64;
+      cv.height = 64;
       const ctx = cv.getContext('2d');
       if (!ctx) return null;
-      ctx.clearRect(0, 0, 32, 32);
+      ctx.clearRect(0, 0, 64, 64);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+      ctx.font = '900 44px system-ui, -apple-system, sans-serif';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = darkText ? 'rgba(255,255,255,0.92)' : 'rgba(10,14,20,0.92)';
+      ctx.lineWidth = 6.8;
+      ctx.strokeStyle = darkText ? 'rgba(255,255,255,0.94)' : 'rgba(10,14,20,0.94)';
       ctx.fillStyle = darkText ? '#111827' : '#ffffff';
-      ctx.strokeText(txt, 16, 17);
-      ctx.fillText(txt, 16, 17);
+      ctx.strokeText(txt, 32, 33);
+      ctx.fillText(txt, 32, 33);
       const tex = new THREE.CanvasTexture(cv);
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
@@ -5184,9 +5303,27 @@ const Stadium3DViewer = (() => {
           ? item.sleeveStyle
           : (node.sleeveStyle || (isGk ? 'long' : 'short'));
         const nextInnerShorts = (typeof item.innerShorts === 'boolean') ? item.innerShorts : Boolean(node.innerShorts);
-        if (node.sleeveStyle !== nextSleeveStyle || Boolean(node.innerShorts) !== nextInnerShorts) {
+        const nextIsCaptain = (typeof item.isCaptain === 'boolean') ? item.isCaptain : Boolean(node.isCaptain);
+        const nextWristTape = (typeof item.wristTape === 'string') ? item.wristTape : (node.wristTape || 'none');
+        const nextWristTapeColor = (typeof item.wristTapeColor === 'string') ? item.wristTapeColor : (node.wristTapeColor || '#f8fafc');
+        const nextHeadband = (typeof item.headband === 'boolean') ? item.headband : (item.accessories === 'band' || Boolean(node.headband));
+        const nextHeadbandColor = (typeof item.headbandColor === 'string') ? item.headbandColor : (node.headbandColor || '#1e293b');
+        if (
+          node.sleeveStyle !== nextSleeveStyle ||
+          Boolean(node.innerShorts) !== nextInnerShorts ||
+          Boolean(node.isCaptain) !== nextIsCaptain ||
+          node.wristTape !== nextWristTape ||
+          node.wristTapeColor !== nextWristTapeColor ||
+          Boolean(node.headband) !== nextHeadband ||
+          node.headbandColor !== nextHeadbandColor
+        ) {
           node.sleeveStyle = nextSleeveStyle;
           node.innerShorts = nextInnerShorts;
+          node.isCaptain = nextIsCaptain;
+          node.wristTape = nextWristTape;
+          node.wristTapeColor = nextWristTapeColor;
+          node.headband = nextHeadband;
+          node.headbandColor = nextHeadbandColor;
           wearDirty = true;
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
@@ -5227,8 +5364,8 @@ const Stadium3DViewer = (() => {
             if (fMat) node.faceMesh.material = fMat;
           }
         }
-        if (node.headbandMesh) {
-          node.headbandMesh.visible = (item.accessories === 'band');
+        if (node.headbandMesh && !node.isGlbPlayer) {
+          node.headbandMesh.visible = Boolean(item.headband) || (item.accessories === 'band');
         }
         if (item.bootColor && node.bootHex !== item.bootColor && match3d.getSharedBootMat && node.bootMeshes) {
           node.bootHex = item.bootColor;
@@ -5601,9 +5738,27 @@ const Stadium3DViewer = (() => {
           ? item.sleeveStyle
           : (node.sleeveStyle || (isGk ? 'long' : 'short'));
         const nextInnerShorts = (typeof item.innerShorts === 'boolean') ? item.innerShorts : Boolean(node.innerShorts);
-        if (node.sleeveStyle !== nextSleeveStyle || Boolean(node.innerShorts) !== nextInnerShorts) {
+        const nextIsCaptain = (typeof item.isCaptain === 'boolean') ? item.isCaptain : Boolean(node.isCaptain);
+        const nextWristTape = (typeof item.wristTape === 'string') ? item.wristTape : (node.wristTape || 'none');
+        const nextWristTapeColor = (typeof item.wristTapeColor === 'string') ? item.wristTapeColor : (node.wristTapeColor || '#f8fafc');
+        const nextHeadband = (typeof item.headband === 'boolean') ? item.headband : (item.accessories === 'band' || Boolean(node.headband));
+        const nextHeadbandColor = (typeof item.headbandColor === 'string') ? item.headbandColor : (node.headbandColor || '#1e293b');
+        if (
+          node.sleeveStyle !== nextSleeveStyle ||
+          Boolean(node.innerShorts) !== nextInnerShorts ||
+          Boolean(node.isCaptain) !== nextIsCaptain ||
+          node.wristTape !== nextWristTape ||
+          node.wristTapeColor !== nextWristTapeColor ||
+          Boolean(node.headband) !== nextHeadband ||
+          node.headbandColor !== nextHeadbandColor
+        ) {
           node.sleeveStyle = nextSleeveStyle;
           node.innerShorts = nextInnerShorts;
+          node.isCaptain = nextIsCaptain;
+          node.wristTape = nextWristTape;
+          node.wristTapeColor = nextWristTapeColor;
+          node.headband = nextHeadband;
+          node.headbandColor = nextHeadbandColor;
           wearDirty = true;
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
@@ -5644,8 +5799,8 @@ const Stadium3DViewer = (() => {
             if (fMat) node.faceMesh.material = fMat;
           }
         }
-        if (node.headbandMesh) {
-          node.headbandMesh.visible = (item.accessories === 'band');
+        if (node.headbandMesh && !node.isGlbPlayer) {
+          node.headbandMesh.visible = Boolean(item.headband) || (item.accessories === 'band');
         }
         if (item.bootColor && node.bootHex !== item.bootColor && match3d.getSharedBootMat && node.bootMeshes) {
           node.bootHex = item.bootColor;

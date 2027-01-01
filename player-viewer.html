@@ -381,6 +381,11 @@
           <button class="toggle-btn" data-sleeve="long">長袖</button>
           <button class="toggle-btn" id="tog-spats">スパッツ OFF</button>
         </div>
+        <div class="kit-row" id="wear-acc-presets" style="margin-top:6px;">
+          <button class="toggle-btn active" id="tog-backnum">背番号 ON</button>
+          <button class="toggle-btn" id="tog-tape">手首テープ なし</button>
+          <button class="toggle-btn" id="tog-captain">腕章 OFF</button>
+        </div>
       </div>
     </aside>
   </div>
@@ -623,6 +628,13 @@
       let curKitKey = 'red';
       let curSleeveStyle = 'short';
       let curInnerShorts = false;
+      let curShowBackNum = true;
+      let curWristTape = 'none';
+      let curIsCaptain = false;
+      let pvBackNumMesh = null;
+      let pvCaptainMesh = null;
+      let pvTapeL = null;
+      let pvTapeR = null;
       let isScrubbing = false;
 
       // Subtle micro-knit fabric weave bump map (matches stadium-3d.js)
@@ -716,6 +728,11 @@
           }
           matMap.Mat_InnerShorts.needsUpdate = true;
         }
+        if (pvBackNumMesh) pvBackNumMesh.visible = curShowBackNum;
+        if (pvCaptainMesh) pvCaptainMesh.visible = curIsCaptain;
+        const canTape = !k.gk && !isLong;
+        if (pvTapeL) pvTapeL.visible = canTape && (curWristTape === 'left' || curWristTape === 'both');
+        if (pvTapeR) pvTapeR.visible = canTape && (curWristTape === 'right' || curWristTape === 'both');
       };
 
       const applyKit = (kitKey) => {
@@ -865,6 +882,62 @@
             }
           }
         });
+
+        // Attach curved back number (#10), captain armband, and wrist tape matching stadium-3d.js exact bone offsets
+        pvBackNumMesh = null; pvCaptainMesh = null; pvTapeL = null; pvTapeR = null;
+        if (bonesByName.Chest) {
+          const ncv = document.createElement('canvas');
+          ncv.width = 64; ncv.height = 64;
+          const nctx = ncv.getContext('2d');
+          nctx.textAlign = 'center'; nctx.textBaseline = 'middle';
+          nctx.font = '900 44px system-ui, -apple-system, sans-serif';
+          nctx.lineJoin = 'round'; nctx.lineWidth = 6.8;
+          nctx.strokeStyle = 'rgba(10,14,20,0.94)'; nctx.fillStyle = '#ffffff';
+          nctx.strokeText('10', 32, 33); nctx.fillText('10', 32, 33);
+          const ntex = new THREE.CanvasTexture(ncv);
+          if (THREE.SRGBColorSpace) ntex.colorSpace = THREE.SRGBColorSpace;
+          const bnGeo = new THREE.PlaneGeometry(0.110, 0.096, 4, 1);
+          const bp = bnGeo.attributes.position;
+          for (let vi = 0; vi < bp.count; vi++) {
+            const u = bp.getX(vi) / 0.055;
+            bp.setZ(vi, -0.0062 * u * u);
+          }
+          bp.needsUpdate = true;
+          pvBackNumMesh = new THREE.Mesh(bnGeo, new THREE.MeshBasicMaterial({ map: ntex, transparent: true, depthWrite: false }));
+          pvBackNumMesh.rotation.y = Math.PI;
+          pvBackNumMesh.position.set(0, 0.011, -0.0472);
+          bonesByName.Chest.add(pvBackNumMesh);
+        }
+        if (bonesByName.UpperArm_L) {
+          const acv = document.createElement('canvas');
+          acv.width = 64; acv.height = 32;
+          const actx = acv.getContext('2d');
+          actx.fillStyle = '#facc15'; actx.fillRect(0, 0, 64, 32);
+          actx.fillStyle = '#ffffff'; actx.fillRect(0, 12, 64, 8);
+          actx.fillStyle = '#111827'; actx.font = '900 13px system-ui, sans-serif';
+          actx.textAlign = 'center'; actx.textBaseline = 'middle';
+          actx.fillText('C', 16, 16); actx.fillText('C', 48, 16);
+          const atex = new THREE.CanvasTexture(acv);
+          if (THREE.SRGBColorSpace) atex.colorSpace = THREE.SRGBColorSpace;
+          pvCaptainMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0235, 0.0239, 0.0145, 16),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, map: atex, roughness: 0.50, metalness: 0.08 })
+          );
+          pvCaptainMesh.position.set(0, 0.036, 0);
+          bonesByName.UpperArm_L.add(pvCaptainMesh);
+        }
+        const tapeGeo = new THREE.CylinderGeometry(0.0154, 0.0166, 0.0155, 14);
+        const tapeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.86, metalness: 0.00 });
+        if (bonesByName.ForeArm_L) {
+          pvTapeL = new THREE.Mesh(tapeGeo, tapeMat);
+          pvTapeL.position.set(0, 0.0475, 0);
+          bonesByName.ForeArm_L.add(pvTapeL);
+        }
+        if (bonesByName.ForeArm_R) {
+          pvTapeR = new THREE.Mesh(tapeGeo, tapeMat);
+          pvTapeR.position.set(0, 0.0475, 0);
+          bonesByName.ForeArm_R.add(pvTapeR);
+        }
 
         scene.add(playerRoot);
         skeletonHelper = new THREE.SkeletonHelper(playerRoot);
@@ -1041,6 +1114,30 @@
         curInnerShorts = !curInnerShorts;
         togSpatsEl.classList.toggle('active', curInnerShorts);
         togSpatsEl.textContent = curInnerShorts ? 'スパッツ ON' : 'スパッツ OFF';
+        applyWearStyle();
+      });
+      const togBackNumEl = document.getElementById('tog-backnum');
+      togBackNumEl.addEventListener('click', () => {
+        curShowBackNum = !curShowBackNum;
+        togBackNumEl.classList.toggle('active', curShowBackNum);
+        togBackNumEl.textContent = curShowBackNum ? '背番号 ON' : '背番号 OFF';
+        applyWearStyle();
+      });
+      const tapeCycle = [['none', '手首テープ なし'], ['right', '手首テープ 右'], ['both', '手首テープ 両手']];
+      let tapeIdx = 0;
+      const togTapeEl = document.getElementById('tog-tape');
+      togTapeEl.addEventListener('click', () => {
+        tapeIdx = (tapeIdx + 1) % tapeCycle.length;
+        curWristTape = tapeCycle[tapeIdx][0];
+        togTapeEl.classList.toggle('active', curWristTape !== 'none');
+        togTapeEl.textContent = tapeCycle[tapeIdx][1];
+        applyWearStyle();
+      });
+      const togCapEl = document.getElementById('tog-captain');
+      togCapEl.addEventListener('click', () => {
+        curIsCaptain = !curIsCaptain;
+        togCapEl.classList.toggle('active', curIsCaptain);
+        togCapEl.textContent = curIsCaptain ? '腕章 ON' : '腕章 OFF';
         applyWearStyle();
       });
 
