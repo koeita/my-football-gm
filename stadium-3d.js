@@ -2279,27 +2279,31 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    const posJitterRange = isSeated ? 0.020 : (isMatchCrowd ? 0.12 : 0.08);
-    const hMin = isMatchCrowd ? 0.84 : 0.88;
-    const hSpan = isMatchCrowd ? 0.30 : 0.22;
-    const wMin = isMatchCrowd ? 0.86 : 0.90;
-    const wSpan = isMatchCrowd ? 0.26 : 0.18;
-    const yawSpan = isSeated ? 0.22 : (isMatchCrowd ? 0.56 : 0.28);
-    const leanSpan = isSeated ? 0.09 : (isMatchCrowd ? 0.16 : 0.08);
+    const posJitterRange = isSeated ? (isMatchCrowd ? 0.044 : 0.022) : (isMatchCrowd ? 0.14 : 0.08);
+    const hMin = isMatchCrowd ? 0.78 : 0.88;
+    const hSpan = isMatchCrowd ? 0.38 : 0.22;
+    const wMin = isMatchCrowd ? 0.80 : 0.90;
+    const wSpan = isMatchCrowd ? 0.34 : 0.18;
+    const yawSpan = isSeated ? (isMatchCrowd ? 0.44 : 0.22) : (isMatchCrowd ? 0.56 : 0.28);
+    const leanSpan = isSeated ? (isMatchCrowd ? 0.20 : 0.09) : (isMatchCrowd ? 0.16 : 0.08);
     const flagSlotMap = new Map();
     flagSlots.forEach((f, idx) => flagSlotMap.set(f.slotIndex, { ...f, flagIdx: idx }));
 
     for (let i = 0; i < count; i++) {
       const slot = ordered[i];
+      // カメラ直下のメインスタンド最前列付近だけ僅かに控えめサイズにし、画面下UIとの圧迫感・見切れを軽減
+      const isForegroundMain = isMatchCrowd && (slot.seatmapZone === 'main' || slot.seatmapZone === 'vip');
+      const fgScale = isForegroundMain ? 0.84 : 1.0;
+      const fgDropY = isForegroundMain ? -0.022 : 0.0;
       const jitterX = (rng() - 0.5) * posJitterRange;
       const jitterZ = (rng() - 0.5) * posJitterRange;
-      const hScale = hMin + rng() * hSpan;
-      const wScale = wMin + rng() * wSpan;
+      const hScale = (hMin + rng() * hSpan) * fgScale;
+      const wScale = (wMin + rng() * wSpan) * fgScale;
       const yawJitter = (rng() - 0.5) * yawSpan;
       const leanJitter = (rng() - 0.5) * leanSpan;
-      const crowdBaseY = typeof slot.crowdY === 'number' ? slot.crowdY : slot.y;
+      const crowdBaseY = (typeof slot.crowdY === 'number' ? slot.crowdY : slot.y) + fgDropY + (isMatchCrowd ? (rng() - 0.5) * 0.016 : 0);
       dummy.position.set(slot.x + jitterX, crowdBaseY, slot.z + jitterZ);
-      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.08 : 0.02));
+      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.14 : 0.02));
       dummy.scale.set(wScale, hScale, wScale);
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
@@ -2332,18 +2336,19 @@ const Stadium3DViewer = (() => {
           tmpColor.setHex(vipBodyColors[Math.floor(rng() * vipBodyColors.length)]);
         } else {
           const r = rng();
-          // 白系ホームカラー時はサブカラーと私服アクセントの比率を増やしてスタンド全体が灰色化するのを防止
-          const priCut = (isMatchCrowd && isLightPrimary) ? 0.34 : 0.52;
-          const secCut = (isMatchCrowd && isLightPrimary) ? (secLum < 0.78 ? 0.68 : 0.52) : 0.74;
+          // 白系ホームカラー時はサブカラーと私服アクセントの比率を増やし、通常時も適度な私服混在で自然な大観衆に
+          const priCut = (isMatchCrowd && isLightPrimary) ? 0.30 : 0.46;
+          const secCut = (isMatchCrowd && isLightPrimary) ? (secLum < 0.78 ? 0.62 : 0.48) : 0.68;
           if (r < priCut) {
-            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.14);
+            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.18);
           } else if (r < secCut) {
-            tmpColor.copy(secondaryColor).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.12);
+            tmpColor.copy(secondaryColor).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.16);
           } else {
-            tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
+            tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)])
+              .offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.12);
           }
           if (isMatchCrowd) {
-            tmpColor.multiplyScalar(0.90);
+            tmpColor.multiplyScalar(0.86 + rng() * 0.10);
           }
         }
         bodyMesh.setColorAt(i, tmpColor);
@@ -3422,7 +3427,8 @@ const Stadium3DViewer = (() => {
       seatMesh.setMatrixAt(i, dummy.matrix);
 
       if (typeof seatMesh.setColorAt === 'function') {
-        const microVar = (rng() - 0.5) * 0.05;
+        const isMatchSeatMode = Boolean(opts && opts.mode === 'match');
+        const microVar = (rng() - 0.5) * (isMatchSeatMode ? 0.095 : 0.05);
         if (s.zoneType === 'vip') {
           // VIP区画: ダークチャコール基調＋最前列／アクセント列にウォームゴールド
           const isVipTrimRow = (s.rowIdx % 3 === 0);
@@ -3433,16 +3439,16 @@ const Stadium3DViewer = (() => {
           tmpCol.copy((s.rowIdx % 2 === 0) ? awaySlateCol : awaySlateAlt);
           tmpCol.offsetHSL(0, 0, microVar * 0.6);
         } else {
-          // ホーム一般席: クラブプライマリーカラー基調＋層・列ごとの陰影＆控えめなセカンダリーアクセント帯
-          const isAccentBand = (s.rowIdx > 0 && s.rowIdx % 7 === 0);
+          // ホーム一般席: 試合中は背もたれの縦縞コントラストを和らげ、観客と自然に馴染ませる
+          const isAccentBand = !isMatchSeatMode && (s.rowIdx > 0 && s.rowIdx % 7 === 0);
           if (isAccentBand) {
             tmpCol.copy(homeAccentCol);
           } else {
             const tierShade = s.tierFrac < 0.45 ? 0.88 : (s.tierFrac < 0.78 ? 0.96 : 1.02);
             tmpCol.copy((s.rowIdx % 2 === 0) ? homeBaseCol : homeDeepCol);
-            tmpCol.multiplyScalar(tierShade);
+            tmpCol.multiplyScalar(tierShade * (isMatchSeatMode ? 0.78 : 1.0));
           }
-          tmpCol.offsetHSL(0, 0, microVar);
+          tmpCol.offsetHSL(0, isMatchSeatMode ? -0.06 : 0, microVar);
         }
         seatMesh.setColorAt(i, tmpCol);
       }
@@ -3558,8 +3564,8 @@ const Stadium3DViewer = (() => {
       crowdGroup.add(awayGroup);
     }
 
-    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整（満員時でも約6%の自然な空席抜けを残す）
-    const organicRatio = Math.min(0.94, attendanceRatio);
+    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整（満員時でも約9%の自然な空席抜けを残して整列感を解消）
+    const organicRatio = Math.min(0.91, attendanceRatio);
     ['match_home_a', 'match_home_b', 'match_goal_away'].forEach((zk) => {
       const entry = seatZoneRegistry[zk];
       if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;

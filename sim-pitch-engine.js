@@ -2408,8 +2408,11 @@
         const isAtk = possSide === side;
 
         const isCrossFlightNow = !holder && !ball.isShot && (ball.lastKind === 'cross' || ball.lastKind === 'corner');
-        const chaseX = isCrossFlightNow ? clamp(ball.x + ball.vx * 0.32, 3, PITCH_W - 3) : ball.x;
-        const chaseY = isCrossFlightNow ? clamp(ball.y + ball.vy * 0.32, 3, PITCH_H - 3) : ball.y;
+        const isLooseReboundNow = !holder && !ball.isShot && (ball.lastKind === 'parry' || ball.lastKind === 'post' || ball.lastKind === 'block');
+        const isPassFlightNow = !holder && !ball.isShot && ball.inFlight && (ball.lastKind === 'pass' || ball.lastKind === 'through' || ball.lastKind === 'cutback');
+        const leadSecChase = isCrossFlightNow ? 0.32 : (isLooseReboundNow ? 0.28 : 0);
+        const chaseX = leadSecChase > 0 ? clamp(ball.x + ball.vx * leadSecChase, 3, PITCH_W - 3) : ball.x;
+        const chaseY = leadSecChase > 0 ? clamp(ball.y + ball.vy * leadSecChase, 3, PITCH_H - 3) : ball.y;
         const sideOwnGx = isHome ? 0 : PITCH_W;
         const goalSideSign = isHome ? -1 : 1; // +方向が自陣ゴール側
         const scoreDefChase = (p) => {
@@ -2442,7 +2445,9 @@
             p.act = 'throw';
             continue;
           }
-          if (p.actAnimTicks > 0 && p.actAnimName) {
+          const canBreakForRebound = isLooseReboundNow && nearest1 && p.id === nearest1.id
+            && p.actAnimName !== 'slide_tackle' && p.actAnimName !== 'block_lunge' && p.actAnimName !== 'miss_react';
+          if (p.actAnimTicks > 0 && p.actAnimName && !canBreakForRebound) {
             if (p.actAnimName === 'slide_tackle' || p.actAnimName === 'block_lunge') {
               p.vx *= 0.78;
               p.vy *= 0.78;
@@ -2485,6 +2490,14 @@
           if (isOneTwoRunner) {
             // ワンツー壁パス直後の前線抜け出しスプリント
             movePlayerToward(p, oneTwoState.targetX, oneTwoState.targetY, 1.04);
+          } else if (isLooseReboundNow && nearest1 && p.id === nearest1.id) {
+            // ビッグセーブ・ポスト・ブロック直後のセカンドボール：最寄り1番手（攻守問わず）が落下予測点へ全力で詰める
+            movePlayerToward(p, chaseX, chaseY, 1.09);
+          } else if (isLooseReboundNow && nearest2 && p.id === nearest2.id && dist2(p.x, p.y, chaseX, chaseY) < 22) {
+            // セカンドボール2番手も即座にゴール側・こぼれカバーへ連動スプリント（棒立ち解消）
+            const covX = clamp(chaseX + (isAtk ? (oppGx - chaseX) * 0.16 : (ownGx - chaseX) * 0.18), 3, PITCH_W - 3);
+            const covY = clamp(chaseY + (PITCH_H / 2 - chaseY) * 0.22, 4, PITCH_H - 4);
+            movePlayerToward(p, covX, covY, 1.03);
           } else if (!isAtk && nearest1 && p.id === nearest1.id) {
             // 1st DF: ドリブラーの進行方向＋ゴール側へ先回りして進路を塞ぎながら寄せる（並走お見合い防止）
             let ptx = chaseX;
@@ -2512,7 +2525,7 @@
             movePlayerToward(p, cx, cy, spd2);
           } else if (isAtk && nearest1 && p.id === nearest1.id && !holder) {
             // ルーズボール・クロス落下点へ走り込んで競り合う
-            movePlayerToward(p, chaseX, chaseY, isCrossFlightNow ? 1.05 : 0.98);
+            movePlayerToward(p, chaseX, chaseY, isCrossFlightNow ? 1.05 : 0.99);
           } else if (inSideTransition && !inOppFinalThird && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleWideMid(p.role) || isRoleAm(p.role))) {
             // カウンター・トランジション時の裏抜けスプリント（ウイング・SHは斜めにハーフスペースへ抜け出す）
             const runX = clamp(ball.x + dir * (isRoleFw(p.role) ? 21 : (isRoleWideAtk(p.role) ? 23 : 19)), 10, PITCH_W - 10);
@@ -2547,58 +2560,88 @@
             }
             movePlayerToward(p, tx, ty, 0.86);
           } else if (isAtk && inOppFinalThird) {
-            // 攻撃側ファイナルサード：サイドは幅いっぱいに張り、深いクロス局面のみファーへ絞り込んでピッチ全体を広く使う
+            // 攻撃側ファイナルサード立体崩し：
+            // サイド深い位置時は「CF＝ニア潰れ役」「逆WG＝ファー飛び込み」「AM/近CM＝マイナス空間」「遠CM/DM＝バイタル＆逆展開」へ明確に役割分担
             const ballIsTop = ball.y < PITCH_H / 2;
-            const ballDeepWide = Math.abs(oppGx - ball.x) < 22 && Math.abs(ball.y - PITCH_H / 2) > 15;
+            const ballWide = Math.abs(ball.y - PITCH_H / 2) > 13.5;
+            const ballDeepWide = Math.abs(oppGx - ball.x) < 24 && ballWide;
             const teamHasAm = team.some(m => !m.isGk && isRoleAm(m.role));
+            const fwList = team.filter(m => !m.isGk && isRoleFw(m.role));
             let tx, ty;
+            let runSpd = isPassFlightNow ? 0.96 : 0.90;
             if (isRoleFw(p.role)) {
-              tx = oppGx - dir * 10.4;
-              ty = clamp(p.anchorY * 0.45 + (PITCH_H / 2 + (ballIsTop ? -3.2 : 3.2)) * 0.55, GOAL_Y_MIN - 7.5, GOAL_Y_MAX + 7.5);
+              const fwRank = fwList.findIndex(m => m.id === p.id);
+              if (ballDeepWide) {
+                if (fwRank <= 0) {
+                  // 1st CF（ニア潰れ役）：ニアポスト前へ鋭く突っ込んでCBを引きつけ、中央マイナスに空間を空ける
+                  tx = oppGx - dir * 6.8;
+                  ty = clamp(PITCH_H / 2 + (ballIsTop ? -5.0 : 5.0), GOAL_Y_MIN - 4.2, GOAL_Y_MAX + 4.2);
+                  runSpd = 0.99;
+                } else {
+                  // 2nd CF（2トップ時）：ファー寄りペナルティスポットで合わせる
+                  tx = oppGx - dir * 10.2;
+                  ty = clamp(PITCH_H / 2 + (ballIsTop ? 3.8 : -3.8), GOAL_Y_MIN - 5.5, GOAL_Y_MAX + 5.5);
+                  runSpd = 0.96;
+                }
+              } else {
+                tx = oppGx - dir * (fwRank === 1 ? 11.4 : 9.8);
+                ty = clamp(p.anchorY * 0.45 + (PITCH_H / 2 + (ballIsTop ? -3.0 : 3.0)) * 0.55, GOAL_Y_MIN - 7.5, GOAL_Y_MAX + 7.5);
+              }
             } else if (isRoleWideAtk(p.role) || isRoleWideMid(p.role)) {
               const isSameSide = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 16.5 : 13.0) : (isSameSide ? 13.5 : (ballDeepWide ? 9.2 : 14.0));
+              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 16.0 : (ballDeepWide ? 11.5 : 15.5)) : (isSameSide ? 12.8 : (ballDeepWide ? 8.4 : 14.5));
               tx = oppGx - dir * wideDepth;
               if (isSameSide) {
-                ty = clamp(ballIsTop ? 7.5 : PITCH_H - 7.5, 4.5, PITCH_H - 4.5);
+                ty = clamp(ballIsTop ? 6.5 : PITCH_H - 6.5, 4.2, PITCH_H - 4.2);
               } else if (ballDeepWide) {
-                // サイド深い位置からのクロス時だけ逆サイドWGがファーポスト前へ飛び込む
-                ty = clamp(PITCH_H / 2 + (ballIsTop ? 7.5 : -7.5), 12, PITCH_H - 12);
+                // 深いクロス局面：逆サイドWGがファーポスト奥へ斜めに飛び込む
+                ty = clamp(PITCH_H / 2 + (ballIsTop ? 7.2 : -7.2), 11, PITCH_H - 11);
+                runSpd = 0.98;
               } else {
-                // 中央ビルドアップ時は逆サイド大外に張ってサイドチェンジの受け口を作る
-                ty = clamp(ballIsTop ? PITCH_H - 8.5 : 8.5, 5, PITCH_H - 5);
+                // 中央・浅いサイド時：逆サイドタッチライン際に広く張り、サイドチェンジの広大な受け口を作る
+                ty = clamp(ballIsTop ? PITCH_H - 6.5 : 6.5, 4.5, PITCH_H - 4.5);
               }
             } else if (isRoleAm(p.role)) {
-              tx = oppGx - dir * 14.5;
-              ty = clamp(PITCH_H / 2 + (ballIsTop ? -3.5 : 3.5), 12, PITCH_H - 12);
+              // サイド攻撃時はCFがニアへ潰れて空けた中央マイナス（カットバック位置）へタイミングよく侵入
+              tx = oppGx - dir * (ballDeepWide ? 12.6 : 15.2);
+              ty = ballDeepWide
+                ? clamp(PITCH_H / 2 + (ballIsTop ? -1.0 : 1.0), 14, PITCH_H - 14)
+                : clamp(PITCH_H / 2 + (ballIsTop ? -3.8 : 3.8), 12, PITCH_H - 12);
+              if (ballDeepWide) runSpd = 0.96;
             } else if (isRoleCm(p.role)) {
               const isNearCm = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              const ballWide = Math.abs(ball.y - PITCH_H / 2) > 14;
-              const nearDepth = teamHasAm ? (ballWide ? 14.5 : 16.5) : (ballWide ? 12.0 : 13.5);
-              const farDepth = teamHasAm ? (ballWide ? 20.5 : 22.0) : (ballWide ? 17.5 : 19.0);
+              // ニア側CMはAM不在ならマイナス折り返しへ侵入、逆側CMはバイタル外（21〜23m）で段差を作り逆展開＆ミドル待機
+              const nearDepth = teamHasAm ? (ballDeepWide ? 16.8 : 17.5) : (ballDeepWide ? 12.4 : 14.5);
+              const farDepth = teamHasAm ? (ballWide ? 22.8 : 23.5) : (ballWide ? 20.5 : 21.5);
               tx = oppGx - dir * (isNearCm ? nearDepth : farDepth);
               ty = ballWide
-                ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -3.5 : 3.5), 14, PITCH_H - 14) : clamp(PITCH_H / 2 + (ballIsTop ? 8.5 : -8.5), 12, PITCH_H - 12))
-                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.62 + (ball.y - PITCH_H / 2) * 0.16, 10, PITCH_H - 10);
+                ? (isNearCm
+                  ? clamp(PITCH_H / 2 + (ballIsTop ? -3.8 : 3.8), 12, PITCH_H - 12)
+                  : clamp(PITCH_H / 2 + (ballIsTop ? 11.5 : -11.5), 9, PITCH_H - 9))
+                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.65 + (ball.y - PITCH_H / 2) * 0.14, 9, PITCH_H - 9);
             } else if (isRoleDm(p.role)) {
-              tx = oppGx - dir * 27.5;
-              ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.25, 14, PITCH_H - 14);
+              // DMはバイタル後方中央でセカンドボール回収＆逆サイドへのスイッチ役
+              tx = oppGx - dir * 28.5;
+              ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.18, 16, PITCH_H - 16);
             } else if (isRoleFb(p.role)) {
-              tx = oppGx - dir * 29.0;
-              ty = clamp(p.anchorY < PITCH_H / 2 ? 7.0 : (PITCH_H - 7.0), 4.5, PITCH_H - 4.5);
+              // 同サイドSBはオーバーラップ／後ろサポートへ押し上げ、逆サイドSBはカウンター警戒でバランス維持
+              const isSameFb = (p.anchorY < PITCH_H / 2) === ballIsTop;
+              tx = oppGx - dir * (isSameFb && ballWide ? 22.5 : 32.5);
+              ty = clamp(p.anchorY < PITCH_H / 2 ? 6.2 : (PITCH_H - 6.2), 4.2, PITCH_H - 4.2);
             } else {
               // CBはハーフウェイ付近へ広めに構えてリスク管理
               tx = oppGx - dir * 48;
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.80, 12, PITCH_H - 12);
             }
-            movePlayerToward(p, tx, ty, 0.89);
+            movePlayerToward(p, tx, ty, runSpd);
           } else if (isAtk && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) && ballXRatio * dir > 0.1) {
-            // 前線サポートラン（WGは幅いっぱいに張り、CF/AMは縦の奥行きを作る）
-            const tx = clamp(p.anchorX + ballXRatio * 23, 10, PITCH_W - 10);
+            // 前線サポートラン（パス飛行中は受け手以外も前向きに動き出して次の展開を作る）
+            const passRunBonus = isPassFlightNow ? 3.5 : 0;
+            const tx = clamp(p.anchorX + ballXRatio * 23 + dir * passRunBonus, 10, PITCH_W - 10);
             const ty = isRoleWideAtk(p.role)
-              ? clamp(p.anchorY < PITCH_H / 2 ? 7.5 : (PITCH_H - 7.5), 4.5, PITCH_H - 4.5)
+              ? clamp(p.anchorY < PITCH_H / 2 ? 6.8 : (PITCH_H - 6.8), 4.5, PITCH_H - 4.5)
               : clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.16, 6, PITCH_H - 6);
-            movePlayerToward(p, tx, ty, 0.82);
+            movePlayerToward(p, tx, ty, isPassFlightNow ? 0.90 : 0.82);
           } else {
             // アンカー + ボール位置連動スライド（攻撃サイドは幅いっぱい、守備CB・特に3バックは中央を締めてチャレンジ＆カバー）
             const shiftX = ballXRatio * 22 * (isAtk ? 0.90 : 0.72);
