@@ -45,7 +45,7 @@ BONE_ALIASES = {
         "spine", "spine1", "abdomen", "lowerback", "waist", "torso", "bip01spine",
     ],
     "Chest": [
-        "spine2", "chest", "upperchest", "spine1", "thorax", "upperback", "bip01spine2", "bip01spine1",
+        "spine3", "spine2", "chest", "upperchest", "spine1", "thorax", "upperback", "bip01spine2", "bip01spine1",
     ],
     "Neck": [
         "neck", "neck1", "cervical", "bip01neck",
@@ -243,9 +243,13 @@ def _compute_source_coord_basis(src_arm, bone_map):
     # Re-orthogonalize up
     up_v = left_v.cross(back_v).normalized()
 
-    # Check if forward (-back_v) aligns with foot toe direction (if feet exist)
+    # Check if forward (-back_v) aligns with foot toe direction (prefer real toe child head over dummy FBX tail)
     if "Foot_L" in bone_map:
-        foot_dir = tail_w("Foot_L") - head_w("Foot_L")
+        sb_fl = src_arm.data.bones[bone_map["Foot_L"]]
+        if sb_fl.children:
+            foot_dir = (mw @ sb_fl.children[0].head_local) - head_w("Foot_L")
+        else:
+            foot_dir = tail_w("Foot_L") - head_w("Foot_L")
         foot_horiz = foot_dir - up_v * foot_dir.dot(up_v)
         if foot_horiz.length > 1e-4 and foot_horiz.dot(-back_v) < -0.25:
             # Inverted facing: flip left & back (keep up)
@@ -271,7 +275,10 @@ def _compute_hips_height_scale(src_arm, tgt_arm, bone_map, r_coord):
     for key in ("Foot_L", "Foot_R", "Shin_L", "Shin_R"):
         if key in bone_map:
             sb = src_arm.data.bones[bone_map[key]]
-            for pt in (sb.head_local, sb.tail_local):
+            pts = [sb.head_local] + [c.head_local for c in sb.children]
+            if not sb.children:
+                pts.append(sb.tail_local)
+            for pt in pts:
                 pz = (r_coord @ (mw @ pt)).z
                 if pz < min_z:
                     min_z = pz
@@ -282,11 +289,28 @@ def _compute_hips_height_scale(src_arm, tgt_arm, bone_map, r_coord):
 
 def _compute_rest_alignments(src_arm, tgt_arm, bone_map, r_coord):
     """
-    For limbs whose rest pose differs (e.g. Mixamo T-pose vs our 34-deg A-pose),
+    For limbs whose rest pose differs (e.g. Mixamo/Rokoko T-pose vs our 34-deg A-pose),
     compute shortest-arc alignment rotation Q_align that rotates target rest direction
     onto source rest direction in canonical space.
+    Uses anatomical joint-to-child-joint vectors so rigs with arbitrary/inverted FBX bone
+    tails (such as Rokoko Studio exports) align accurately.
     """
-    mw_rot = src_arm.matrix_world.to_3x3()
+    mw = src_arm.matrix_world
+    mw_rot = mw.to_3x3()
+    anatomical_child = {
+        "UpperArm_L": "ForeArm_L",
+        "ForeArm_L":  "Hand_L",
+        "UpperArm_R": "ForeArm_R",
+        "ForeArm_R":  "Hand_R",
+        "Thigh_L":    "Shin_L",
+        "Shin_L":     "Foot_L",
+        "Thigh_R":    "Shin_R",
+        "Shin_R":     "Foot_R",
+    }
+    anatomical_parent = {
+        "Hand_L": "ForeArm_L",
+        "Hand_R": "ForeArm_R",
+    }
     alignments = {}
     for tb in TARGET_BONE_ORDER:
         if tb not in ALIGN_REST_BONES or tb not in bone_map:
@@ -294,7 +318,21 @@ def _compute_rest_alignments(src_arm, tgt_arm, bone_map, r_coord):
             continue
         sb = src_arm.data.bones[bone_map[tb]]
         tb_bone = tgt_arm.data.bones[tb]
-        src_dir = (r_coord @ (mw_rot @ (sb.tail_local - sb.head_local)))
+        child_tb = anatomical_child.get(tb)
+        if child_tb and child_tb in bone_map:
+            cb = src_arm.data.bones[bone_map[child_tb]]
+            src_dir = r_coord @ ((mw @ cb.head_local) - (mw @ sb.head_local))
+        elif tb in anatomical_parent and sb.children:
+            avg_ch = Vector((0.0, 0.0, 0.0))
+            for ch in sb.children:
+                avg_ch += (mw @ ch.head_local)
+            avg_ch /= len(sb.children)
+            src_dir = r_coord @ (avg_ch - (mw @ sb.head_local))
+        elif tb in anatomical_parent and anatomical_parent[tb] in bone_map:
+            pb = src_arm.data.bones[bone_map[anatomical_parent[tb]]]
+            src_dir = r_coord @ ((mw @ sb.head_local) - (mw @ pb.head_local))
+        else:
+            src_dir = (r_coord @ (mw_rot @ (sb.tail_local - sb.head_local)))
         tgt_dir = (tb_bone.tail_local - tb_bone.head_local)
         if src_dir.length < 1e-5 or tgt_dir.length < 1e-5:
             alignments[tb] = Matrix.Identity(3)
@@ -319,7 +357,10 @@ def _mirror_target_frame_rotations(frame_world_rots, frame_hips_delta):
     return mir_rots, mir_hips
 
 
-def _bake_world_frames_to_action(tgt_arm, clip_name, world_frames, tgt_rest_mats, ground_clamp=True, cyclic_blend=False):
+def _bake_world_frames_to_action(
+    tgt_arm, clip_name, world_frames, tgt_rest_mats,
+    ground_clamp=True, ground_snap=False, cyclic_blend=False,
+):
     """
     Applies target canonical world rotations hierarchically (Hips -> children) to tgt_arm,
     enforcing quaternion continuity and optional ground-clamp & cyclic loop smoothing,
@@ -386,14 +427,14 @@ def _bake_world_frames_to_action(tgt_arm, clip_name, world_frames, tgt_rest_mats
         pb_hips = tgt_arm.pose.bones["Hips"]
         pb_hips.location = hips_rest_mat.transposed() @ hips_delta_world
 
-        if ground_clamp:
+        if ground_clamp or ground_snap:
             bpy.context.view_layer.update()
             min_foot_z = 999.0
             for fn in ("Foot_L", "Foot_R"):
                 pbf = tgt_arm.pose.bones.get(fn)
                 if pbf:
                     min_foot_z = min(min_foot_z, pbf.head.z - 0.032, pbf.tail.z - 0.008)
-            if min_foot_z < 0.0:
+            if min_foot_z < 900.0 and (ground_snap or min_foot_z < 0.0):
                 corr_z = -min_foot_z
                 adj_delta = hips_delta_world + Vector((0.0, 0.0, corr_z))
                 pb_hips.location = hips_rest_mat.transposed() @ adj_delta
@@ -429,6 +470,7 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
     cfg = cfg or {}
     in_place = cfg.get("in_place", "xy")  # "xy", "y", or "none"
     ground_clamp = cfg.get("ground_clamp", True)
+    ground_snap = cfg.get("ground_snap", False)
     cyclic_blend = cfg.get("loop", False)
     speed_scale = float(cfg.get("speed_scale", 1.0))
     source_fps = float(cfg.get("source_fps", 30.0))
@@ -449,9 +491,7 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
             )
 
         r_coord = _compute_source_coord_basis(src_arm, bone_map)
-        if abs(yaw_offset_deg) > 1e-4:
-            r_yaw = Matrix.Rotation(math.radians(yaw_offset_deg), 3, "Z")
-            r_coord = r_yaw @ r_coord
+        r_yaw = Matrix.Rotation(math.radians(yaw_offset_deg), 3, "Z") if abs(yaw_offset_deg) > 1e-4 else None
 
         pos_scale, src_hips_rest_c = _compute_hips_height_scale(src_arm, tgt_arm, bone_map, r_coord)
         rest_aligns = _compute_rest_alignments(src_arm, tgt_arm, bone_map, r_coord)
@@ -503,11 +543,16 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
                 pb_src = src_arm.pose.bones[sb_name]
                 r_src_pose = src_mw_rot @ pb_src.matrix.to_3x3()
                 delta_src_world = r_coord @ (r_src_pose @ src_rest_inv[tb]) @ r_coord.transposed()
-                frame_rots[tb] = delta_src_world @ rest_aligns[tb] @ tgt_rest_mats[tb]
+                rot_w = delta_src_world @ rest_aligns[tb] @ tgt_rest_mats[tb]
+                if r_yaw is not None:
+                    rot_w = r_yaw @ rot_w
+                frame_rots[tb] = rot_w
 
             pb_hips_src = src_arm.pose.bones[bone_map["Hips"]]
             hips_w = r_coord @ (src_mw @ pb_hips_src.matrix.translation)
             hips_delta = (hips_w - src_hips_rest_c) * pos_scale
+            if r_yaw is not None:
+                hips_delta = r_yaw @ hips_delta
             raw_frames.append(frame_rots)
             raw_hips.append(hips_delta)
 
@@ -542,7 +587,7 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
         # (handled automatically as None -> identity basis in _bake_world_frames_to_action)
         _bake_world_frames_to_action(
             tgt_arm, clip_name, world_frames, tgt_rest_mats,
-            ground_clamp=ground_clamp, cyclic_blend=cyclic_blend,
+            ground_clamp=ground_clamp, ground_snap=ground_snap, cyclic_blend=cyclic_blend,
         )
         created_clips.append(clip_name)
 
@@ -556,7 +601,7 @@ def retarget_mocap_file(tgt_arm, filepath, clip_name, cfg=None, target_fps=24):
                 mir_frames.append((m_rots_full, m_hd))
             _bake_world_frames_to_action(
                 tgt_arm, mirror_to, mir_frames, tgt_rest_mats,
-                ground_clamp=ground_clamp, cyclic_blend=cyclic_blend,
+                ground_clamp=ground_clamp, ground_snap=ground_snap, cyclic_blend=cyclic_blend,
             )
             created_clips.append(mirror_to)
 

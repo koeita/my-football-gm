@@ -669,28 +669,27 @@
           bonesByName.Hand_R.getWorldPosition(vR);
           ballMesh.position.set((vL.x + vR.x) * 0.5, (vL.y + vR.y) * 0.5 + 0.015, (vL.z + vR.z) * 0.5 + 0.015);
         } else if (curClipName === 'double_touch') {
-          let lx = 0, lz = 0.16;
-          if (p < 0.38) {
-            const u = p / 0.38, s = u * u * (3 - 2 * u);
-            lx = -0.048 + 0.138 * s;
-            lz = 0.155 + 0.025 * s;
-          } else if (p < 0.76) {
-            const u = (p - 0.38) / 0.38, s = u * u * (3 - 2 * u);
-            lx = 0.090 - 0.028 * s;
-            lz = 0.180 + 0.145 * s;
+          let lx = 0, lz = 0.15;
+          if (p < 0.32) {
+            const u = p / 0.32, s = u * u * (3 - 2 * u);
+            lx = -0.04 + 0.05 * s;
+            lz = 0.14 + 0.02 * s;
+          } else if (p < 0.68) {
+            const u = (p - 0.32) / 0.36, s = u * u * (3 - 2 * u);
+            lx = 0.01 + 0.11 * s;
+            lz = 0.16 + 0.03 * s;
           } else {
-            const u = (p - 0.76) / 0.24;
-            lx = 0.062;
-            lz = 0.325 + 0.18 * u;
+            const u = (p - 0.68) / 0.32, s = u * u * (3 - 2 * u);
+            lx = 0.12 - 0.03 * s;
+            lz = 0.19 + 0.20 * s;
           }
           ballMesh.position.set(lx, 0.044, lz);
         } else if (curClipName === 'scissors') {
-          if (p < 0.72) {
-            ballMesh.position.set(0.0, 0.044, 0.165);
+          if (p < 0.66) {
+            ballMesh.position.set(-0.01, 0.044, 0.16);
           } else {
-            const u = (p - 0.72) / 0.28;
-            const s = u * u * (3 - 2 * u);
-            ballMesh.position.set(-0.08 * s, 0.044, 0.165 + 0.26 * s);
+            const u = (p - 0.66) / 0.34, s = u * u * (3 - 2 * u);
+            ballMesh.position.set(-0.01 - 0.07 * s, 0.044, 0.16 + 0.24 * s);
           }
         } else if (curClipName === 'header' || curClipName === 'header_stand') {
           const baseH = curClipName === 'header' ? 0.54 : 0.44;

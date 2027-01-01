@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2030';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2100';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -7252,9 +7252,9 @@ const Stadium3DViewer = (() => {
             } else if (act === 'volley') {
               clipName = 'volley'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'double_touch') {
-              clipName = 'double_touch'; clipSpeed = 1.28; clipFade = 0.06; loopOnce = true;
+              clipName = 'double_touch'; clipSpeed = 1.08; clipFade = 0.06; loopOnce = true;
             } else if (act === 'scissors' || act === 'feint') {
-              clipName = 'scissors'; clipSpeed = 1.30; clipFade = 0.06; loopOnce = true;
+              clipName = 'scissors'; clipSpeed = 1.24; clipFade = 0.06; loopOnce = true;
             } else if (act === 'trap') {
               if (n.isGk) {
                 clipName = (ballCurYNow < b.y + 0.22 && hasClip('gk_scoop'))
@@ -7744,7 +7744,7 @@ const Stadium3DViewer = (() => {
               db.z += (spotZ - db.z) * settlePull;
             } else if (hAct === 'double_touch') {
               // ダブルタッチ（ラ・クロケータ）：新18fクリップのフェーズ(0..0.38右足横運び -> 0.38..0.76左足前方押し出し -> 0.76..1.0抜き去り)へ1:1同期
-              const dtP = Math.min(1, (hNode._kickElapsed || 0) / 0.56);
+              const dtP = Math.min(1, (hNode._kickElapsed || 0) / 0.46);
               if (dtP < 0.76) {
                 let latDt = 0;
                 let aheadDt = 0.165 * ps;

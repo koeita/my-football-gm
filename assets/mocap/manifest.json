@@ -135,6 +135,32 @@
       "speed_scale": 1.35,
       "source_fps": 30
     },
+    "double_touch": {
+      "file": "double_touch.fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.65,
+      "ground_clamp": true,
+      "ground_snap": true,
+      "yaw_offset_deg": 14.0,
+      "start_frame": 19,
+      "end_frame": 45,
+      "speed_scale": 1.35,
+      "source_fps": 30
+    },
+    "scissors": {
+      "file": "scissors.fbx",
+      "loop": false,
+      "in_place": "y",
+      "lateral_scale": 0.35,
+      "ground_clamp": true,
+      "ground_snap": true,
+      "yaw_offset_deg": 21.0,
+      "start_frame": 27,
+      "end_frame": 62,
+      "speed_scale": 1.45,
+      "source_fps": 30
+    },
     "trap": {
       "file": "_pack_raw/receive soccerball.fbx",
       "loop": false,
