@@ -4746,7 +4746,7 @@ const Stadium3DViewer = (() => {
         const hBlend = fxBall > 0.5
           ? Math.max(0, Math.min(1, (fxBall - 0.78) / 0.22))
           : Math.max(0, Math.min(1, (0.22 - fxBall) / 0.22));
-        const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.5368));
+        const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.4343));
         bzH = bzH * (1 + (barRatio - 1) * hBlend);
       }
       match3d.scriptBallX = bw.x;
@@ -5929,15 +5929,15 @@ const Stadium3DViewer = (() => {
             hopY = -0.052 * spW;
           } else if (act === 'throw_hold') {
             n._kickElapsed = 0;
-            targetPitch = -0.08;
-            targetTorsoPitch = -0.18;
-            targetLeftArm = -2.65;
-            targetRightArm = -2.65;
-            targetLeftArmZ = -0.12;
-            targetRightArmZ = 0.12;
-            targetLeftElbow = -1.08;
-            targetRightElbow = -1.08;
-            hopY = 0.01;
+            targetPitch = -0.06;
+            targetTorsoPitch = -0.14;
+            targetLeftArm = -2.72;
+            targetRightArm = -2.72;
+            targetLeftArmZ = 0.14;
+            targetRightArmZ = -0.14;
+            targetLeftElbow = -0.92;
+            targetRightElbow = -0.92;
+            hopY = 0.005;
           } else if (act === 'throw') {
             n._kickElapsed = 0;
             targetPitch = 0.10;
@@ -6864,10 +6864,24 @@ const Stadium3DViewer = (() => {
         }
       }
 
-      // 3Dボール最終更新＋完全連続ワープ防止ブレンド（保持↔飛行・受取・GKキャッチの瞬間移動をゼロ化）
+      // 3Dボール最終更新（スローイン両手ロック＋トラップ重力落下＋物理飛行の完全連続描画）
       if (match3d.scriptActive && match3d.ballMesh && match3d.ballShadow) {
+        let throwHoldNode = null;
+        if (!isGoalCelebration) {
+          const checkThrowLists = [match3d.homeNodes, match3d.awayNodes];
+          for (let li = 0; li < checkThrowLists.length && !throwHoldNode; li++) {
+            const arr = checkThrowLists[li];
+            for (let ni = 0; ni < arr.length; ni++) {
+              const nd = arr[ni];
+              if (nd && nd.group && nd.group.visible && nd.scriptAct === 'throw_hold') {
+                throwHoldNode = nd;
+                break;
+              }
+            }
+          }
+        }
         const hNode = (match3d.scriptBallHeld && !isGoalCelebration) ? (activeHolderNode || rawActiveNode) : null;
-        const useHeldBall = Boolean(hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw');
+        const useHeldBall = Boolean(!throwHoldNode && hNode && hNode.group && hNode.group.visible && hNode.scriptAct !== 'throw_hold' && hNode.scriptAct !== 'throw');
         let tgtX = (typeof match3d.scriptBallX === 'number') ? match3d.scriptBallX : (match3d.ballCurX || 0);
         let tgtZ = (typeof match3d.scriptBallZ === 'number') ? match3d.scriptBallZ : (match3d.ballCurZ || 0);
         let tgtH = Math.max(0, Number(match3d.scriptBallHeight) || 0);
@@ -6878,7 +6892,30 @@ const Stadium3DViewer = (() => {
         let shadowScale = Math.max(0.28, 1.0 - tgtH * 0.44);
         let shadowOp = Math.max(0.14, 0.62 - tgtH * 0.28);
 
-        if (useHeldBall) {
+        if (throwHoldNode) {
+          // スローイン構え中：投げ手の左右の手メッシュのワールド座標中点へボールを1ミリもズレず完全ロック
+          match3d._dribBall = null;
+          throwHoldNode.group.updateMatrixWorld(true);
+          const vL = match3d._tmpHandL || (match3d._tmpHandL = new THREE.Vector3());
+          const vR = match3d._tmpHandR || (match3d._tmpHandR = new THREE.Vector3());
+          const hYawT = throwHoldNode.yaw || 0;
+          const fX = Math.sin(hYawT), fZ = Math.cos(hYawT);
+          if (Array.isArray(throwHoldNode.handMeshes) && throwHoldNode.handMeshes.length >= 2) {
+            throwHoldNode.handMeshes[0].getWorldPosition(vL);
+            throwHoldNode.handMeshes[1].getWorldPosition(vR);
+            tgtX = (vL.x + vR.x) * 0.5 + fX * 0.014;
+            tgtY = Math.max(b.y + 0.26, (vL.y + vR.y) * 0.5 + 0.018);
+            tgtZ = (vL.z + vR.z) * 0.5 + fZ * 0.014;
+          } else {
+            tgtX = throwHoldNode.group.position.x + fX * 0.03;
+            tgtY = b.y + 0.36;
+            tgtZ = throwHoldNode.group.position.z + fZ * 0.03;
+          }
+          const hAbove = Math.max(0, tgtY - (b.y + 0.044));
+          rollVx = 0; rollVz = 0; rollSpin = 0;
+          shadowScale = Math.max(0.45, 1.0 - hAbove * 0.44);
+          shadowOp = Math.max(0.22, 0.56 - hAbove * 0.28);
+        } else if (useHeldBall) {
           const hYaw = hNode.yaw || 0;
           const fwdX = Math.sin(hYaw), fwdZ = Math.cos(hYaw);
           const leftX = Math.cos(hYaw), leftZ = -Math.sin(hYaw);
@@ -6934,16 +6971,20 @@ const Stadium3DViewer = (() => {
               initVx += (inVx / inSpd) * capCarry * 0.65;
               initVz += (inVz / inSpd) * capCarry * 0.65;
             }
-            const bx0 = initDist < (0.56 * ps) ? curVisX : (baseX + fwdX * (0.17 * ps) + leftX * desiredLat);
-            const bz0 = initDist < (0.56 * ps) ? curVisZ : (baseZ + fwdZ * (0.17 * ps) + leftZ * desiredLat);
+            const curVisY0 = (typeof match3d._visBallY === 'number') ? match3d._visBallY : (b.y + 0.044);
+            const initAirH = Math.max(0, Math.min(0.42, curVisY0 - (b.y + 0.044)));
+            const bx0 = initDist < (0.92 * ps) ? curVisX : (baseX + fwdX * (0.17 * ps) + leftX * desiredLat);
+            const bz0 = initDist < (0.92 * ps) ? curVisZ : (baseZ + fwdZ * (0.17 * ps) + leftZ * desiredLat);
             match3d._dribBall = {
               holder: hNode,
               x: bx0,
               z: bz0,
+              h: initAirH,
+              vy: initAirH > 0.025 ? 0.10 : 0,
               vx: initVx,
               vz: initVz,
               touchCd: isBackReceive ? 0.20 : 0.12,
-              bounceT: inSpd > 1.2 ? 0.10 : 0,
+              bounceT: (initAirH <= 0.025 && inSpd > 1.2) ? 0.10 : 0,
               spinBoost: inSpd > 0.8 ? 0.16 : 0,
               turnTimer: isBackReceive ? (isTightTurn ? 0.36 : 0.28) : 0,
               turnNeedExit: isTightTurn,
@@ -7191,12 +7232,24 @@ const Stadium3DViewer = (() => {
 
             db.x = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, db.x));
             db.z = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, db.z));
-            const bounceY = db.bounceT > 0 ? Math.sin((db.bounceT / 0.22) * Math.PI) * (0.010 + normSp * 0.010) : 0;
+            // 空中トラップ後の自然な重力落下＆小バウンド（gWorld = 9.8 * 0.178 ≒ 1.744）
+            if ((db.h || 0) > 0.001 || Math.abs(db.vy || 0) > 0.001) {
+              const gWorld = 9.8 * 0.178;
+              db.vy = (db.vy || 0) - gWorld * safeDt;
+              db.h = (db.h || 0) + db.vy * safeDt;
+              if (db.h <= 0) {
+                db.h = 0;
+                const impV = Math.abs(db.vy);
+                db.vy = impV > 0.24 ? (impV * 0.38) : 0;
+              }
+            }
+            const airDropH = Math.max(0, db.h || 0);
+            const bounceY = airDropH > 0.002 ? airDropH : (db.bounceT > 0 ? Math.sin((db.bounceT / 0.22) * Math.PI) * (0.008 + normSp * 0.008) : 0);
             tgtX = db.x; tgtZ = db.z;
             tgtY = b.y + 0.044 + bounceY;
             rollVx = db.vx || 0; rollVz = db.vz || 0; rollSpin = 0;
-            shadowScale = Math.max(0.75, 1.0 - bounceY * 2.5);
-            shadowOp = 0.56;
+            shadowScale = Math.max(0.45, 1.0 - bounceY * 0.55);
+            shadowOp = Math.max(0.24, 0.58 - bounceY * 0.35);
           }
         } else if (match3d._dribBall) {
           match3d._dribBall = null;
@@ -7210,26 +7263,28 @@ const Stadium3DViewer = (() => {
         const curVisZ = (typeof match3d._visBallZ === 'number') ? match3d._visBallZ : tgtZ;
         const tgtJump = Math.hypot(tgtX - prevTgtX, tgtZ - prevTgtZ);
         const visGap = Math.hypot(tgtX - curVisX, tgtZ - curVisZ);
-        const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (useHeldBall && match3d._prevBallHolder !== hNode);
+        const isBallLockedToHand = Boolean(throwHoldNode);
+        const modeChanged = (match3d._prevBallHeld !== useHeldBall) || (match3d._prevBallThrowHold !== isBallLockedToHand) || (useHeldBall && match3d._prevBallHolder !== hNode);
 
         const jumpThresh = useHeldBall ? 0.28 : 0.92;
-        if (match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
+        if (isBallLockedToHand || match3d.scriptBallTeleport || tgtJump > 2.6 || visGap > 2.8) {
+          // スローイン両手保持中・テレポート時は一切オフセットを残さず即座に正確な座標へ一致
           match3d._ballBlendOffX = 0;
           match3d._ballBlendOffY = 0;
           match3d._ballBlendOffZ = 0;
           match3d.scriptBallTeleport = false;
         } else if (modeChanged || tgtJump > jumpThresh) {
           match3d._ballBlendOffX = curVisX - tgtX;
-          // 飛行・バウンド中はY高さにブレンド遅れを混ぜず、物理のシャープなV字接地を100%忠実に描画
-          match3d._ballBlendOffY = useHeldBall ? (curVisY - tgtY) : 0;
+          // 反重力のフワ浮き着地を完全廃止（空中トラップは _dribBall の重力物理で自然落下、飛行は厳密解析解）
+          match3d._ballBlendOffY = 0;
           match3d._ballBlendOffZ = curVisZ - tgtZ;
         }
 
-        const isJustReleased = Boolean(!useHeldBall && match3d._prevBallHeld);
-        const decayRate = isJustReleased ? 48.0 : (useHeldBall ? 16.0 : 34.0);
+        const isJustReleased = Boolean(!useHeldBall && (match3d._prevBallHeld || match3d._prevBallThrowHold));
+        const decayRate = isJustReleased ? 54.0 : (useHeldBall ? 22.0 : 36.0);
         const offDecay = Math.exp(-decayRate * safeDt);
         match3d._ballBlendOffX = (match3d._ballBlendOffX || 0) * offDecay;
-        match3d._ballBlendOffY = useHeldBall ? ((match3d._ballBlendOffY || 0) * offDecay) : 0;
+        match3d._ballBlendOffY = 0;
         match3d._ballBlendOffZ = (match3d._ballBlendOffZ || 0) * offDecay;
         if (Math.abs(match3d._ballBlendOffX) < 0.001) match3d._ballBlendOffX = 0;
         if (Math.abs(match3d._ballBlendOffY) < 0.001) match3d._ballBlendOffY = 0;
@@ -7244,6 +7299,7 @@ const Stadium3DViewer = (() => {
         match3d._prevTgtBallX = tgtX;
         match3d._prevTgtBallZ = tgtZ;
         match3d._prevBallHeld = useHeldBall;
+        match3d._prevBallThrowHold = isBallLockedToHand;
         match3d._prevBallHolder = hNode || null;
 
         match3d.ballCurX = visX;

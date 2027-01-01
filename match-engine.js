@@ -15069,7 +15069,7 @@ function playSimPitchMatchOn3d(options = {}) {
               const rby = Math.max(-5, Math.min(105, (jf.ball[1] / pitchH) * 100));
               reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
               reusableVf.ball.y = isSh ? (100 - rby) : rby;
-              reusableVf.ball.z = Math.min(1.25, Math.max(0, Number(jf.ball[2]) || 0) * 0.22);
+              reusableVf.ball.z = Math.min(1.25, Math.max(0, Number(jf.ball[2]) || 0) * 0.178);
               if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
               reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
               reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
@@ -15377,22 +15377,20 @@ function playSimPitchMatchOn3d(options = {}) {
             // 途中のブロック・トラップ等で終端高さが物理軌道から逸れた時だけ緩やかに終端整合
             const endErr = z1 - predEnd;
             rawBz = Math.max(0, Math.abs(endErr) > 0.14 ? (predNow + endErr * u) : predNow);
-          } else if (isKickReleaseStep && (z0 > 0.004 || z1 > 0.004)) {
-            // 蹴り出し直後の0.2秒間：発射初速から放物線 (z0 + vz*tau - 0.5*g*tau^2) を厳密評価
+          } else if (isKickReleaseStep && ballStepDist > 0.25 && (z0 > 0.004 || z1 > 0.004)) {
+            // 蹴り出し・投げ出し直後の0.2秒間のみ、発射初速の放物線 (z0 + vz*tau - 0.5*g*tau^2) を評価
             const vzLaunch = (z1 - z0 + 0.5 * 9.8 * dtStep * dtStep) / dtStep;
             rawBz = evalExactZ(z0, vzLaunch, tau);
-          } else if (z0 > 0.004 || z1 > 0.004) {
-            const vzEst = (z1 - z0 + 0.5 * 9.8 * dtStep * dtStep) / dtStep;
-            rawBz = evalExactZ(z0, vzEst, tau);
           } else {
-            rawBz = 0;
+            // 保持中・セットプレー待機・拾い上げ区間は偽放物線を絶対に足さず線形遷移
+            rawBz = Math.max(0, z0 + (z1 - z0) * u);
           }
         }
         const rawBx = Math.max(-6, Math.min(106, (interpX / pitchW) * 100));
         const rawBy = Math.max(-5, Math.min(105, (interpY / pitchH) * 100));
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-        reusableVf.ball.z = Math.min(2.15, rawBz * 0.22);
+        reusableVf.ball.z = Math.min(1.85, rawBz * 0.178);
         reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !isKickReleaseStep);
         reusableVf.ball.isTeleport = isBallTeleport;
         reusableVf.ball.touchId = curFrame.touchId || null;

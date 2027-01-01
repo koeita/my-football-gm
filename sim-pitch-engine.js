@@ -438,6 +438,19 @@
       return { z, vz, bounces };
     }
 
+    function makeBallFrameArr(allowAirVz = true) {
+      const hasSpin = Math.abs(ball.spin || 0) > 0.1;
+      const isFreeAir = allowAirVz && (!ball.holderId) && (ball.inFlight || ball.z > 0.005 || Math.abs(ball.vz || 0) > 0.05);
+      if (isFreeAir) {
+        return [ball.x, ball.y, ball.z, hasSpin ? Number(ball.spin.toFixed(2)) : 0, Number((ball.vz || 0).toFixed(2))];
+      }
+      return hasSpin ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))] : [ball.x, ball.y, ball.z];
+    }
+
+    function makePlayersFrameArr() {
+      return allPlayers.map(p => (p.faceX != null && p.faceY != null) ? [p.x, p.y, p.act, p.faceX, p.faceY] : [p.x, p.y, p.act]);
+    }
+
     function calcAirLoftZ(dist, horizSpeed, targetZ = 1.55) {
       const avgHoriz = Math.max(10, horizSpeed * 0.92);
       const tFlight = clamp(dist / avgHoriz, 0.50, 1.35);
@@ -535,16 +548,21 @@
     }
 
     function throwBallTo(p, tx, ty, speed, loftZ = 1.15) {
-      ball.z = 1.85;
-      // 投げ手はライン外に立ったまま、ボールはライン際からピッチ内へ離れるよう初期補正
-      if (ball.y <= 0.15) ball.y = 0.2;
-      else if (ball.y >= PITCH_H - 0.15) ball.y = PITCH_H - 0.2;
-      const dx = tx - ball.x;
-      const dy = ty - ball.y;
+      // 投げ手の頭上両手位置からワープなしで自然にピッチ内へリリース
+      const rawDx = tx - p.x;
+      const rawDy = ty - p.y;
       const spread = (100 - p.ovr) * 0.0008;
-      const angle = Math.atan2(dy, dx) + (rng() - 0.5) * spread;
-      ball.vx = Math.cos(angle) * speed;
-      ball.vy = Math.sin(angle) * speed;
+      const angle = Math.atan2(rawDy, rawDx) + (rng() - 0.5) * spread;
+      const dirX = Math.cos(angle);
+      const dirY = Math.sin(angle);
+      ball.x = p.x + dirX * 0.24;
+      ball.y = p.y + dirY * 0.24;
+      ball.z = 1.82;
+      ball.vx = dirX * speed;
+      ball.vy = dirY * speed;
+      // ライン外から確実にピッチ内へ戻る内向き初速を保証（即アウト再発防止）
+      if (ball.y <= 0.05 && ball.vy < 2.6) ball.vy = 2.6;
+      else if (ball.y >= PITCH_H - 0.05 && ball.vy > -2.6) ball.vy = -2.6;
       ball.vz = loftZ;
       ball.spin = 0;
       ball.holderId = null;
@@ -1265,9 +1283,9 @@
           frames.push({
             t: timeSec,
             min: minute,
-            ball: [ball.x, ball.y, ball.z],
+            ball: makeBallFrameArr(true),
             holderId: null,
-            p: allPlayers.map(p => [p.x, p.y, p.act])
+            p: makePlayersFrameArr()
           });
         }
         if (outOfBoundsState.ticks >= outOfBoundsState.maxTicks) {
@@ -1386,15 +1404,20 @@
                 movePlayerToward(p, setPieceState.x, setPieceState.y, 1.18, setPieceState.type === 'corner');
               }
             } else if (isThrowIn && setPieceState.arrivedTicks > 0) {
-              // スローイン：タッチラインの外側で両手でボールを頭上に掲げて構える
-              p.vx *= 0.3;
-              p.vy *= 0.3;
+              // スローイン：タッチライン外側の定位置にピタッと立ち、両手で頭上にボールを保持
+              p.x += (setPieceState.x - p.x) * 0.55;
+              p.y += (setPieceState.y - p.y) * 0.55;
+              p.vx *= 0.25;
+              p.vy *= 0.25;
               p.faceX = 0;
               p.faceY = setPieceState.y < PITCH_H / 2 ? 1 : -1;
               p.act = 'throw_hold';
-              ball.z = 1.85;
+              ball.x = p.x;
+              ball.y = p.y;
+              ball.z = 1.82;
+              ball.holderId = p.id;
             } else {
-              movePlayerToward(p, setPieceState.x, setPieceState.y, 1.12, isThrowIn);
+              movePlayerToward(p, setPieceState.x, setPieceState.y, 1.18, isThrowIn);
             }
           } else if (p.isGk) {
             const pIsHome = p.side === 'home';
@@ -1536,7 +1559,7 @@
         const checkY = isSetPieceWithPause && setPieceState.arrivedTicks === 0 ? runupY : setPieceState.y;
         const takerDist = taker ? dist2(taker.x, taker.y, checkX, checkY) : 0;
         const takerBallDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
-        const arriveThresh = setPieceState.type === 'corner' ? 1.15 : (isThrowIn || isGoalKick ? 1.8 : 2.0);
+        const arriveThresh = isThrowIn ? 0.55 : (setPieceState.type === 'corner' ? 1.15 : (isGoalKick ? 1.8 : 2.0));
         if ((isSetPieceWithPause || isThrowIn || isGoalKick) && (setPieceState.arrivedTicks > 0 || takerDist <= arriveThresh)) {
           setPieceState.arrivedTicks += 1;
         }
@@ -1652,6 +1675,11 @@
                 if (sc > bestScore) { bestScore = sc; targetMate = m; }
               }
               if (targetMate) {
+                // 万一maxWaitTicks超過で未到着のまま発射する場合も手元からズレないよう最終位置揃え
+                if (dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) > 0.8) {
+                  taker.x = setPieceState.x;
+                  taker.y = setPieceState.y;
+                }
                 const pd = dist2(taker.x, taker.y, targetMate.x, targetMate.y);
                 throwBallTo(taker, targetMate.x, targetMate.y, clamp(9.0 + pd * 0.28, 9.5, 14.5), 0.95 + Math.min(0.65, pd * 0.04));
                 stats[spSide].passes += 1;
@@ -1667,9 +1695,9 @@
           frames.push({
             t: timeSec,
             min: minute,
-            ball: [ball.x, ball.y, ball.z],
+            ball: makeBallFrameArr(!setPieceState),
             holderId: ball.holderId,
-            p: allPlayers.map(p => [p.x, p.y, p.act])
+            p: makePlayersFrameArr()
           });
         }
         continue;
@@ -2025,9 +2053,9 @@
             frames.push({
               t: timeSec,
               min: minute,
-              ball: [ball.x, ball.y, ball.z],
+              ball: makeBallFrameArr(true),
               holderId: null,
-              p: allPlayers.map(p => [p.x, p.y, p.act])
+              p: makePlayersFrameArr()
             });
           }
           continue;
@@ -2128,9 +2156,9 @@
                 frames.push({
                   t: timeSec,
                   min: minute,
-                  ball: [ball.x, ball.y, ball.z],
+                  ball: makeBallFrameArr(true),
                   holderId: null,
-                  p: allPlayers.map(p => [p.x, p.y, p.act])
+                  p: makePlayersFrameArr()
                 });
               }
               continue;
@@ -2267,9 +2295,9 @@
             frames.push({
               t: timeSec,
               min: minute,
-              ball: [ball.x, ball.y, ball.z],
+              ball: makeBallFrameArr(true),
               holderId: null,
-              p: allPlayers.map(p => [p.x, p.y, p.act])
+              p: makePlayersFrameArr()
             });
           }
           continue;
@@ -2314,9 +2342,9 @@
           frames.push({
             t: timeSec,
             min: minute,
-            ball: [ball.x, ball.y, ball.z],
+            ball: makeBallFrameArr(true),
             holderId: null,
-            p: allPlayers.map(p => [p.x, p.y, p.act])
+            p: makePlayersFrameArr()
           });
         }
         continue;
@@ -2579,7 +2607,7 @@
             if (hitZ > maxZ) continue;
             const intBonus = (!p.isGk && p.side !== ball.lastTouchSide) ? clamp((Number(p.skillMods && p.skillMods.interceptBonus) || 0) * 2.2, 0, 0.22) : 0;
             const airDefBonus = (isAerialCross && !p.isGk && p.side !== ball.lastTouchSide) ? clamp((Number(p.skillMods && p.skillMods.aerialDefBonus) || 0) * 2.2, 0, 0.22) : 0;
-            const reach = (isGkNonShot ? 1.65 : (isAerialCross ? 1.48 : (isMateThrow ? 1.52 : 1.38))) + intBonus + airDefBonus;
+            const reach = (isGkNonShot ? 1.35 : (isAerialCross ? 1.22 : (isMateThrow ? 1.20 : 1.05))) + intBonus + airDefBonus;
             if (seg.dist < reach && seg.dist < bestD) {
               bestD = seg.dist;
               taker = p;
@@ -2589,22 +2617,23 @@
           if (taker && bestHit) {
             const oppGx = taker.side === 'home' ? PITCH_W : 0;
             const inOppBox = Math.abs(oppGx - taker.x) < 16.5 && Math.abs(taker.y - PITCH_H / 2) < 15.5;
-            // 接触位置の厳密一致ヘルパー：選手が接触点へ一歩踏み込み、ボールも体直前へ揃えて「当たった感」を保証
+            // 接触位置の自然一致ヘルパー：ボールを磁石のように選手へ吸い寄せず、選手側が実際のボール接触点へ踏み込んでその高さで受ける
             const snapContactToTaker = (targetZ) => {
               const cdx = bestHit.x - taker.x;
               const cdy = bestHit.y - taker.y;
               const cd = Math.hypot(cdx, cdy);
-              if (cd > 0.24) {
-                const step = Math.min(1.05, cd - 0.20);
+              if (cd > 0.20) {
+                const step = Math.min(1.12, cd - 0.16);
                 taker.x = clamp(taker.x + (cdx / cd) * step, 1.5, PITCH_W - 1.5);
                 taker.y = clamp(taker.y + (cdy / cd) * step, 1.5, PITCH_H - 1.5);
               }
               const fdx = bestHit.x - taker.x;
               const fdy = bestHit.y - taker.y;
               const fd = Math.hypot(fdx, fdy);
-              if (fd > 0.26) {
-                ball.x = taker.x + (fdx / fd) * 0.22;
-                ball.y = taker.y + (fdy / fd) * 0.22;
+              // ボール座標は原則 bestHit を維持（1.12m超の例外ケースのみ緩やかに寄せる）
+              if (fd > 0.55) {
+                ball.x = taker.x + (fdx / fd) * 0.42;
+                ball.y = taker.y + (fdy / fd) * 0.42;
               } else {
                 ball.x = bestHit.x;
                 ball.y = bestHit.y;
@@ -2769,7 +2798,8 @@
                 taker.receivePlan = 'settle';
                 taker.minHoldTicks = 2 + Math.floor(rng() * 3); // 奪取後も0.4〜0.8秒落ち着いて展開
               }
-              snapContactToTaker(taker.isGk ? clamp(bestHit.z, 0.55, 1.65) : 0);
+              // 通常トラップ時は空中高さを0へ瞬間ワープさせず、実際の接触高度(bestHit.z)を維持（3D側で重力落下して足元へ収める）
+              snapContactToTaker(taker.isGk ? clamp(bestHit.z, 0.35, 1.75) : clamp(bestHit.z, 0, 1.85));
               if (taker.isGk) {
                 taker.gkHoldTimer = Math.max(taker.gkHoldTimer || 0, 1.0);
               }
@@ -2889,17 +2919,12 @@
 
       // 6. フレーム記録（再生機用：スピン・垂直速度vzを記録し60fps再生側で厳密なニュートン放物線・バウンドを再現）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
-        const hasSpin = Math.abs(ball.spin || 0) > 0.1;
-        const hasVert = (!ball.holderId) && (ball.z > 0.005 || Math.abs(ball.vz || 0) > 0.05);
-        const bArr = hasVert
-          ? [ball.x, ball.y, ball.z, hasSpin ? Number(ball.spin.toFixed(2)) : 0, Number((ball.vz || 0).toFixed(2))]
-          : (hasSpin ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))] : [ball.x, ball.y, ball.z]);
         const recFrame = {
           t: timeSec,
           min: minute,
-          ball: bArr,
+          ball: makeBallFrameArr(true),
           holderId: ball.holderId,
-          p: allPlayers.map(p => (p.faceX != null && p.faceY != null) ? [p.x, p.y, p.act, p.faceX, p.faceY] : [p.x, p.y, p.act])
+          p: makePlayersFrameArr()
         };
         if (tickTouchId != null) recFrame.touchId = tickTouchId;
         frames.push(recFrame);
