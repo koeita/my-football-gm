@@ -2511,6 +2511,33 @@
 
       <!-- 【Phase 1】サッカーコート試合経過ビュー -->
       <div id="match-phase-pitch" class="match-phase-container">
+        <!-- 試合開始前 3Dロード画面（マッチデー演出） -->
+        <div class="match-3d-loading-screen" id="match-3d-loading-screen" aria-live="polite">
+          <div class="match-3d-loading-bg" aria-hidden="true"></div>
+          <div class="match-3d-loading-scrim" aria-hidden="true"></div>
+          <div class="match-3d-loading-body">
+            <div class="match-3d-loading-comp mono" id="match-load-comp">MATCHDAY</div>
+            <div class="match-3d-loading-card">
+              <div class="match-3d-loading-team home">
+                <div class="match-3d-loading-emblem" id="match-load-home-emblem"></div>
+                <div class="match-3d-loading-name" id="match-load-home-name">HOME</div>
+                <div class="match-3d-loading-sub mono" id="match-load-home-sub">4-3-3</div>
+              </div>
+              <div class="match-3d-loading-vs mono">VS</div>
+              <div class="match-3d-loading-team away">
+                <div class="match-3d-loading-emblem" id="match-load-away-emblem"></div>
+                <div class="match-3d-loading-name" id="match-load-away-name">AWAY</div>
+                <div class="match-3d-loading-sub mono" id="match-load-away-sub">4-4-2</div>
+              </div>
+            </div>
+            <div class="match-3d-loading-venue mono" id="match-load-venue"></div>
+          </div>
+          <div class="match-3d-loading-footer">
+            <span class="match-3d-loading-spinner" aria-hidden="true"></span>
+            <span class="match-3d-loading-status mono">ピッチを準備中...</span>
+          </div>
+        </div>
+
         <!-- ライブスコア＆試合時計（大会別ブロードキャスト・スコアバグ） -->
         <div class="match-live-scoreboard" id="match-live-scoreboard" data-broadcast-layout="eng">
           <div class="sb-main-row">

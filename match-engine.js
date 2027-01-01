@@ -9063,6 +9063,16 @@ function playHighlightScriptPlayer(ev, onComplete) {
 /**
  * 3Dスタジアム試合表示へ現在の22選手・ボール・弾道を同期する
  */
+function setMatch3dLoadingState(isLoading, pitchEl) {
+  const active = Boolean(isLoading);
+  const pEl = pitchEl || document.getElementById('match-2d-pitch');
+  if (pEl) pEl.classList.toggle('is-3d-loading', active);
+  const phaseEl = document.getElementById('match-phase-pitch');
+  if (phaseEl) phaseEl.classList.toggle('is-3d-loading', active);
+  const modalEl = document.getElementById('match-event-modal');
+  if (modalEl) modalEl.classList.toggle('is-3d-loading', active);
+}
+
 function syncMatchPitch3dFrame(options = {}) {
   if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer || typeof Stadium3DViewer.updateMatchState !== 'function') {
     return;
@@ -9157,7 +9167,7 @@ function syncMatchPitchViewMode() {
     const rawAtt = Number((md && (md.attendance || md.matchAttendance)) || 0);
     const attendanceRatio = rawAtt > 0 ? clamp(rawAtt / cap, 0.22, 1.0) : 0.86;
 
-    pitchEl.classList.add('is-3d-loading');
+    setMatch3dLoadingState(true, pitchEl);
     Stadium3DViewer.setViewMode('3d');
     const mountPromise = Stadium3DViewer.mount(pitchEl, {
       mode: 'match',
@@ -9169,7 +9179,7 @@ function syncMatchPitchViewMode() {
       playerSide: getMatchPlayerSide(),
       sidesSwapped: isMatchSidesSwapped()
     }).then((ok) => {
-      pitchEl.classList.remove('is-3d-loading');
+      setMatch3dLoadingState(false, pitchEl);
       if (ok) {
         if (matchLiveState.status === 'PENALTY_SHOOTOUT') {
           renderLivePenaltyStage();
@@ -9179,18 +9189,18 @@ function syncMatchPitchViewMode() {
       }
       return ok;
     }).catch(() => {
-      pitchEl.classList.remove('is-3d-loading');
+      setMatch3dLoadingState(false, pitchEl);
       return false;
     });
     const timeoutPromise = new Promise((resolve) => {
       setTimeout(() => {
-        pitchEl.classList.remove('is-3d-loading');
+        setMatch3dLoadingState(false, pitchEl);
         resolve(false);
       }, 8000);
     });
     return Promise.race([mountPromise, timeoutPromise]);
   } else {
-    pitchEl.classList.remove('is-3d-loading');
+    setMatch3dLoadingState(false, pitchEl);
     if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
       Stadium3DViewer.unmount();
     }
@@ -13978,7 +13988,30 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const miniBannerResetEl = document.getElementById('match-pitch-mini-banner');
   if (miniBannerResetEl) { miniBannerResetEl.classList.add('hidden'); miniBannerResetEl.innerHTML = ''; }
   const pitchResetEl = document.getElementById('match-2d-pitch');
-  if (pitchResetEl) pitchResetEl.classList.remove('is-pk-active', 'is-3d-loading');
+  if (pitchResetEl) pitchResetEl.classList.remove('is-pk-active');
+  setMatch3dLoadingState(false, pitchResetEl);
+
+  // 試合前3Dロード画面の対戦カード情報を反映
+  const loadCompEl = document.getElementById('match-load-comp');
+  const loadHomeEmbEl = document.getElementById('match-load-home-emblem');
+  const loadAwayEmbEl = document.getElementById('match-load-away-emblem');
+  const loadHomeNameEl = document.getElementById('match-load-home-name');
+  const loadAwayNameEl = document.getElementById('match-load-away-name');
+  const loadHomeSubEl = document.getElementById('match-load-home-sub');
+  const loadAwaySubEl = document.getElementById('match-load-away-sub');
+  const loadVenueEl = document.getElementById('match-load-venue');
+  if (loadCompEl) loadCompEl.textContent = (weekBadge && weekBadge.textContent) || matchData.compTitle || `第${week}節 公式戦`;
+  if (loadHomeEmbEl) loadHomeEmbEl.innerHTML = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(homeClub, 56, 'match-load-emblem') : '';
+  if (loadAwayEmbEl) loadAwayEmbEl.innerHTML = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(awayClub, 56, 'match-load-emblem') : '';
+  if (loadHomeNameEl) loadHomeNameEl.textContent = homeClub.name || 'HOME';
+  if (loadAwayNameEl) loadAwayNameEl.textContent = awayClub.name || 'AWAY';
+  if (loadHomeSubEl) loadHomeSubEl.textContent = homeClub.formation || '4-3-3';
+  if (loadAwaySubEl) loadAwaySubEl.textContent = awayClub.formation || '4-3-3';
+  if (loadVenueEl) {
+    const vText = (venueEl && venueEl.textContent) ? venueEl.textContent : `${homeClub.name}・スタジアム`;
+    const aText = (attEl && attEl.textContent) ? attEl.textContent : `観客 ${attendance.toLocaleString()}人`;
+    loadVenueEl.textContent = `${vText} · ${aText}`;
+  }
   if (typeof updateMatchLiveScoreboardBanner === 'function') updateMatchLiveScoreboardBanner();
 
   const feedEl = document.getElementById('match-live-commentary-feed');
@@ -13991,7 +14024,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
     && typeof Stadium3DViewer.mount === 'function'
     && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings());
   if (canStart3d && pitchResetEl) {
-    pitchResetEl.classList.add('is-3d-loading');
+    setMatch3dLoadingState(true, pitchResetEl);
   }
   appendLiveCommentary(`00'`, `前半キックオフ！ ${homeClub.name} vs ${awayClub.name}`, 'ev-period');
 
