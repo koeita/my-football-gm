@@ -1945,14 +1945,6 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     ftAwayScore: options.ftAwayScore != null ? options.ftAwayScore : null,
     simResult: options.simResult || null
   });
-  const ratingRes = calculateAndAssignMatchRatings(
-    homeClub, awayClub,
-    homeStarters, awayStarters,
-    homeSubs, awaySubs,
-    homeScore, awayScore,
-    homeScorers.concat(awayScorers),
-    { recordOfficial }
-  );
 
   const DEFENDER_POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'];
   const isDefOrGk = (p) => {
@@ -2125,10 +2117,6 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   if (recordOfficial && typeof applyPostMatchDiscipline === 'function') {
     applyPostMatchDiscipline(compCat, homeClub, awayClub, [...homeStarters, ...homeSubs], [...awayStarters, ...awaySubs], cardsMap, preSuspendedIds);
   }
-  if (recordOfficial && typeof updatePlayerMoraleAndStatuses === 'function') {
-    updatePlayerMoraleAndStatuses(homeClub, homeStarters, homeSubs, homeScore > awayScore, homeScore === awayScore);
-    updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
-  }
 
   const resolvedWeek = options.week != null ? options.week : 0;
   const quickDetailTeamStats = buildDetailedMatchTeamStats({
@@ -2167,12 +2155,26 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     yellowCardEvents,
     redCardEvents,
     cardsMap,
-    ratingRes,
+    ratingRes: null,
     dStats: quickDetailTeamStats,
     isExtraTime: Boolean(options.isExtraTime),
     compKey: compKey || 'd1',
     week: resolvedWeek
   });
+
+  const ratingRes = calculateAndAssignMatchRatings(
+    homeClub, awayClub,
+    homeStarters, awayStarters,
+    homeSubs, awaySubs,
+    homeScore, awayScore,
+    homeScorers.concat(awayScorers),
+    { recordOfficial, playerMatchStats, cardsMap, redCardEvents }
+  );
+
+  if (recordOfficial && typeof updatePlayerMoraleAndStatuses === 'function') {
+    updatePlayerMoraleAndStatuses(homeClub, homeStarters, homeSubs, homeScore > awayScore, homeScore === awayScore);
+    updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
+  }
 
   if (recordOfficial) {
     [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
@@ -4670,67 +4672,238 @@ function simulateMatch(homeClub, awayClub) {
 }
 
 /**
- * 試合出場選手の評価点を一括算出・付与し、MOM（最優秀選手）を選定する共通ロジック
- * - 基準ベース: 6.7（平均6.9〜7.0への是正）
- * - 勝敗補正: 勝 +0.4, 分 0.0, 負 -0.3
- * - 攻守貢献: 1ゴール +0.8, 1アシスト +0.5
- * - クリーンシート: GK/DF +0.5
- * - 大量失点: GK/DF 3失点 -0.3, 4失点以上 -0.5
- * - 適性・疲労: 薄適性 -0.1, 不適性 -0.3, 疲労度80超 -0.2
- * - 出場全選手から最高評価の選手を MOM に決定
+ * FotMob型の機械採点ロジックで試合出場選手の評価点を一括算出・付与し、MOMを選定する
+ * - 個人詳細スタッツ（シュート/xG・決定機逸・キーパス/xA・パス成功率・ドリブル・守備貢献・GK PSxG抑止/セーブ・ファウル・警告/退場）を直接反映
+ * - チーム勝敗バイアスは控えめ（勝 +0.16 / 負 -0.15）とし、勝チームの低調選手(6点台)や敗戦チームの躍動選手(7〜8点台)を自然に表現
+ * - レッドカード（一発退場・警告2枚目・早期退場）は大幅減点＋上限キャップを適用
  */
 function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awayStarters, homeSubs = [], awaySubs = [], homeScore = 0, awayScore = 0, allMatchGoals = [], options = {}) {
-  const { recordOfficial = true } = options;
+  const { recordOfficial = true, playerMatchStats = null, cardsMap = null, redCardEvents = null } = options;
   const isHomeWin = homeScore > awayScore;
   const isDraw = homeScore === awayScore;
   const isAwayWin = homeScore < awayScore;
 
-  const rModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.ratingModel)
-    ? MATCH_PATTERN_MODEL.ratingModel
-    : null;
   const sampleNormal01 = () => {
     const u1 = Math.max(1e-7, Math.random());
     const u2 = Math.random();
     return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
   };
 
-  const assignGroup = (club, starters, subs, scored, conceded, isWin, isDraw) => {
-    starters.forEach(p => {
-      let r = 6.7;
-      if (rModel && typeof rModel.starterMean === 'number') r = rModel.starterMean;
-      const pBaseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 72;
-      r += clamp((pBaseOvr - 70) * 0.025, -0.15, 0.45);
-      if (isWin) r += (rModel ? rModel.winShift : 0.4);
-      else if (isDraw) r += 0.0;
-      else r += (rModel ? rModel.lossShift : -0.3);
-
-      const role = POS_ROLE_GROUP[p.assignedPos || p.pos];
-      if (conceded === 0 && (role === 'GK' || role === 'DF')) {
-        r += (rModel ? rModel.cleanSheetGkDfBonus : 0.5);
-      } else if (conceded >= 4 && (role === 'GK' || role === 'DF')) {
-        r -= 0.5;
-      } else if (conceded === 3 && (role === 'GK' || role === 'DF')) {
-        r -= 0.3;
+  const redEventByPlayerId = new Map();
+  if (Array.isArray(redCardEvents)) {
+    redCardEvents.forEach(ev => {
+      if (ev && ev.player && ev.player.id != null) {
+        redEventByPlayerId.set(String(ev.player.id), ev);
       }
+    });
+  }
+
+  const getCardCounts = (p, pm) => {
+    const ycFromMap = (cardsMap && p && p.id && cardsMap[p.id]) ? (cardsMap[p.id].yellow || 0) : 0;
+    const rcFromMap = (cardsMap && p && p.id && cardsMap[p.id]) ? (cardsMap[p.id].red || 0) : 0;
+    const yc = pm && typeof pm.yc === 'number' ? pm.yc : ycFromMap;
+    const rc = pm && typeof pm.rc === 'number' ? pm.rc : rcFromMap;
+    return { yc, rc };
+  };
+
+  const resolveDetailRole = (pos) => {
+    if (pos === 'GK') return 'GK';
+    if (pos === 'CB') return 'CB';
+    if (['LB', 'RB', 'LWB', 'RWB', 'SB'].includes(pos)) return 'SB';
+    if (pos === 'DM') return 'DM';
+    if (pos === 'AM') return 'AM';
+    if (['LW', 'RW', 'WG', 'LM', 'RM', 'SM'].includes(pos)) return 'WG';
+    if (['CF', 'ST'].includes(pos)) return 'CF';
+    return 'CM';
+  };
+
+  const calcGoalAssistBonus = (goalsCount, assistsCount, pkGoalsCount, isMatchWinner) => {
+    let bonus = 0;
+    let remPk = Math.min(goalsCount, pkGoalsCount || 0);
+    for (let i = 0; i < goalsCount; i++) {
+      const isPk = remPk > 0;
+      if (isPk) remPk -= 1;
+      const baseG = isPk ? 0.65 : 0.82;
+      const decay = i === 0 ? 1.0 : (i === 1 ? 0.84 : 0.68);
+      bonus += baseG * decay;
+    }
+    if (isMatchWinner && goalsCount > 0) bonus += 0.14;
+    for (let i = 0; i < assistsCount; i++) {
+      bonus += i === 0 ? 0.54 : 0.42;
+    }
+    return bonus;
+  };
+
+  const calcStatDrivenDelta = (p, pm, detailRole, roleGroup, conceded, isSub, playedMins) => {
+    if (!pm) return 0;
+    let delta = 0;
+    const minScale = isSub ? clamp(playedMins / 45, 0.35, 1.0) : 1.0;
+
+    if (detailRole === 'GK') {
+      const gc = typeof pm.gc === 'number' ? pm.gc : conceded;
+      const sv = pm.sv || 0;
+      const psxg = typeof pm.psxg === 'number' ? pm.psxg : gc;
+      // FotMob GK評価の核：期待失点(PSxG)よりどれだけ防いだか＋セーブ本数
+      const goalsPrevented = psxg - gc;
+      delta += clamp(goalsPrevented * 0.58, -1.05, 1.25);
+      delta += clamp(sv * 0.11 - 0.16, -0.24, 0.72);
+      if (conceded === 0 && !isSub) delta += 0.46;
+      else if (gc >= 4) delta -= 0.52;
+      else if (gc === 3) delta -= 0.30;
+      else if (gc === 2) delta -= 0.12;
+      delta += clamp((pm.lb || 0) * 0.035, 0, 0.20);
+      if ((pm.pa || 0) >= 12) {
+        const acc = ((pm.pc || 0) / pm.pa) * 100;
+        delta += clamp((acc - 70) * 0.014, -0.18, 0.18);
+      }
+      return delta;
+    }
+
+    // 1. シュート・決定機逸（xG超過/未達）
+    const sh = pm.sh || 0;
+    const sot = pm.sot || 0;
+    const g = pm.g || 0;
+    const a = pm.a || 0;
+    const xg = pm.xg || 0;
+    const nonGoalSot = Math.max(0, sot - g);
+    delta += clamp(nonGoalSot * 0.085, 0, 0.30);
+    if (xg > g + 0.18) {
+      // 決定機を外した減点（高xGで無得点ほど明確に下がる）
+      delta -= clamp((xg - g - 0.12) * 0.52, 0, 0.68);
+    }
+    if (!isSub && (detailRole === 'CF' || detailRole === 'WG') && playedMins >= 60 && sh === 0 && (pm.kp || 0) === 0 && g === 0 && a === 0) {
+      // 前線の選手が試合から消えた場合
+      delta -= 0.36;
+    }
+
+    // 2. チャンスメイク（非アシストのキーパス・xA・ドリブル・クロス）
+    const extraKp = Math.max(0, (pm.kp || 0) - a);
+    const extraXa = Math.max(0, (pm.xa || 0) - a * 0.22);
+    delta += clamp(extraKp * 0.12, 0, 0.50);
+    delta += clamp(extraXa * 0.65, 0, 0.42);
+    delta += clamp((pm.dr || 0) * 0.09, 0, 0.38);
+    delta += clamp((pm.cr || 0) * 0.07, 0, 0.24);
+
+    // 3. パス精度・ゲーム支配（期待成功率との差分）
+    const pa = pm.pa || 0;
+    const pc = pm.pc || 0;
+    if (pa >= 12) {
+      const acc = (pc / pa) * 100;
+      const expAcc = (detailRole === 'CB' || detailRole === 'DM') ? 84
+        : ((detailRole === 'CM' || detailRole === 'SB') ? 80
+          : ((detailRole === 'AM' || detailRole === 'WG') ? 76 : 71));
+      delta += clamp((acc - expAcc) * 0.026, -0.38, 0.36);
+    }
+    if (!isSub && (roleGroup === 'MF' || roleGroup === 'DF') && pc >= 44) {
+      delta += clamp((pc - 42) * 0.0085, 0, 0.28);
+    }
+    delta += clamp((pm.lb || 0) * 0.048, 0, 0.24);
+
+    // 4. 守備貢献（タックル・インターセプト・クリア・ブロック・空中戦）
+    const defScore = (pm.tk || 0) * 0.11 + (pm.ic || 0) * 0.12 + (pm.cl || 0) * 0.055 + (pm.bl || 0) * 0.13 + (pm.aw || 0) * 0.055;
+    const expDefBase = detailRole === 'CB' ? 0.78
+      : ((detailRole === 'SB' || detailRole === 'DM') ? 0.60
+        : (detailRole === 'CM' ? 0.40 : (detailRole === 'AM' || detailRole === 'WG' ? 0.20 : 0.16)));
+    const expDef = expDefBase * minScale;
+    delta += clamp((defScore - expDef) * 0.80, -0.38 * minScale, 0.70);
+
+    // 5. 守備陣・DMの失点/無失点評価
+    if (!isSub && roleGroup === 'DF') {
+      if (conceded === 0) delta += 0.38;
+      else if (conceded >= 4) delta -= 0.72;
+      else if (conceded === 3) delta -= 0.46;
+      else if (conceded === 2) delta -= 0.20;
+    } else if (!isSub && detailRole === 'DM') {
+      if (conceded === 0) delta += 0.18;
+      else if (conceded >= 4) delta -= 0.34;
+      else if (conceded === 3) delta -= 0.18;
+    }
+
+    // 6. ファウル過多
+    const fl = pm.fl || 0;
+    if (fl >= 3) {
+      delta -= clamp((fl - 2) * 0.09, 0, 0.34);
+    }
+
+    return delta;
+  };
+
+  const applyDisciplinePenalty = (r, p, yc, rc, goalsInMatch) => {
+    let next = r;
+    if (rc > 0) {
+      const redEv = p && p.id != null ? redEventByPlayerId.get(String(p.id)) : null;
+      const isSecondYellow = Boolean((redEv && redEv.isSecondYellow) || yc >= 2);
+      const redMin = (redEv && typeof redEv.minute === 'number') ? redEv.minute : 62;
+      if (isSecondYellow) {
+        const earlyExtra = clamp((65 - redMin) * 0.008, 0, 0.30);
+        next -= (1.35 + earlyExtra);
+      } else {
+        // 一発退場：前半〜中盤の早期退場ほど厳しい減点
+        const earlyExtra = clamp((65 - redMin) * 0.013, 0, 0.50);
+        next -= (1.55 + earlyExtra);
+      }
+      const redCap = goalsInMatch > 0 ? Math.min(6.4, 5.5 + goalsInMatch * 0.55) : 5.6;
+      next = Math.min(next, redCap);
+    } else if (yc > 0) {
+      next -= 0.25 * yc;
+    }
+    return next;
+  };
+
+  const assignGroup = (club, starters, subs, scored, conceded, isWin, isDraw) => {
+    const goalDiff = scored - conceded;
+    starters.forEach(p => {
+      const pm = (playerMatchStats && p && p.id) ? (playerMatchStats[p.id] || null) : null;
+      const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
+      const detailRole = resolveDetailRole(pos);
+      const roleGroup = POS_ROLE_GROUP[pos] || (detailRole === 'GK' ? 'GK' : ((detailRole === 'CB' || detailRole === 'SB') ? 'DF' : ((detailRole === 'CF' || detailRole === 'WG') ? 'FW' : 'MF')));
+      const { yc, rc } = getCardCounts(p, pm);
+      const playedMins = (pm && typeof pm.min === 'number') ? pm.min : 90;
+
+      // ベース評価（中立 6.45：勝敗バイアスは控えめにし、個人スタッツと個人波で差がつく設計）
+      let r = 6.45;
+      const pBaseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 70;
+      r += clamp((pBaseOvr - 70) * 0.008, -0.08, 0.14);
+
+      if (isWin) r += 0.16 + (goalDiff >= 3 ? 0.08 : 0);
+      else if (!isDraw) r -= 0.15 + (goalDiff <= -3 ? 0.10 : 0);
 
       const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id).length;
-      r += goalsInMatch * (rModel ? rModel.goalBonus : 0.8);
-
       const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === p.id).length;
-      r += assistsInMatch * (rModel ? rModel.assistBonus : 0.5);
+      const pkGoalsInMatch = pm ? (pm.pkg || 0) : (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id && s.goalType === 'penalty').length;
+      const isMwg = pm ? Boolean(pm.mwg) : false;
+      r += calcGoalAssistBonus(goalsInMatch, assistsInMatch, pkGoalsInMatch, isMwg);
+
+      if (pm) {
+        r += calcStatDrivenDelta(p, pm, detailRole, roleGroup, conceded, false, playedMins);
+      } else {
+        // 単独呼び出しフォールバック（playerMatchStats なし）
+        if (conceded === 0 && (roleGroup === 'GK' || roleGroup === 'DF')) r += 0.42;
+        else if (conceded >= 4 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.65;
+        else if (conceded === 3 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.40;
+        else if (conceded === 2 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.18;
+      }
 
       if (p.assignedPos) {
         const fitInfo = getPositionFitInfo(p, p.assignedPos);
-        if (fitInfo.type === 'sub') r -= 0.1;
-        else if (fitInfo.type === 'out') r -= 0.3;
+        if (fitInfo.type === 'sub') r -= 0.08;
+        else if (fitInfo.type === 'out') r -= 0.24;
       }
 
       const ftg = typeof p.fatigue === 'number' ? p.fatigue : 0;
-      if (ftg >= 80) r -= 0.2;
+      if (ftg >= 80) r -= 0.15;
 
-      r += clamp(sampleNormal01() * 0.22, -0.35, 0.35);
-      r = clamp(r, 5.2, 9.8);
+      // スタッツに表れないデュエル・ロスト・ポジショニング等の個人パフォーマンス波
+      const waveStd = pm ? 0.36 : 0.46;
+      const waveCap = pm ? 0.82 : 0.95;
+      r += clamp(sampleNormal01() * waveStd, -waveCap, waveCap);
+
+      // カード・退場ペナルティ（退場時は上限キャップも適用）
+      r = applyDisciplinePenalty(r, p, yc, rc, goalsInMatch);
+
+      r = clamp(r, 3.2, 9.9);
       p.lastMatchRating = Number(r.toFixed(1));
+      if (pm) pm.rat = p.lastMatchRating;
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
@@ -4744,27 +4917,40 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
     });
 
     (subs || []).forEach(p => {
+      const pm = (playerMatchStats && p && p.id) ? (playerMatchStats[p.id] || null) : null;
       const inMin = typeof p.lastMatchSubMinute === 'number' ? p.lastMatchSubMinute : 68;
-      const playedMins = Math.max(1, 90 - inMin);
+      const playedMins = (pm && typeof pm.min === 'number') ? pm.min : Math.max(1, 90 - inMin);
       const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id).length;
       const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === p.id).length;
+      const { yc, rc } = getCardCounts(p, pm);
 
-      // 極端に出場時間が短い場合（15分未満かつ得点・アシストなし）は評価なし
-      if (playedMins < 15 && goalsInMatch === 0 && assistsInMatch === 0) {
+      // 15分未満かつ得点・アシスト・退場いずれも無しの場合は評価なし
+      if (playedMins < 15 && goalsInMatch === 0 && assistsInMatch === 0 && rc === 0) {
         p.lastMatchRating = null;
+        if (pm) pm.rat = null;
         return;
       }
 
-      let r = playedMins >= 30 ? 6.6 : (playedMins >= 15 ? 6.4 : 6.2);
-      if (isWin) r += playedMins >= 25 ? 0.3 : 0.2;
-      else if (!isDraw) r -= playedMins >= 25 ? 0.2 : 0.1;
+      const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
+      const detailRole = resolveDetailRole(pos);
+      const roleGroup = POS_ROLE_GROUP[pos] || (detailRole === 'GK' ? 'GK' : ((detailRole === 'CB' || detailRole === 'SB') ? 'DF' : ((detailRole === 'CF' || detailRole === 'WG') ? 'FW' : 'MF')));
 
-      r += goalsInMatch * 0.9;
-      r += assistsInMatch * 0.5;
+      let r = playedMins >= 30 ? 6.35 : (playedMins >= 15 ? 6.20 : 6.05);
+      if (isWin) r += 0.12;
+      else if (!isDraw) r -= 0.10;
 
-      r += randInt(-1, 1) * 0.1;
-      r = clamp(r, 5.4, 9.5);
+      const pkGoalsInMatch = pm ? (pm.pkg || 0) : 0;
+      const isMwg = pm ? Boolean(pm.mwg) : false;
+      r += calcGoalAssistBonus(goalsInMatch, assistsInMatch, pkGoalsInMatch, isMwg);
+      if (pm) {
+        r += calcStatDrivenDelta(p, pm, detailRole, roleGroup, conceded, true, playedMins) * 0.78;
+      }
+      r += clamp(sampleNormal01() * 0.28, -0.58, 0.58);
+      r = applyDisciplinePenalty(r, p, yc, rc, goalsInMatch);
+
+      r = clamp(r, 3.2, 9.6);
       p.lastMatchRating = Number(r.toFixed(1));
+      if (pm) pm.rat = p.lastMatchRating;
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
@@ -4781,15 +4967,22 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
   assignGroup(homeClub, homeStarters, homeSubs, homeScore, awayScore, isHomeWin, isDraw);
   assignGroup(awayClub, awayStarters, awaySubs, awayScore, homeScore, isAwayWin, isDraw);
 
-  // 全出場選手から MOM（Man of the Match）を選出（評価あり選手のみ対象）
+  // 全出場選手から MOM（Man of the Match）を選出（評価あり選手のみ対象・退場者は原則除外）
   const allEntries = [];
-  homeStarters.forEach(p => allEntries.push({ p, club: homeClub, isWinner: isHomeWin }));
-  awayStarters.forEach(p => allEntries.push({ p, club: awayClub, isWinner: isAwayWin }));
-  (homeSubs || []).forEach(p => { if (typeof p.lastMatchRating === 'number') allEntries.push({ p, club: homeClub, isWinner: isHomeWin }); });
-  (awaySubs || []).forEach(p => { if (typeof p.lastMatchRating === 'number') allEntries.push({ p, club: awayClub, isWinner: isAwayWin }); });
+  const pushEntry = (p, club, isWinner) => {
+    if (!p || typeof p.lastMatchRating !== 'number') return;
+    const pm = (playerMatchStats && p.id) ? (playerMatchStats[p.id] || null) : null;
+    const { rc } = getCardCounts(p, pm);
+    allEntries.push({ p, club, isWinner, hasRed: rc > 0 });
+  };
+  homeStarters.forEach(p => pushEntry(p, homeClub, isHomeWin));
+  awayStarters.forEach(p => pushEntry(p, awayClub, isAwayWin));
+  (homeSubs || []).forEach(p => pushEntry(p, homeClub, isHomeWin));
+  (awaySubs || []).forEach(p => pushEntry(p, awayClub, isAwayWin));
 
   allEntries.sort((a, b) => {
-    const ratDiff = (b.p.lastMatchRating || 6.7) - (a.p.lastMatchRating || 6.7);
+    if (a.hasRed !== b.hasRed) return a.hasRed ? 1 : -1;
+    const ratDiff = (b.p.lastMatchRating || 6.5) - (a.p.lastMatchRating || 6.5);
     if (Math.abs(ratDiff) > 0.01) return ratDiff;
     if (a.isWinner !== b.isWinner) return b.isWinner ? 1 : -1;
     const goalsA = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === a.p.id).length;
@@ -4802,6 +4995,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
   allEntries.forEach(entry => {
     const isMom = Boolean(momEntry && entry.p.id === momEntry.p.id);
     entry.p.isMOM = isMom;
+    if (playerMatchStats && entry.p && entry.p.id && playerMatchStats[entry.p.id]) {
+      playerMatchStats[entry.p.id].isMom = isMom ? 1 : 0;
+    }
     if (isMom && recordOfficial) {
       entry.p.momCount = (entry.p.momCount || 0) + 1;
       if (!entry.p.careerStats) entry.p.careerStats = { appearances: entry.p.appearances || 0, goals: entry.p.goals || 0, assists: entry.p.assists || 0 };
@@ -5210,16 +5406,6 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
 
   const allMatchGoals = homeScorers.concat(awayScorers);
 
-  // 評価点算出（基準6.7・平均約7.0・勝敗/攻守貢献/完封/MOM選出）
-  const ratingRes = calculateAndAssignMatchRatings(
-    homeClub, awayClub,
-    homeStarters, awayStarters,
-    homeSubs, awaySubs,
-    homeScore, awayScore,
-    allMatchGoals,
-    { recordOfficial: true }
-  );
-
   // 守備陣・GKのクリーンシート（CS: 完封数）加算
   const DEFENDER_POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'];
   const isDefenderOrGk = (p) => {
@@ -5451,11 +5637,22 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     yellowCardEvents,
     redCardEvents,
     cardsMap,
-    ratingRes,
+    ratingRes: null,
     dStats: leagueDetailStats,
     compKey: resolvedLeagueKey,
     week: resolvedWeek
   });
+
+  // FotMob型機械採点（カード・個人詳細スタッツ確定後に算出し、playerMatchStatsへ同期）
+  const ratingRes = calculateAndAssignMatchRatings(
+    homeClub, awayClub,
+    homeStarters, awayStarters,
+    homeSubs, awaySubs,
+    homeScore, awayScore,
+    allMatchGoals,
+    { recordOfficial: true, playerMatchStats, cardsMap, redCardEvents }
+  );
+
   [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
     if (p && p.id && playerMatchStats[p.id]) {
       _applyPlayerMatchStatToBucket(ensurePlayerExtStats(p), playerMatchStats[p.id]);
