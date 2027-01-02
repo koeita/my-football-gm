@@ -15366,7 +15366,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
           focus
         };
 
-        const INTRO_CUT_ENDS_MS = [1800, 4800, 9800, 14800, 15800];
+        const INTRO_CUT_ENDS_MS = [2200, 7400, 12600, 17800, 18800];
         const INTRO_DURATION_MS = INTRO_CUT_ENDS_MS[INTRO_CUT_ENDS_MS.length - 1];
         const armIntroFallback = (ms) => {
           if (matchLiveState.prematchIntroFallbackId) {
