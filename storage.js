@@ -2885,9 +2885,28 @@ function loadGameFromStorage(targetSlot = null) {
       }
       (gameState.euroTransferList || []).forEach(restoreExtIfMissing);
     }
-    // 既存セーブ救済：他国1部に昇格済みで選手未生成のクラブのみ補充
+    // 既存セーブ救済：自国下部リーグ（D2〜D4）に選手未生成クラブが残っていればフルスカッドを補完
+    if (gameState.competitions && typeof ensurePlayableClubStructure === 'function') {
+      [
+        { key: 'championship', div: 'd2' },
+        { key: 'leagueOne', div: 'd3' },
+        { key: 'leagueTwo', div: 'd4' }
+      ].forEach(({ key, div }) => {
+        const clubs = gameState.competitions[key] && gameState.competitions[key].clubs;
+        if (!Array.isArray(clubs)) return;
+        clubs.forEach(c => {
+          if (c && (!Array.isArray(c.players) || c.players.length < 11)) {
+            ensurePlayableClubStructure(c, div);
+          }
+        });
+      });
+    }
+    // 既存セーブ救済：海外全ディビジョン（他国1〜4部・その他欧州）で選手未生成のクラブを自動補完
     if (typeof generateEuropeanTransferList === 'function' && Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length > 0) {
       generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });
+    }
+    if (typeof syncAllEuropeanCompetitionClubPlayers === 'function') {
+      syncAllEuropeanCompetitionClubPlayers();
     }
     if (!gameState.scoutingIntel || typeof gameState.scoutingIntel !== 'object') gameState.scoutingIntel = {};
     if (!Array.isArray(gameState.activeScoutAssignments)) gameState.activeScoutAssignments = [];

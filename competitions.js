@@ -687,6 +687,9 @@ function findEuropeanClubDefinitionById(clubId) {
   if (!clubId) return null;
   const allEuro = getEuropeanMajorClubDefinitions({ includeAll: true });
   return allEuro.find(c => c.id === clubId)
+    || CHAMPIONSHIP_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || LEAGUE_ONE_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || LEAGUE_TWO_CLUBS_DEFINITIONS.find(c => c.id === clubId)
     || SPAIN_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
     || ITALY_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
     || GERMANY_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
@@ -1751,12 +1754,10 @@ if (typeof window !== 'undefined') {
   window.repairPreseasonCupInvalidMatches = repairPreseasonCupInvalidMatches;
 }
 
-// 下部リーグ（ENG-D2 / D3 / D4）汎用初期化
+// 下部リーグ（ENG-D2 / D3 / D4・各国2部）汎用初期化：全ディビジョンを初回からフルスカッドで統一生成
 function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRosterOverride = null) {
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1');
-  const shouldFullRoster = fullRosterOverride !== null
-    ? Boolean(fullRosterOverride)
-    : (divKey === 'd2' ? (playerDiv === 'd1' || playerDiv === 'd2') : (playerDiv === divKey));
+  const shouldFullRoster = fullRosterOverride !== null ? Boolean(fullRosterOverride) : true;
 
   const activeCCForLower = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const initLightClubFields = (c) => {
@@ -4356,6 +4357,113 @@ function initEuropeanCups36() {
   gameState.competitions.championsCup = createSwissLeaguePhase(entries.clEntries, 'ユーロ・チャンピオンズ・トロフィー', 'EURO CHAMPIONS TROPHY', 'ECT', 30000, 8);
   gameState.competitions.europaCup = createSwissLeaguePhase(entries.elEntries, 'ユーロ・プレステージ・カップ', 'EURO PRESTIGE CUP', 'EPC', 18000, 8);
   gameState.competitions.conferenceCup = createSwissLeaguePhase(entries.eclEntries, 'ユーロ・カンファレンス・シールド', 'EURO CONFERENCE SHIELD', 'ECS', 10000, 6);
+  if (typeof syncAllEuropeanCompetitionClubPlayers === 'function') {
+    syncAllEuropeanCompetitionClubPlayers();
+  }
+}
+
+/**
+ * 欧州コンペ（ECT/EPC/ECS）およびプレシーズン杯の全参加クラブへ、
+ * 自国リーグ正本または euroTransferList 正本からフルスカッド（同一オブジェクト参照）を一元紐付けする
+ */
+function syncAllEuropeanCompetitionClubPlayers() {
+  if (typeof gameState === 'undefined' || !gameState || !gameState.competitions) return;
+  const canonicalIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
+
+  // 1. euroTransferList をクラブID別に索引化
+  const euroByClub = new Map();
+  if (Array.isArray(gameState.euroTransferList)) {
+    for (const ep of gameState.euroTransferList) {
+      if (!ep || ep.isRetired) continue;
+      const cid = ep.euroClubId || ep.clubId;
+      if (!cid) continue;
+      if (!euroByClub.has(cid)) euroByClub.set(cid, []);
+      euroByClub.get(cid).push(ep);
+    }
+  }
+
+  // 2. 自国管理クラブをID別に索引化
+  const domesticById = new Map();
+  if (Array.isArray(gameState.clubs)) {
+    gameState.clubs.forEach(c => { if (c && c.id) domesticById.set(c.id, c); });
+  }
+  ['championship', 'leagueOne', 'leagueTwo'].forEach(dk => {
+    const arr = gameState.competitions[dk] && gameState.competitions[dk].clubs;
+    if (Array.isArray(arr)) arr.forEach(c => { if (c && c.id) domesticById.set(c.id, c); });
+  });
+
+  const syncClubPlayers = (club) => {
+    if (!club || !club.id) return;
+    const lookupId = canonicalIdMap[club.id] || club.id;
+    const dom = domesticById.get(lookupId);
+    if (dom && Array.isArray(dom.players) && dom.players.length > 0) {
+      club.players = dom.players;
+      if (!club.formation && dom.formation) club.formation = dom.formation;
+      return;
+    }
+    const euroList = euroByClub.get(lookupId);
+    if (Array.isArray(euroList) && euroList.length > 0) {
+      club.players = euroList.slice(0, 25);
+      if (!club.formation) club.formation = '4-3-3';
+      // 先発11名・ベンチ9名が未整理なら整列
+      const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
+      const benches = club.players.filter(p => p && !p.isStarter && p.isBench === true && !p.isRetired);
+      if (starters.length !== 11 || benches.length === 0) {
+        if (typeof normalizeForeignClubLineupFlags === 'function') {
+          normalizeForeignClubLineupFlags(club.players);
+        }
+      }
+    }
+  };
+
+  for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
+    const comp = gameState.competitions[ek];
+    if (!comp) continue;
+    if (Array.isArray(comp.participants)) comp.participants.forEach(syncClubPlayers);
+    if (Array.isArray(comp.leagueSchedule)) {
+      comp.leagueSchedule.forEach(round => {
+        if (!Array.isArray(round)) return;
+        round.forEach(m => {
+          if (!m) return;
+          if (m.homeClub) syncClubPlayers(m.homeClub);
+          if (m.awayClub) syncClubPlayers(m.awayClub);
+        });
+      });
+    }
+    if (Array.isArray(comp.playoffs)) {
+      comp.playoffs.forEach(m => {
+        if (!m) return;
+        if (m.homeClub) syncClubPlayers(m.homeClub);
+        if (m.awayClub) syncClubPlayers(m.awayClub);
+      });
+    }
+    if (comp.rounds && typeof comp.rounds === 'object') {
+      Object.values(comp.rounds).forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(m => {
+          if (!m) return;
+          if (m.homeClub) syncClubPlayers(m.homeClub);
+          if (m.awayClub) syncClubPlayers(m.awayClub);
+        });
+      });
+    }
+  }
+  const pre = gameState.competitions.preseasonCup;
+  if (pre) {
+    if (Array.isArray(pre.participants)) pre.participants.forEach(syncClubPlayers);
+    if (Array.isArray(pre.matches)) {
+      pre.matches.forEach(m => {
+        if (!m) return;
+        if (m.homeClub) syncClubPlayers(m.homeClub);
+        if (m.awayClub) syncClubPlayers(m.awayClub);
+        if (m.otherHomeClub) syncClubPlayers(m.otherHomeClub);
+        if (m.otherAwayClub) syncClubPlayers(m.otherAwayClub);
+      });
+    }
+  }
+}
+if (typeof window !== 'undefined') {
+  window.syncAllEuropeanCompetitionClubPlayers = syncAllEuropeanCompetitionClubPlayers;
 }
 
 // カレンダーにカップ戦＆欧州戦（全8試合リーグフェーズ＋PO＋決勝T）日程をマッピング
@@ -5877,6 +5985,9 @@ function rehydrateCompetitionsClubRefs() {
   }
   if (gameState.competitions._foreignClubPlayers) {
     delete gameState.competitions._foreignClubPlayers;
+  }
+  if (typeof syncAllEuropeanCompetitionClubPlayers === 'function') {
+    syncAllEuropeanCompetitionClubPlayers();
   }
 }
 

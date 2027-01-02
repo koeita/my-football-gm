@@ -4043,7 +4043,59 @@ function generateTransferMarket() {
 }
 
 /**
- * 欧州全135クラブ（4大リーグ各25名・その他欧州各23名）の常時フルスカッドを生成・オフシーズン補充する
+ * 海外クラブ（euroTransferList）1クラブ分の選手配列に対して、
+ * 先発11名（4-3-3基準スロット0〜10）・ベンチ9名（GK1名優先＋高OVR8名）・リザーブを一貫設定する
+ */
+function normalizeForeignClubLineupFlags(clubPlayers, benchLimit = 9) {
+  if (!Array.isArray(clubPlayers) || clubPlayers.length === 0) return;
+  const active = clubPlayers.filter(p => p && !p.isRetired);
+  const slotPositions = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
+  const getOvr = (p) => (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 65);
+  const sorted = active.slice().sort((a, b) => getOvr(b) - getOvr(a));
+  const usedIds = new Set();
+  const chosenStarters = [];
+
+  for (let idx = 0; idx < slotPositions.length; idx++) {
+    const pos = slotPositions[idx];
+    const roleGrp = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) ? POS_ROLE_GROUP[pos] : null;
+    let pick = sorted.find(p => !usedIds.has(p.id) && (p.primaryPosition === pos || p.pos === pos));
+    if (!pick && roleGrp) {
+      pick = sorted.find(p => !usedIds.has(p.id) && (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[p.primaryPosition || p.pos] === roleGrp));
+    }
+    if (!pick) {
+      pick = sorted.find(p => !usedIds.has(p.id) && (pos === 'GK' || (p.primaryPosition || p.pos) !== 'GK'));
+    }
+    if (!pick) {
+      pick = sorted.find(p => !usedIds.has(p.id));
+    }
+    if (pick) {
+      usedIds.add(pick.id);
+      pick.isStarter = true;
+      pick.isBench = false;
+      pick.assignedPos = pos;
+      pick.slotIndex = idx;
+      chosenStarters.push(pick);
+    }
+  }
+
+  const nonStarters = sorted.filter(p => !usedIds.has(p.id));
+  const benchIds = new Set();
+  const subGk = nonStarters.find(p => (p.primaryPosition || p.pos) === 'GK');
+  if (subGk) benchIds.add(subGk.id);
+  for (const cand of nonStarters) {
+    if (benchIds.size >= benchLimit) break;
+    benchIds.add(cand.id);
+  }
+  nonStarters.forEach(p => {
+    p.isStarter = false;
+    p.assignedPos = null;
+    p.slotIndex = null;
+    p.isBench = benchIds.has(p.id);
+  });
+}
+
+/**
+ * 欧州全クラブ（他4カ国全ディビジョン＋その他欧州76クラブ）の常時フルスカッドを生成・オフシーズン補充する
  */
 function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, options = null) {
   if (typeof getEuropeanMajorClubDefinitions !== 'function') {
@@ -4051,23 +4103,39 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, 
     return;
   }
   const onlyMissingClubs = Boolean(options && options.onlyMissingClubs);
+  const activeCC = typeof getActiveCountry === 'function' ? String(getActiveCountry() || 'ENG').toUpperCase() : 'ENG';
   const euroClubsRaw = getEuropeanMajorClubDefinitions();
   const euroClubIdSet = new Set();
   const euroClubs = [];
-  for (const c of (Array.isArray(euroClubsRaw) ? euroClubsRaw : [])) {
-    if (!c || !c.id || euroClubIdSet.has(c.id)) continue;
+  const pushEuroClubDef = (c, divHint = null) => {
+    if (!c || !c.id || euroClubIdSet.has(c.id)) return;
     euroClubIdSet.add(c.id);
-    euroClubs.push(c);
+    const resolvedDiv = divHint || c.division || (String(c.id).startsWith('l2_') ? 'd4' : (String(c.id).startsWith('l1_') ? 'd3' : ((String(c.id).includes('_d2_') || /^c\d+$/.test(String(c.id))) ? 'd2' : 'd1')));
+    euroClubs.push({ ...c, division: resolvedDiv });
+  };
+  for (const c of (Array.isArray(euroClubsRaw) ? euroClubsRaw : [])) {
+    pushEuroClubDef(c, 'd1');
   }
-  // 他国2部から1部へ昇格したクラブも選手生成対象に含める
+  // 他4カ国の全ディビジョン（1部・2部・ENGが海外なら3部/4部もすべて）を最初から生成対象に含める
   if (typeof gameState !== 'undefined' && gameState && gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
-    const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
     for (const [cc, entry] of Object.entries(gameState.foreignLeagues)) {
-      if (!entry || cc === activeCC || !entry.d1 || !Array.isArray(entry.d1.clubs)) continue;
-      for (const fc of entry.d1.clubs) {
-        if (!fc || !fc.id || euroClubIdSet.has(fc.id)) continue;
-        euroClubIdSet.add(fc.id);
-        euroClubs.push({ ...fc, country: fc.country || cc });
+      if (!entry || String(cc).toUpperCase() === activeCC) continue;
+      for (const dk of ['d1', 'd2', 'd3', 'd4']) {
+        if (!entry[dk] || !Array.isArray(entry[dk].clubs)) continue;
+        for (const fc of entry[dk].clubs) {
+          pushEuroClubDef({ ...fc, country: fc.country || cc }, dk);
+        }
+      }
+    }
+  }
+  if (typeof getCountryDivDefinitions === 'function' && typeof getForeignLeagueDivKeys === 'function') {
+    for (const cc of ['ENG', 'ESP', 'ITA', 'GER', 'FRA']) {
+      if (cc === activeCC) continue;
+      for (const dk of getForeignLeagueDivKeys(cc)) {
+        const defs = getCountryDivDefinitions(cc, dk) || [];
+        for (const d of defs) {
+          pushEuroClubDef({ ...d, country: d.country || cc }, dk);
+        }
       }
     }
   }
@@ -4159,18 +4227,42 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, 
     if (missingClubs.length === 0) return;
   }
 
-  const buildEuroPlayer = (clubDef, pos, isStarter, isU21, usedNums, mappedNat, euroHomeRatio) => {
-    const clubBasePower = typeof getCalibratedForeignClubPower === 'function'
+  const resolveForeignClubGenPowerAndCap = (clubDef) => {
+    const cid = String((clubDef && clubDef.id) || '');
+    const divKey = (clubDef && clubDef.division) || 'd1';
+    const rawBp = (clubDef && typeof clubDef.basePower === 'number') ? clubDef.basePower : 66;
+    if (divKey === 'd4') {
+      const bp = clamp(rawBp - 14, 36, 44);
+      const cap = rawBp >= 55 ? 62 : (rawBp >= 52 ? 60 : 58);
+      return { clubBasePower: bp, clubOvrCap: cap };
+    }
+    if (divKey === 'd3') {
+      const bp = clamp(rawBp - 14, 43, 51);
+      const cap = rawBp >= 63 ? 69 : (rawBp >= 60 ? 67 : 65);
+      return { clubBasePower: bp, clubOvrCap: cap };
+    }
+    if (divKey === 'd2') {
+      const isEngD2Scale = cid.startsWith('c') || rawBp >= 64;
+      const bp = isEngD2Scale ? clamp(rawBp - 14, 50, 60) : clamp(rawBp, 48, 60);
+      const cap = rawBp >= 72 ? 76 : (rawBp >= 69 ? 74 : (bp >= 56 ? 71 : 68));
+      return { clubBasePower: bp, clubOvrCap: cap };
+    }
+    const calBp = typeof getCalibratedForeignClubPower === 'function'
       ? getCalibratedForeignClubPower(clubDef)
-      : (clubDef.basePower || 66);
-    const clubOvrCap = clubBasePower >= 77 ? 91 : (clubBasePower >= 74 ? 88 : (clubBasePower >= 70 ? 84 : (clubBasePower >= 65 ? 79 : 75)));
+      : rawBp;
+    const cap = calBp >= 77 ? 91 : (calBp >= 74 ? 88 : (calBp >= 70 ? 84 : (calBp >= 65 ? 79 : 75)));
+    return { clubBasePower: calBp, clubOvrCap: cap };
+  };
+
+  const buildEuroPlayer = (clubDef, pos, isStarter, isU21, usedNums, mappedNat, euroHomeRatio) => {
+    const { clubBasePower, clubOvrCap } = resolveForeignClubGenPowerAndCap(clubDef);
     let rawGenPower;
     if (isU21) {
-      rawGenPower = clamp(clubBasePower - randInt(4, 8), 48, 72);
+      rawGenPower = clamp(clubBasePower - randInt(4, 8), 36, 72);
     } else if (isStarter) {
-      rawGenPower = clamp(clubBasePower + randInt(-1, 1), 54, 79);
+      rawGenPower = clamp(clubBasePower + randInt(-1, 1), 39, 79);
     } else {
-      rawGenPower = clamp(clubBasePower - randInt(1, 3), 50, 75);
+      rawGenPower = clamp(clubBasePower - randInt(1, 3), 37, 75);
     }
     const ageRange = isU21
       ? [18, 21]
@@ -4193,8 +4285,8 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, 
 
   const euroList = [];
   for (const clubDef of euroClubs) {
-    const isMajor = BIG_FOUR_COUNTRIES.has(String(clubDef.country || '').toUpperCase());
-    const targetSize = isMajor ? (sizeCfg.euro_major || 25) : (sizeCfg.euro_other || 23);
+    const isMajorD1 = BIG_FOUR_COUNTRIES.has(String(clubDef.country || '').toUpperCase()) && (clubDef.division || 'd1') === 'd1';
+    const targetSize = isMajorD1 ? (sizeCfg.euro_major || 25) : (sizeCfg.euro_other || 23);
     const clubPlayers = playersByClub.get(clubDef.id) || [];
     const usedNums = new Set(clubPlayers.map(x => x.squadNumber).filter(Boolean));
 
@@ -4235,6 +4327,9 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, 
       }
     }
 
+    // 全海外クラブで先発11名・ベンチ9名（GK1＋高OVR8）の序列フラグを統一整備
+    normalizeForeignClubLineupFlags(clubPlayers, 9);
+
     for (const p of clubPlayers) {
       euroList.push(p);
     }
@@ -4246,8 +4341,10 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, 
   euroList.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
   gameState.euroTransferList = euroList;
 
-  // 欧州コンペ参加クラブの players 配列に残留している退団済み・仮生成選手を同期削除
-  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+  // 欧州コンペ・プレシーズン杯参加クラブの players 配列を正本（euroTransferList / 自国クラブ）と完全同期
+  if (typeof syncAllEuropeanCompetitionClubPlayers === 'function') {
+    syncAllEuropeanCompetitionClubPlayers();
+  } else if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
     const validEuroIds = new Set(euroList.map(p => p && p.id).filter(Boolean));
     for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
       if (!ec || !Array.isArray(ec.players)) continue;
