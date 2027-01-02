@@ -9575,6 +9575,8 @@ const Stadium3DViewer = (() => {
             desiredYaw = Math.atan2(toHolderX, toHolderZ);
           } else if (speed > 0.14) {
             desiredYaw = Math.atan2(stepX, stepZ);
+          } else if (typeof n._prematchFaceYaw === 'number') {
+            desiredYaw = n._prematchFaceYaw;
           } else {
             if (!n.isGk && gkBallDistW > 0.2) {
               desiredYaw = Math.atan2(gkToBallX, gkToBallZ);
@@ -12675,142 +12677,237 @@ const Stadium3DViewer = (() => {
     };
   }
 
-  const PREMATCH_CUT_ENDS_MS = [1800, 3800, 7600, 11400, 13400, 14400];
+  // 5カット構成: Cut0 俯瞰パン(1.8s) → Cut1 選手入場＆横一列整列(3.0s) → Cut2 ホームスタメン(5.0s) → Cut3 アウェイスタメン(5.0s) → Cut4 キックオフ遷移(1.0s)
+  const PREMATCH_CUT_ENDS_MS = [1800, 4800, 9800, 14800, 15800];
+
+  function setupPrematchEntranceChoreography(intro) {
+    if (!match3d || !match3d.bounds) return;
+    const b = match3d.bounds;
+    const zTunnel = b.minZ + 0.18;
+    const zLine = -0.68;
+    const halfSpanX = Math.max(3.6, (b.maxX - b.minX) * 0.44);
+    const stepX = Math.min(0.36, (halfSpanX - 0.55) / 10);
+
+    const initSide = (nodes, sideSign) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!n) continue;
+        n._origKickoffX = typeof n.targetX === 'number' ? n.targetX : n.curX;
+        n._origKickoffZ = typeof n.targetZ === 'number' ? n.targetZ : n.curZ;
+        // トンネル／バックスタンド中央から2列縦隊で入場開始
+        const startX = sideSign * 0.34;
+        const startZ = zTunnel - i * 0.26;
+        n._introStartX = startX;
+        n._introStartZ = startZ;
+        // 横一列整列位置（ホーム: -X側、アウェイ: +X側）
+        n._introLineX = sideSign * (0.44 + i * stepX);
+        n._introLineZ = zLine;
+        n._prematchFaceYaw = 0;
+        n.curX = startX;
+        n.curZ = startZ;
+        n.targetX = startX;
+        n.targetZ = startZ;
+        n.vx = 0;
+        n.vz = 0;
+        n.yaw = 0;
+        if (n.group) {
+          n.group.position.x = startX;
+          n.group.position.z = startZ;
+          n.group.rotation.y = 0;
+        }
+      }
+    };
+    initSide(match3d.homeNodes, -1);
+    initSide(match3d.awayNodes, 1);
+    intro.playersInitialized = true;
+    intro.scatteredToKickoff = false;
+  }
+
+  function updatePrematchPlayerChoreography(intro, elapsedMs, snappedToCut = false) {
+    if (!match3d || !intro.playersInitialized) return;
+    const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 5 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
+    const [e0, e1] = ends;
+    const b = match3d.bounds || { minZ: -4.3 };
+    const zTunnel = b.minZ + 0.18;
+
+    const updateSide = (nodes, sideSign) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!n) continue;
+        if (elapsedMs < e0) {
+          // Cut 0（俯瞰パン）：トンネルからピッチ中央線へ向かって2列縦隊で入場行進
+          const marchFrac = Math.min(1, (elapsedMs / Math.max(1, e0)) * 0.85);
+          const colTargetZ = zTunnel + marchFrac * (n._introLineZ - zTunnel) - i * 0.24 * (1 - marchFrac * 0.35);
+          n.targetX = sideSign * 0.34;
+          n.targetZ = colTargetZ;
+          n._prematchFaceYaw = 0;
+        } else if (elapsedMs < e1) {
+          // Cut 1（選手入場＆整列）：横一列へ展開して正面（+Z）を向いて整列
+          const tCut1 = elapsedMs - e0;
+          const stagStart = i * 55;
+          if (snappedToCut) {
+            // タップでCut 1へ直接飛んだ場合は展開直前からスッと整列させる
+            const midX = sideSign * 0.34 + (n._introLineX - sideSign * 0.34) * 0.55;
+            const midZ = n._introLineZ - 0.55;
+            n.curX = midX;
+            n.curZ = midZ;
+            n.vx = 0;
+            n.vz = 0;
+            if (n.group) {
+              n.group.position.x = midX;
+              n.group.position.z = midZ;
+            }
+          }
+          if (tCut1 >= stagStart) {
+            n.targetX = n._introLineX;
+            n.targetZ = n._introLineZ;
+          } else {
+            n.targetX = sideSign * 0.34;
+            n.targetZ = n._introLineZ - 0.65 - (stagStart - tCut1) * 0.002;
+          }
+          n._prematchFaceYaw = 0;
+        } else {
+          // Cut 2 以降（スタメン紹介・ピッチ背景）：各選手のキックオフポジションへ散開
+          const kx = typeof n._origKickoffX === 'number' ? n._origKickoffX : n.targetX;
+          const kz = typeof n._origKickoffZ === 'number' ? n._origKickoffZ : n.targetZ;
+          n.targetX = kx;
+          n.targetZ = kz;
+          n._prematchFaceYaw = sideSign < 0 ? (Math.PI * 0.5) : (-Math.PI * 0.5);
+          if (snappedToCut && elapsedMs >= ends[2]) {
+            n.curX = kx;
+            n.curZ = kz;
+            n.vx = 0;
+            n.vz = 0;
+            n.yaw = n._prematchFaceYaw;
+            if (n.group) {
+              n.group.position.x = kx;
+              n.group.position.z = kz;
+              n.group.rotation.y = n.yaw;
+            }
+          }
+        }
+      }
+    };
+
+    updateSide(match3d.homeNodes, -1);
+    updateSide(match3d.awayNodes, 1);
+    if (elapsedMs >= e1) intro.scatteredToKickoff = true;
+  }
+
+  function restorePrematchPlayersToKickoff() {
+    if (!match3d) return;
+    const restoreSide = (nodes, defaultYaw) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!n) continue;
+        if (typeof n._origKickoffX === 'number' && typeof n._origKickoffZ === 'number') {
+          n.curX = n._origKickoffX;
+          n.curZ = n._origKickoffZ;
+          n.targetX = n._origKickoffX;
+          n.targetZ = n._origKickoffZ;
+          n.vx = 0;
+          n.vz = 0;
+          n.yaw = defaultYaw;
+          if (n.group) {
+            n.group.position.x = n.curX;
+            n.group.position.z = n.curZ;
+            n.group.rotation.y = defaultYaw;
+          }
+        }
+        delete n._origKickoffX;
+        delete n._origKickoffZ;
+        delete n._introStartX;
+        delete n._introStartZ;
+        delete n._introLineX;
+        delete n._introLineZ;
+        delete n._prematchFaceYaw;
+      }
+    };
+    restoreSide(match3d.homeNodes, Math.PI * 0.5);
+    restoreSide(match3d.awayNodes, -Math.PI * 0.5);
+  }
 
   function computePrematchCutPose(intro, elapsedMs) {
     const b = (match3d && match3d.bounds) || { y: 0.9, baseRadius: 14, minX: -6.2, maxX: 6.2, minZ: -4.3, maxZ: 4.3 };
-    const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 6 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
-    const [e0, e1, e2, e3, e4, total] = ends;
+    const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 5 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
+    const [e0, e1, e2, e3, total] = ends;
     const camAspect = (camera && camera.aspect > 0) ? camera.aspect : 1.0;
     const isPortrait = camAspect < 0.82;
     const portraitFovBoost = camAspect < 1.0 ? Math.min(18, (1.0 - camAspect) * 28) : 0;
 
-    // Cut 0: スタジアム俯瞰パン（全周屋根表示）
+    // Cut 0: スタジアム俯瞰パン（全周屋根表示・トンネルから2列入場開始）
     if (elapsedMs < e0) {
       const u = Math.max(0, Math.min(1, elapsedMs / Math.max(1, e0)));
       return { cutIndex: 0, pose: computePrematchAerialPose(u) };
     }
 
-    // Cut 1: ピッチレベル整列・入場カット
+    // Cut 1: 選手入場＆横一列整列カット（整列した22選手の正面を左→右へローアングルパン）
     if (elapsedMs < e1) {
       const u = Math.max(0, Math.min(1, (elapsedMs - e0) / Math.max(1, e1 - e0)));
       const e = u * u * (3 - 2 * u);
-      const spanX = Math.min(3.0, (b.maxX - b.minX) * 0.24);
-      const zOff = Math.min(b.maxZ * 0.72, isPortrait ? 3.25 : 2.75);
+      const spanX = Math.min(3.3, (b.maxX - b.minX) * 0.28);
+      const camZ = isPortrait ? 1.88 : 1.52;
       return {
         cutIndex: 1,
         pose: {
-          camX: -spanX + e * (spanX * 1.95),
-          camY: b.y + 0.62 + e * 0.14,
-          camZ: zOff - e * 0.28,
-          lookX: spanX * 0.18 - e * (spanX * 0.36),
-          lookY: b.y + 0.40,
-          lookZ: -0.45,
-          fov: 40.5 + portraitFovBoost * 0.52
+          camX: -spanX + e * (spanX * 2.0),
+          camY: b.y + 0.56 + Math.sin(u * Math.PI) * 0.08,
+          camZ,
+          lookX: -spanX * 0.72 + e * (spanX * 1.44),
+          lookY: b.y + 0.34,
+          lookZ: -0.68,
+          fov: 38.5 + portraitFovBoost * 0.52
         }
       };
     }
 
-    // Cut 2: ホームチーム スタメン紹介（ピッチ中央〜ホーム陣を背景に滑らかドリー）
-    if (elapsedMs < e2) {
-      const u = Math.max(0, Math.min(1, (elapsedMs - e1) / Math.max(1, e2 - e1)));
-      const e = u * u * (3 - 2 * u);
+    const computePitchBackdropPose = (sideSign, uP) => {
+      const e = uP * uP * (3 - 2 * uP);
       const pSpanX = Math.min(3.8, (b.maxX - b.minX) * 0.30);
       const pSpanZ = Math.max(3.6, (b.maxZ - b.minZ) * 0.58);
       return {
-        cutIndex: 2,
-        pose: {
-          camX: -pSpanX * 0.42 + e * (pSpanX * 0.32),
-          camY: b.y + (isPortrait ? 3.55 : 3.15) + e * 0.22,
-          camZ: pSpanZ * (isPortrait ? 1.18 : 1.06) - e * 0.35,
-          lookX: -pSpanX * 0.22 + e * (pSpanX * 0.22),
-          lookY: b.y + 0.14,
-          lookZ: -0.25,
-          fov: 40.0 + portraitFovBoost * 0.45
-        }
-      };
-    }
-
-    // Cut 3: アウェイチーム スタメン紹介（ピッチ中央〜アウェイ陣を背景に滑らかドリー）
-    if (elapsedMs < e3) {
-      const u = Math.max(0, Math.min(1, (elapsedMs - e2) / Math.max(1, e3 - e2)));
-      const e = u * u * (3 - 2 * u);
-      const pSpanX = Math.min(3.8, (b.maxX - b.minX) * 0.30);
-      const pSpanZ = Math.max(3.6, (b.maxZ - b.minZ) * 0.58);
-      return {
-        cutIndex: 3,
-        pose: {
-          camX: pSpanX * 0.42 - e * (pSpanX * 0.32),
-          camY: b.y + (isPortrait ? 3.55 : 3.15) + e * 0.22,
-          camZ: pSpanZ * (isPortrait ? 1.18 : 1.06) - e * 0.35,
-          lookX: pSpanX * 0.22 - e * (pSpanX * 0.22),
-          lookY: b.y + 0.14,
-          lookZ: -0.25,
-          fov: 40.0 + portraitFovBoost * 0.45
-        }
-      };
-    }
-
-    // Cut 4 & Cut 5 用の注目選手アップ基準ポーズを算出
-    const hero = intro.heroNode || resolvePrematchHeroNode(intro);
-    const computeHeroPose = (uH) => {
-      if (!hero) {
-        const live = computeMatchLiveBaseCameraPose();
-        return {
-          camX: live.camX * 0.45,
-          camY: b.y + 0.68,
-          camZ: live.camZ * 0.45,
-          lookX: 0,
-          lookY: b.y + 0.42,
-          lookZ: 0,
-          fov: 36.0
-        };
-      }
-      if (typeof intro.heroBaseAng !== 'number') {
-        intro.heroBaseAng = pickPrematchHeroCameraAngle(hero);
-      }
-      const eH = uH * uH * (3 - 2 * uH);
-      const sweep = -0.22 + eH * 0.44;
-      const ang = intro.heroBaseAng + sweep;
-      const dist = (isPortrait ? 1.02 : 0.88) - eH * 0.12;
-      const camX = hero.curX + Math.sin(ang) * dist;
-      const camZ = hero.curZ + Math.cos(ang) * dist;
-      const camY = b.y + 0.27 + eH * 0.05;
-      const lookY = b.y + 0.345;
-      return {
-        camX,
-        camY,
-        camZ,
-        lookX: hero.curX,
-        lookY,
-        lookZ: hero.curZ,
-        fov: isPortrait ? 35.5 : 32.5
+        camX: sideSign * pSpanX * 0.42 - sideSign * e * (pSpanX * 0.34),
+        camY: b.y + (isPortrait ? 3.55 : 3.15) + e * 0.24,
+        camZ: pSpanZ * (isPortrait ? 1.18 : 1.06) - e * 0.32,
+        lookX: sideSign * pSpanX * 0.22 - sideSign * e * (pSpanX * 0.22),
+        lookY: b.y + 0.14,
+        lookZ: -0.22,
+        fov: 40.0 + portraitFovBoost * 0.45
       };
     };
 
-    // Cut 4: 注目選手ローアングルアップ
-    if (elapsedMs < e4) {
-      const uH = Math.max(0, Math.min(1, (elapsedMs - e3) / Math.max(1, e4 - e3)));
-      return { cutIndex: 4, pose: computeHeroPose(uH) };
+    // Cut 2: ホームチーム スタメン紹介（ピッチ背景・選手がポジションへ散開）
+    if (elapsedMs < e2) {
+      const u = Math.max(0, Math.min(1, (elapsedMs - e1) / Math.max(1, e2 - e1)));
+      return { cutIndex: 2, pose: computePitchBackdropPose(-1, u) };
     }
 
-    // Cut 5: 注目選手アップ終端から通常の試合観戦カメラへ滑らかにズームアウト＆キックオフ接続
-    const u5 = Math.max(0, Math.min(1, (elapsedMs - e4) / Math.max(1, total - e4)));
-    const e5 = u5 < 0.5 ? (4 * u5 * u5 * u5) : (1 - Math.pow(-2 * u5 + 2, 3) / 2);
-    const fromPose = intro.cut5StartPose || computeHeroPose(1.0);
-    intro.cut5StartPose = fromPose;
+    // Cut 3: アウェイチーム スタメン紹介（ピッチ背景）
+    if (elapsedMs < e3) {
+      const u = Math.max(0, Math.min(1, (elapsedMs - e2) / Math.max(1, e3 - e2)));
+      return { cutIndex: 3, pose: computePitchBackdropPose(1, u) };
+    }
+
+    // Cut 4: ピッチ背景から通常の試合観戦カメラへ滑らかにズームアウト＆キックオフ接続
+    const u4 = Math.max(0, Math.min(1, (elapsedMs - e3) / Math.max(1, total - e3)));
+    const e4 = u4 < 0.5 ? (4 * u4 * u4 * u4) : (1 - Math.pow(-2 * u4 + 2, 3) / 2);
+    const fromPose = intro.cut4StartPose || computePitchBackdropPose(1, 1.0);
+    intro.cut4StartPose = fromPose;
     const toPose = computeMatchLiveBaseCameraPose();
-    const arcLift = Math.sin(u5 * Math.PI) * 1.15;
+    const arcLift = Math.sin(u4 * Math.PI) * 0.75;
     return {
-      cutIndex: 5,
+      cutIndex: 4,
       pose: {
-        camX: fromPose.camX + (toPose.camX - fromPose.camX) * e5,
-        camY: fromPose.camY + (toPose.camY - fromPose.camY) * e5 + arcLift,
-        camZ: fromPose.camZ + (toPose.camZ - fromPose.camZ) * e5,
-        lookX: fromPose.lookX + (toPose.lookX - fromPose.lookX) * e5,
-        lookY: fromPose.lookY + (toPose.lookY - fromPose.lookY) * e5,
-        lookZ: fromPose.lookZ + (toPose.lookZ - fromPose.lookZ) * e5,
-        fov: fromPose.fov + (toPose.fov - fromPose.fov) * e5
+        camX: fromPose.camX + (toPose.camX - fromPose.camX) * e4,
+        camY: fromPose.camY + (toPose.camY - fromPose.camY) * e4 + arcLift,
+        camZ: fromPose.camZ + (toPose.camZ - fromPose.camZ) * e4,
+        lookX: fromPose.lookX + (toPose.lookX - fromPose.lookX) * e4,
+        lookY: fromPose.lookY + (toPose.lookY - fromPose.lookY) * e4,
+        lookZ: fromPose.lookZ + (toPose.lookZ - fromPose.lookZ) * e4,
+        fov: fromPose.fov + (toPose.fov - fromPose.fov) * e4
       }
     };
   }
@@ -12865,51 +12962,21 @@ const Stadium3DViewer = (() => {
   function tickMatchPrematchIntro(dt, ts) {
     if (!match3d || !match3d.prematchIntro || !match3d.prematchIntro.active) return;
     const intro = match3d.prematchIntro;
+    if (intro.awaitingStart) return;
     if (!intro.startTs) intro.startTs = ts;
     const elapsedMs = Math.max(0, ts - intro.startTs);
-    const total = Math.max(2000, intro.durationMs || 7600);
+    const total = Math.max(3000, intro.durationMs || 15800);
     const progress = Math.max(0, Math.min(1, elapsedMs / total));
 
-    if (!intro.heroNode) {
-      intro.heroNode = resolvePrematchHeroNode(intro);
-      if (intro.heroNode) {
-        intro.heroOrigYaw = intro.heroNode.yaw;
-      }
+    if (!intro.playersInitialized) {
+      setupPrematchEntranceChoreography(intro);
     }
+    updatePrematchPlayerChoreography(intro, elapsedMs, false);
 
     const res = computePrematchCutPose(intro, elapsedMs);
     intro.pose = res.pose;
     const prevCut = intro.cutIndex;
     intro.cutIndex = res.cutIndex;
-
-    // 注目選手アップカット（Cut 4）中：カメラへ自然に顔を向け、気合表情＋まばたきを演出
-    if (intro.heroNode) {
-      const hero = intro.heroNode;
-      if (res.cutIndex === 4) {
-        const dx = res.pose.camX - hero.curX;
-        const dz = res.pose.camZ - hero.curZ;
-        const desiredYaw = Math.atan2(dx, dz) - 0.16;
-        const dyaw = shortestAngleDelta(hero.yaw, desiredYaw);
-        hero.yaw += dyaw * Math.min(1, dt * 6.5);
-        if (hero.group) hero.group.rotation.y = hero.yaw;
-        if (hero.faceMesh && match3d.getSharedFaceMat) {
-          const isBlink = (elapsedMs % 3100) > 2960;
-          const fh = hero.facialHair || 'none';
-          const bs = hero.browStyle || 'normal';
-          const fKey = `${fh}|${hero.hairHex || '#1a1a1a'}|${bs}|intense|${isBlink ? 'b1' : 'b0'}`;
-          if (hero._faceMatKey !== fKey) {
-            hero._faceExpr = 'intense';
-            hero._faceMatKey = fKey;
-            const fMat = match3d.getSharedFaceMat(fh, hero.hairHex || '#1a1a1a', bs, 'intense', isBlink);
-            if (fMat) hero.faceMesh.material = fMat;
-          }
-        }
-      } else if (res.cutIndex === 5 && typeof intro.heroOrigYaw === 'number') {
-        const dyaw = shortestAngleDelta(hero.yaw, intro.heroOrigYaw);
-        hero.yaw += dyaw * Math.min(1, dt * 6.0);
-        if (hero.group) hero.group.rotation.y = hero.yaw;
-      }
-    }
 
     // 観客に試合前の期待感のある軽いウェーブと応援ポーズの揺れを付与
     if (activeMatchCrowdMeta) {
@@ -12942,7 +13009,7 @@ const Stadium3DViewer = (() => {
     intro.onComplete = null;
     intro.onCutChange = null;
     intro.onProgress = null;
-    restorePrematchHeroPose(intro);
+    restorePrematchPlayersToKickoff();
     match3d.prematchIntro = null;
     if (activeMatchCrowdMeta) {
       const cm = activeMatchCrowdMeta;
@@ -12961,7 +13028,7 @@ const Stadium3DViewer = (() => {
 
   function startMatchPrematchIntro(opts = {}) {
     if (activeMode !== 'match' || !match3d) return false;
-    const cutEnds = Array.isArray(opts.cutEnds) && opts.cutEnds.length === 6 ? opts.cutEnds.slice() : PREMATCH_CUT_ENDS_MS.slice();
+    const cutEnds = Array.isArray(opts.cutEnds) && opts.cutEnds.length === 5 ? opts.cutEnds.slice() : PREMATCH_CUT_ENDS_MS.slice();
     const durationMs = Math.max(3000, Number(opts.durationMs) || cutEnds[cutEnds.length - 1]);
     cutEnds[cutEnds.length - 1] = durationMs;
     const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -12971,18 +13038,17 @@ const Stadium3DViewer = (() => {
       durationMs,
       cutEnds,
       cutIndex: 0,
-      focusSide: opts.focusSide === 'away' ? 'away' : 'home',
-      focusIndex: typeof opts.focusIndex === 'number' ? opts.focusIndex : null,
-      heroNode: null,
-      heroOrigYaw: null,
-      heroBaseAng: null,
-      cut5StartPose: null,
+      playersInitialized: false,
+      scatteredToKickoff: false,
+      cut4StartPose: null,
       pose: computePrematchAerialPose(0),
       onCutChange: typeof opts.onCutChange === 'function' ? opts.onCutChange : null,
       onProgress: typeof opts.onProgress === 'function' ? opts.onProgress : null,
       onComplete: typeof opts.onComplete === 'function' ? opts.onComplete : null
     };
     match3d.prematchIntro = intro;
+    setupPrematchEntranceChoreography(intro);
+    updatePrematchPlayerChoreography(intro, 0, false);
     applyMatchRoofVisibility(true);
     updateCameraTransform();
     if (typeof intro.onCutChange === 'function') {
@@ -12993,25 +13059,24 @@ const Stadium3DViewer = (() => {
 
   function advanceMatchPrematchIntroCut() {
     if (activeMode !== 'match' || !match3d || !match3d.prematchIntro || !match3d.prematchIntro.active) {
-      return { finished: true, cutIndex: 5 };
+      return { finished: true, cutIndex: 4 };
     }
     const intro = match3d.prematchIntro;
-    const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 6 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
+    const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 5 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
     const curCut = Number(intro.cutIndex) || 0;
-    // Cut 4（注目選手アップ）または Cut 5（キックオフ遷移）からのタップは即キックオフ完了へ
-    if (curCut >= 4) {
+    // Cut 3（アウェイスタメン紹介）または Cut 4（キックオフ遷移）からのタップは即キックオフ完了へ
+    if (curCut >= 3) {
       finishMatchPrematchIntroInternal(false);
-      return { finished: true, cutIndex: 5 };
+      return { finished: true, cutIndex: 4 };
     }
-    const nextCut = curCut + 1;
     const nextElapsed = ends[curCut] + 10;
     const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     intro.startTs = nowTs - nextElapsed;
-    intro.cut5StartPose = null;
-    if (!intro.heroNode) {
-      intro.heroNode = resolvePrematchHeroNode(intro);
-      if (intro.heroNode) intro.heroOrigYaw = intro.heroNode.yaw;
+    intro.cut4StartPose = null;
+    if (!intro.playersInitialized) {
+      setupPrematchEntranceChoreography(intro);
     }
+    updatePrematchPlayerChoreography(intro, nextElapsed, true);
     const res = computePrematchCutPose(intro, nextElapsed);
     intro.cutIndex = res.cutIndex;
     intro.pose = res.pose;
@@ -15514,14 +15579,13 @@ const Stadium3DViewer = (() => {
           if (options && options.prematchIntro && match3d) {
             match3d.prematchIntro = {
               active: true,
+              awaitingStart: true,
               startTs: 0,
-              durationMs: Number(options.prematchIntroDurationMs) || 7600,
+              durationMs: Number(options.prematchIntroDurationMs) || 15800,
+              cutEnds: PREMATCH_CUT_ENDS_MS.slice(),
               cutIndex: 0,
-              focusSide: options.playerSide === 'away' ? 'away' : 'home',
-              focusIndex: null,
-              heroNode: null,
-              heroOrigYaw: null,
-              heroBaseAng: null,
+              playersInitialized: false,
+              scatteredToKickoff: false,
               cut4StartPose: null,
               pose: computePrematchAerialPose(0),
               onCutChange: null,

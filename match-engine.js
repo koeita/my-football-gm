@@ -9619,8 +9619,9 @@ function buildPrematchLineupBoardHtml(club, tokens, kitSide, gkKitSide, broadcas
     const isCap = Boolean(capId && p && p.id != null && String(p.id) === capId);
     return {
       idx,
-      x: Math.max(10, Math.min(90, Number(coord.x) || 50)),
-      y: Math.max(11, Math.min(89, Number(coord.y) || 50)),
+      player: p || null,
+      x: Math.max(11, Math.min(89, Number(coord.x) || 50)),
+      y: Math.max(12, Math.min(88, Number(coord.y) || 50)),
       num,
       shortName,
       isGk,
@@ -9628,7 +9629,7 @@ function buildPrematchLineupBoardHtml(club, tokens, kitSide, gkKitSide, broadcas
     };
   });
 
-  // y降順（GK→DF→MF→FW）に並べて1ライン（y差 11以内）単位で遅延を割り当て
+  // y降順（GK→DF→MF→FW）に並べて1ライン（y差 11.5以内）単位で0.44秒ずつ遅延を割り当て
   const byLine = rawNodes.slice().sort((a, b) => b.y - a.y);
   const lineGroups = [];
   byLine.forEach((node) => {
@@ -9641,20 +9642,27 @@ function buildPrematchLineupBoardHtml(club, tokens, kitSide, gkKitSide, broadcas
   });
   const lineDelayMap = new Map();
   lineGroups.forEach((grp, lineIdx) => {
-    const dSec = (0.18 + lineIdx * 0.34).toFixed(2);
+    const dSec = (0.22 + lineIdx * 0.44).toFixed(2);
     grp.items.forEach((node) => lineDelayMap.set(node.idx, dSec));
   });
-  const footerDelaySec = (0.20 + lineGroups.length * 0.34).toFixed(2);
+  const footerDelaySec = (0.24 + lineGroups.length * 0.44).toFixed(2);
 
   const nodesHtml = rawNodes.map((n) => {
     const bg = n.isGk ? gkPri : teamPri;
     const fg = n.isGk ? gkFg : teamFg;
     const sec = n.isGk ? gkSec : teamSec;
-    const delay = lineDelayMap.get(n.idx) || '0.18';
+    const delay = lineDelayMap.get(n.idx) || '0.22';
     const capHtml = n.isCap ? '<span class="lu-cap-dot mono" aria-label="主将">C</span>' : '';
+    const avatarHtml = (n.player && typeof getPlayerAvatarHtml === 'function')
+      ? getPlayerAvatarHtml(n.player, club, 'lu-avatar-canvas', 48)
+      : '';
     return `
       <div class="lu-player-node" style="--lu-x:${n.x}%;--lu-y:${n.y}%;--lu-delay:${delay}s;--lu-node-bg:${esc(bg)};--lu-node-fg:${esc(fg)};--lu-node-sec:${esc(sec)};">
-        <span class="lu-num-badge mono">${esc(n.num)}${capHtml}</span>
+        <div class="lu-avatar-wrap">
+          ${avatarHtml}
+          <span class="lu-num-badge mono">${esc(n.num)}</span>
+          ${capHtml}
+        </div>
         <span class="lu-player-name">${esc(n.shortName)}</span>
       </div>
     `;
@@ -9736,6 +9744,9 @@ function updateMatchPrematchIntroCutUi(cutIndex, meta) {
     capEl.classList.add('is-hidden-cut');
     lineupEl.classList.remove('hidden');
     lineupEl.innerHTML = cutIndex === 2 ? (meta.homeLineupHtml || '') : (meta.awayLineupHtml || '');
+    if (typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(lineupEl);
+    }
     return;
   }
 
@@ -9744,7 +9755,7 @@ function updateMatchPrematchIntroCutUi(cutIndex, meta) {
     lineupEl.innerHTML = '';
   }
 
-  if (cutIndex >= 5) {
+  if (cutIndex >= 4) {
     capEl.classList.add('is-hidden-cut');
     return;
   }
@@ -9759,11 +9770,6 @@ function updateMatchPrematchIntroCutUi(cutIndex, meta) {
   } else if (cutIndex === 1) {
     titleEl.textContent = `${meta.homeName}  vs  ${meta.awayName}`;
     subEl.textContent = `${meta.homeFormation}  ·  ${meta.awayFormation}`;
-  } else if (cutIndex === 4) {
-    const f = meta.focus;
-    titleEl.textContent = `#${f.number} ${f.playerName}`;
-    const roleTag = f.isCaptain ? 'CAPTAIN' : (f.posLabel || 'KEY PLAYER');
-    subEl.textContent = [f.clubName, roleTag].filter(Boolean).join(' · ');
   }
 }
 
@@ -15360,7 +15366,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
           focus
         };
 
-        const INTRO_CUT_ENDS_MS = [1800, 3800, 7600, 11400, 13400, 14400];
+        const INTRO_CUT_ENDS_MS = [1800, 4800, 9800, 14800, 15800];
         const INTRO_DURATION_MS = INTRO_CUT_ENDS_MS[INTRO_CUT_ENDS_MS.length - 1];
         const armIntroFallback = (ms) => {
           if (matchLiveState.prematchIntroFallbackId) {

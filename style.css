@@ -56766,19 +56766,19 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   white-space: nowrap;
 }
 
-/* 陣形ピッチエリア（背面3Dピッチを活かす透過仕様） */
+/* 陣形ピッチエリア（背面3Dピッチを活かす透過仕様・顔アバター表示対応） */
 .lu-pitch-map {
   position: relative;
   width: 100%;
-  height: clamp(238px, 44dvh, 336px);
+  height: clamp(276px, 50dvh, 384px);
   background: linear-gradient(
     180deg,
-    rgba(12, 18, 22, 0.44) 0%,
-    rgba(12, 18, 22, 0.28) 50%,
-    rgba(12, 18, 22, 0.50) 100%
+    rgba(12, 18, 22, 0.42) 0%,
+    rgba(12, 18, 22, 0.24) 50%,
+    rgba(12, 18, 22, 0.48) 100%
   );
-  backdrop-filter: blur(2.5px);
-  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   overflow: hidden;
 }
 
@@ -56801,8 +56801,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   align-items: center;
   gap: 2px;
   opacity: 0;
-  animation: luNodeReveal 0.34s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
-  animation-delay: var(--lu-delay, 0.18s);
+  animation: luNodeReveal 0.36s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  animation-delay: var(--lu-delay, 0.22s);
   will-change: transform, opacity;
 }
 
@@ -56817,28 +56817,50 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   }
 }
 
-.lu-num-badge {
+.lu-avatar-wrap {
   position: relative;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lu-avatar-wrap .lu-avatar-canvas {
+  width: 38px !important;
+  height: 38px !important;
+  display: block;
+  background-color: transparent !important;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+
+.lu-num-badge {
+  position: absolute;
+  left: -5px;
+  bottom: -2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 23px;
-  padding: 0 5px;
-  font-size: 13px;
+  min-width: 18px;
+  height: 15px;
+  padding: 0 3.5px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   background: var(--lu-node-bg, #2ecc71);
   color: var(--lu-node-fg, #ffffff);
-  border-bottom: 2px solid var(--lu-node-sec, rgba(255, 255, 255, 0.85));
+  border-bottom: 1.5px solid var(--lu-node-sec, rgba(255, 255, 255, 0.85));
   white-space: nowrap;
 }
 
 .lu-cap-dot {
   position: absolute;
-  top: -5px;
-  right: -7px;
+  top: -2px;
+  right: -4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -56852,14 +56874,14 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 .lu-player-name {
-  max-width: 78px;
+  max-width: 76px;
   padding: 1px 5px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: 0.01em;
   color: #f4f7fa;
-  background: rgba(12, 16, 22, 0.82);
+  background: rgba(12, 16, 22, 0.84);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -57203,16 +57225,21 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     font-size: 13.5px;
   }
   .lu-pitch-map {
-    height: clamp(228px, 43dvh, 300px);
+    height: clamp(266px, 49dvh, 344px);
+  }
+  .lu-avatar-wrap,
+  .lu-avatar-wrap .lu-avatar-canvas {
+    width: 33px !important;
+    height: 33px !important;
   }
   .lu-player-name {
-    max-width: 68px;
-    font-size: 10px;
+    max-width: 66px;
+    font-size: 9.5px;
   }
   .lu-num-badge {
-    min-width: 25px;
-    height: 21px;
-    font-size: 12px;
+    min-width: 16px;
+    height: 14px;
+    font-size: 9.5px;
   }
   .lu-bench-item {
     font-size: 10px;
