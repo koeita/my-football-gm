@@ -9794,10 +9794,31 @@ function syncMatchPitch3dFrame(options = {}) {
   }
   if (matchLiveState.pitchViewMode !== '3d') return;
   const mdRef = matchLiveState && matchLiveState.matchData;
-  const toPayloadList = (tokens, clubObj) => {
+  const simF0 = (
+    matchLiveState.minute === 0
+    && mdRef
+    && mdRef._simResult
+    && Array.isArray(mdRef._simResult.frames)
+    && mdRef._simResult.frames.length > 0
+    && Array.isArray(mdRef._simResult.frames[0].p)
+    && mdRef._simResult.frames[0].p.length >= 22
+  ) ? mdRef._simResult.frames[0] : null;
+  const simPitchW = (typeof SimPitchEngine !== 'undefined' && SimPitchEngine && SimPitchEngine.PITCH_W) ? SimPitchEngine.PITCH_W : 105;
+  const simPitchH = (typeof SimPitchEngine !== 'undefined' && SimPitchEngine && SimPitchEngine.PITCH_H) ? SimPitchEngine.PITCH_H : 68;
+  const toPayloadList = (tokens, clubObj, sideOffset = 0) => {
     const capId = (clubObj && clubObj.roles && clubObj.roles.captainId) ? String(clubObj.roles.captainId) : null;
     const list = (tokens || []).map((t, idx) => {
-      const c = toRenderedPitchCoord(t.curX, t.curY);
+      let rawX = t.curX;
+      let rawY = t.curY;
+      // 試合開始前（0分）：SimPitchEngine の実フォーメーション＆先攻後攻キックオフ初期配置（frames[0]）をそのまま使用
+      if (simF0 && simF0.p[sideOffset + idx]) {
+        const sp = simF0.p[sideOffset + idx];
+        if (typeof sp[0] === 'number' && typeof sp[1] === 'number') {
+          rawX = clamp((sp[0] / simPitchW) * 100, 0, 100);
+          rawY = clamp((sp[1] / simPitchH) * 100, 0, 100);
+        }
+      }
+      const c = toRenderedPitchCoord(rawX, rawY);
       const p = t.player;
       const rawName = p && p.name ? String(p.name).trim() : '';
       const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
@@ -9848,8 +9869,8 @@ function syncMatchPitch3dFrame(options = {}) {
     cameraMode: options.cameraMode || 'ambient',
     playerSide: getMatchPlayerSide(),
     sidesSwapped: isMatchSidesSwapped(),
-    homePlayers: toPayloadList(matchLiveState.homeBaseTokens, mdRef && mdRef.homeClub),
-    awayPlayers: toPayloadList(matchLiveState.awayBaseTokens, mdRef && mdRef.awayClub),
+    homePlayers: toPayloadList(matchLiveState.homeBaseTokens, mdRef && mdRef.homeClub, 0),
+    awayPlayers: toPayloadList(matchLiveState.awayBaseTokens, mdRef && mdRef.awayClub, 11),
     ball: options.ball || {
       fromX: fromC.x,
       fromY: fromC.y,

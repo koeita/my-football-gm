@@ -12716,8 +12716,9 @@ const Stadium3DViewer = (() => {
   function setupPrematchEntranceChoreography(intro) {
     if (!match3d || !match3d.bounds) return;
     const b = match3d.bounds;
-    const zTunnel = b.minZ + 0.45;
-    const zLine = -0.65;
+    // メインスタンド／ベンチ側（手前 +Z）から入場し、センターサークル手前(zLine = +0.15)へ横一列に整列
+    const zTunnel = b.maxZ - 0.30;
+    const zLine = 0.15;
     const halfSpanX = Math.max(3.6, (b.maxX - b.minX) * 0.44);
     const stepX = Math.min(0.33, (halfSpanX - 0.52) / 10);
 
@@ -12729,32 +12730,32 @@ const Stadium3DViewer = (() => {
         if (!n) continue;
         n._origKickoffX = typeof n.targetX === 'number' ? n.targetX : n.curX;
         n._origKickoffZ = typeof n.targetZ === 'number' ? n.targetZ : n.curZ;
-        // トンネル／バックスタンド中央から2列縦隊で入場開始（先頭ほど奥の外側スロットへ進み、すれ違いゼロで全員ほぼ同時に整列）
+        // メインスタンド側(+Z)トンネルから2列縦隊で北向き(-Z)へ入場開始
         const startX = sideSign * 0.32;
-        const startZ = zTunnel - i * 0.22;
+        const startZ = zTunnel + i * 0.22;
         n._introStartX = startX;
         n._introStartZ = startZ;
-        // 横一列整列位置（先頭 i=0 が最外側、最後尾 i=10 がセンター寄り → 全員の歩行距離が約5.5〜6.6mで均一化）
+        // 横一列整列位置（先頭 i=0 が最外側、最後尾 i=10 がセンター寄り → 全員すれ違いなく同時整列）
         const lineSlot = (count - 1) - i;
         n._introLineX = sideSign * (0.42 + lineSlot * stepX);
         n._introLineZ = zLine;
         n._introDirectPos = true;
         n._prematchFaceYaw = 0;
-        n._prematchForcedYaw = 0;
+        n._prematchForcedYaw = Math.PI; // 入場時は北(-Z)向きに直進
         n.curX = startX;
         n.curZ = startZ;
         n.targetX = startX;
         n.targetZ = startZ;
         n.vx = 0;
         n.vz = 0;
-        n.yaw = 0;
+        n.yaw = Math.PI;
         if (n.group) {
           n.group.rotation.set(0, 0, 0);
           n.group.position.x = startX;
           n.group.position.z = startZ;
         }
         if (n.rig) {
-          n.rig.rotation.set(0, 0, 0);
+          n.rig.rotation.set(0, Math.PI, 0);
         }
       }
     };
@@ -12768,7 +12769,7 @@ const Stadium3DViewer = (() => {
     if (!match3d || !intro.playersInitialized) return;
     const ends = Array.isArray(intro.cutEnds) && intro.cutEnds.length === 5 ? intro.cutEnds : PREMATCH_CUT_ENDS_MS;
     const e1 = ends[1];
-    const walkSpd = 1.32; // 約5.0秒で22名全員がすれ違いなく横一列に整列完了し、残り2.4秒正面を向いて並ぶペース
+    const walkSpd = 1.42; // 手前(+Z)から約5.0秒で22名全員が整列完了し、残り2.4秒メインスタンド向きで並ぶペース
     const tSec = Math.max(0, elapsedMs * 0.001);
 
     const updateSide = (nodes, sideSign) => {
@@ -12777,12 +12778,12 @@ const Stadium3DViewer = (() => {
         const n = nodes[i];
         if (!n) continue;
         if (elapsedMs < e1) {
-          // Cut 0〜Cut 1：2区間ウェイポイント行進（トンネル直進 +Z → 整列ラインへ横展開 → 正面 +Z を向いて停止整列）
+          // Cut 0〜Cut 1：手前(+Z)トンネルから北(-Z)へ直進 → 整列ラインで左右展開 → メインスタンド(+Z)を向いて停止整列
           const sx = n._introStartX;
           const sz = n._introStartZ;
           const lx = n._introLineX;
           const lz = n._introLineZ;
-          const seg1Len = Math.max(0.01, lz - sz);      // 南向き(+Z)の行進距離
+          const seg1Len = Math.max(0.01, sz - lz);           // 北向き(-Z)の行進距離
           const seg2Len = Math.max(0.01, Math.abs(lx - sx)); // 横展開距離
           const totalDist = seg1Len + seg2Len;
           const traveled = Math.max(0, tSec * walkSpd);
@@ -12791,23 +12792,23 @@ const Stadium3DViewer = (() => {
           let pz = sz;
           let vx = 0;
           let vz = 0;
-          let forcedYaw = 0;
+          let forcedYaw = Math.PI;
 
           if (traveled <= 0.001) {
             px = sx;
             pz = sz;
             vx = 0;
             vz = 0;
-            forcedYaw = 0; // 正面(+Z)向き
+            forcedYaw = Math.PI;
           } else if (traveled < seg1Len) {
-            // 区間1：トンネルからセンターライン手前まで真っ直ぐ正面(+Z)へ歩く
+            // 区間1：メインスタンド側(+Z)からセンターラインへ真っ直ぐ北向き(-Z)に歩く
             px = sx;
-            pz = sz + traveled;
+            pz = sz - traveled;
             vx = 0;
-            vz = walkSpd;
-            forcedYaw = 0;
+            vz = -walkSpd;
+            forcedYaw = Math.PI;
           } else if (traveled < totalDist) {
-            // 区間2：横一列の自分の立ち位置へ左(-X)または右(+X)へ歩く
+            // 区間2：横一列の立ち位置へ左(-X)または右(+X)へ歩く
             const rem = traveled - seg1Len;
             const dirX = lx >= sx ? 1 : -1;
             px = sx + dirX * rem;
@@ -12816,7 +12817,7 @@ const Stadium3DViewer = (() => {
             vz = 0;
             forcedYaw = dirX > 0 ? (Math.PI * 0.5) : (-Math.PI * 0.5);
           } else {
-            // 区間3：整列完了！横一列に静止して真っ直ぐカメラ側(+Z)を向く
+            // 区間3：整列完了！横一列に静止してメインスタンド／カメラ側(+Z)を真っ直ぐ向く
             px = lx;
             pz = lz;
             vx = 0;
@@ -12927,38 +12928,38 @@ const Stadium3DViewer = (() => {
       return { cutIndex: 0, pose: computePrematchAerialPose(u) };
     }
 
-    // Cut 1: 選手入場＆横一列整列カット（前半は入場行進〜展開を正面やや引きで捉え、後半は整列22名の正面を左→右へパン）
+    // Cut 1: 手前(+Z)メインスタンド側からの選手入場＆横一列整列カット（入場〜展開を捉えた後、正面を左→右へパン）
     if (elapsedMs < e1) {
       const u = Math.max(0, Math.min(1, (elapsedMs - e0) / Math.max(1, e1 - e0)));
       const spanX = Math.min(3.3, (b.maxX - b.minX) * 0.28);
-      const closeZ = isPortrait ? 1.85 : 1.48;
-      if (u < 0.42) {
-        const uA = u / 0.42;
+      const closeZ = isPortrait ? 2.65 : 2.30;
+      if (u < 0.46) {
+        const uA = u / 0.46;
         const eA = uA * uA * (3 - 2 * uA);
         return {
           cutIndex: 1,
           pose: {
-            camX: -spanX * eA,
-            camY: b.y + 1.05 - eA * 0.49,
-            camZ: (isPortrait ? 3.2 : 2.6) - eA * ((isPortrait ? 3.2 : 2.6) - closeZ),
-            lookX: -spanX * 0.72 * eA,
-            lookY: b.y + 0.38 - eA * 0.04,
-            lookZ: -1.15 + eA * 0.47,
+            camX: -spanX * 0.85 * eA - 0.85 * (1 - eA),
+            camY: b.y + 1.15 - eA * 0.59,
+            camZ: (isPortrait ? 3.65 : 3.15) - eA * ((isPortrait ? 3.65 : 3.15) - closeZ),
+            lookX: -spanX * 0.65 * eA,
+            lookY: b.y + 0.36,
+            lookZ: 1.05 - eA * 0.90,
             fov: 40.5 - eA * 2.0 + portraitFovBoost * 0.52
           }
         };
       }
-      const uB = (u - 0.42) / 0.58;
+      const uB = (u - 0.46) / 0.54;
       const eB = uB * uB * (3 - 2 * uB);
       return {
         cutIndex: 1,
         pose: {
-          camX: -spanX + eB * (spanX * 2.0),
+          camX: -spanX * 0.85 + eB * (spanX * 1.70),
           camY: b.y + 0.56 + Math.sin(uB * Math.PI) * 0.06,
           camZ: closeZ,
-          lookX: -spanX * 0.72 + eB * (spanX * 1.44),
+          lookX: -spanX * 0.65 + eB * (spanX * 1.30),
           lookY: b.y + 0.34,
-          lookZ: -0.68,
+          lookZ: 0.15,
           fov: 38.5 + portraitFovBoost * 0.52
         }
       };
