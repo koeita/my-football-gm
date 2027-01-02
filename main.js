@@ -11626,24 +11626,37 @@ function renderNegotiationModal() {
 
     <div class="neg-control-group">
       <div class="neg-clauses-grid ${includeReleaseClause ? '' : 'is-single'}">
-        <label class="neg-clause-item">
+        <div class="neg-clause-item is-full-span">
           <span>約束序列 <span class="neg-inline-hint">希望: ${desiredMeta.label}</span></span>
-          <select id="neg-status-select" class="role-select" ${session.completed ? 'disabled' : ''}>
+          <select id="neg-status-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${session.completed ? 'disabled' : ''}>
             <option value="key" ${curStatusKey === 'key' ? 'selected' : ''}>絶対的主力 (出場70%+)</option>
             <option value="first_team" ${curStatusKey === 'first_team' ? 'selected' : ''}>レギュラー (出場45%+)</option>
             <option value="rotation" ${curStatusKey === 'rotation' ? 'selected' : ''}>ローテーション (出場20%+)</option>
             <option value="backup" ${curStatusKey === 'backup' ? 'selected' : ''}>バックアップ (確約なし)</option>
           </select>
-        </label>
-        ${includeReleaseClause ? `
-          <label class="neg-clause-item">
+          <div class="ui-seg-group ui-seg-grid-2" data-seg-for="neg-status-select" role="radiogroup" aria-label="約束序列">
+            <button type="button" class="ui-seg-btn is-stacked ${curStatusKey === 'key' ? 'is-active' : ''}" data-seg-val="key" role="radio" aria-checked="${curStatusKey === 'key'}" ${session.completed ? 'disabled' : ''}><span>絶対的主力</span><span class="ui-seg-sub mono">出場70%+</span></button>
+            <button type="button" class="ui-seg-btn is-stacked ${curStatusKey === 'first_team' ? 'is-active' : ''}" data-seg-val="first_team" role="radio" aria-checked="${curStatusKey === 'first_team'}" ${session.completed ? 'disabled' : ''}><span>レギュラー</span><span class="ui-seg-sub mono">出場45%+</span></button>
+            <button type="button" class="ui-seg-btn is-stacked ${curStatusKey === 'rotation' ? 'is-active' : ''}" data-seg-val="rotation" role="radio" aria-checked="${curStatusKey === 'rotation'}" ${session.completed ? 'disabled' : ''}><span>ローテーション</span><span class="ui-seg-sub mono">出場20%+</span></button>
+            <button type="button" class="ui-seg-btn is-stacked ${curStatusKey === 'backup' ? 'is-active' : ''}" data-seg-val="backup" role="radio" aria-checked="${curStatusKey === 'backup'}" ${session.completed ? 'disabled' : ''}><span>バックアップ</span><span class="ui-seg-sub mono">確約なし</span></button>
+          </div>
+        </div>
+        ${includeReleaseClause ? (() => {
+          const clauseVal = Math.round((session.agreedFee || session.demandedFee || 5000) * 1.5);
+          const hasClause = Boolean(session.releaseClause);
+          return `
+          <div class="neg-clause-item is-full-span">
             <span>契約解除金</span>
-            <select id="neg-clause-select" class="role-select" ${session.completed ? 'disabled' : ''}>
-              <option value="0" ${!session.releaseClause ? 'selected' : ''}>設定なし</option>
-              <option value="${Math.round((session.agreedFee || session.demandedFee || 5000) * 1.5)}" ${session.releaseClause ? 'selected' : ''}>${formatMoney(Math.round((session.agreedFee || session.demandedFee || 5000) * 1.5))}</option>
+            <select id="neg-clause-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${session.completed ? 'disabled' : ''}>
+              <option value="0" ${!hasClause ? 'selected' : ''}>設定なし</option>
+              <option value="${clauseVal}" ${hasClause ? 'selected' : ''}>${formatMoney(clauseVal)}</option>
             </select>
-          </label>
-        ` : ''}
+            <div class="ui-seg-group is-full" data-seg-for="neg-clause-select" role="radiogroup" aria-label="契約解除金">
+              <button type="button" class="ui-seg-btn ${!hasClause ? 'is-active' : ''}" data-seg-val="0" role="radio" aria-checked="${!hasClause}" ${session.completed ? 'disabled' : ''}>設定なし</button>
+              <button type="button" class="ui-seg-btn mono ${hasClause ? 'is-active' : ''}" data-seg-val="${clauseVal}" role="radio" aria-checked="${hasClause}" ${session.completed ? 'disabled' : ''}>${formatMoney(clauseVal)}</button>
+            </div>
+          </div>`;
+        })() : ''}
       </div>
     </div>
 
@@ -11889,22 +11902,32 @@ function renderNegotiationModal() {
 
       <div class="neg-control-group">
         <div class="neg-clauses-grid">
-          <label class="neg-clause-item">
+          <div class="neg-clause-item">
             <span>支払方法</span>
-            <select id="neg-installment-select" class="role-select" ${session.completed ? 'disabled' : ''}>
+            <select id="neg-installment-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${session.completed ? 'disabled' : ''}>
               <option value="1" ${(session.installmentYears || 1) === 1 ? 'selected' : ''}>一括払い</option>
               <option value="2" ${session.installmentYears === 2 ? 'selected' : ''}>2年分割</option>
               <option value="3" ${session.installmentYears === 3 ? 'selected' : ''}>3年分割</option>
             </select>
-          </label>
-          <label class="neg-clause-item">
+            <div class="ui-seg-group is-full" data-seg-for="neg-installment-select" role="radiogroup" aria-label="支払方法">
+              <button type="button" class="ui-seg-btn ${(session.installmentYears || 1) === 1 ? 'is-active' : ''}" data-seg-val="1" role="radio" aria-checked="${(session.installmentYears || 1) === 1}" ${session.completed ? 'disabled' : ''}>一括</button>
+              <button type="button" class="ui-seg-btn ${session.installmentYears === 2 ? 'is-active' : ''}" data-seg-val="2" role="radio" aria-checked="${session.installmentYears === 2}" ${session.completed ? 'disabled' : ''}>2年分割</button>
+              <button type="button" class="ui-seg-btn ${session.installmentYears === 3 ? 'is-active' : ''}" data-seg-val="3" role="radio" aria-checked="${session.installmentYears === 3}" ${session.completed ? 'disabled' : ''}>3年分割</button>
+            </div>
+          </div>
+          <div class="neg-clause-item">
             <span>次回移籍時の分配</span>
-            <select id="neg-sellon-select" class="role-select" ${session.completed ? 'disabled' : ''}>
+            <select id="neg-sellon-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${session.completed ? 'disabled' : ''}>
               <option value="0" ${(session.sellOnPct || 0) === 0 ? 'selected' : ''}>なし</option>
               <option value="10" ${session.sellOnPct === 10 ? 'selected' : ''}>売却額の10%</option>
               <option value="20" ${session.sellOnPct === 20 ? 'selected' : ''}>売却額の20%</option>
             </select>
-          </label>
+            <div class="ui-seg-group is-full" data-seg-for="neg-sellon-select" role="radiogroup" aria-label="次回移籍時の分配">
+              <button type="button" class="ui-seg-btn ${(session.sellOnPct || 0) === 0 ? 'is-active' : ''}" data-seg-val="0" role="radio" aria-checked="${(session.sellOnPct || 0) === 0}" ${session.completed ? 'disabled' : ''}>なし</button>
+              <button type="button" class="ui-seg-btn mono ${session.sellOnPct === 10 ? 'is-active' : ''}" data-seg-val="10" role="radio" aria-checked="${session.sellOnPct === 10}" ${session.completed ? 'disabled' : ''}>10%</button>
+              <button type="button" class="ui-seg-btn mono ${session.sellOnPct === 20 ? 'is-active' : ''}" data-seg-val="20" role="radio" aria-checked="${session.sellOnPct === 20}" ${session.completed ? 'disabled' : ''}>20%</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -22924,7 +22947,7 @@ function renderRoster() {
     let loanListingBtnHtml = '';
     if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
       if (p.isLoanListed) {
-        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル</button>`;
+        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active is-listing-active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除">レンタル</button>`;
       } else {
         loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間期限付き移籍（レンタル放出）リストに設定">レンタル</button>`;
       }
@@ -22934,7 +22957,7 @@ function renderRoster() {
     let transferListingBtnHtml = '';
     if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
       if (p.transferListed) {
-        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出リスト</button>`;
+        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active is-listing-active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除">放出リスト</button>`;
       } else {
         transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
       }
@@ -23383,10 +23406,10 @@ function renderShortlist() {
         offerBtnHtml = `<button type="button" class="btn btn-sm btn-offer-accept market-offer-slot-btn" data-goto-offers="outgoing">${needsPersonal ? '個人交渉へ' : '契約確定へ'}</button>`;
       } else if (activeOutOffer.status === 'cpu_counter') {
         offerStatusBadge = '<span class="sub-badge" style="background: rgba(243, 156, 18, 0.2); color: #f39c12; border-color: #f39c12;">逆提示あり</span>';
-        offerBtnHtml = `<button type="button" class="btn btn-sm market-offer-slot-btn" data-goto-offers="outgoing" style="background: #f39c12; color: #0d1117;">回答確認</button>`;
+        offerBtnHtml = `<button type="button" class="btn btn-accent btn-sm market-offer-slot-btn" data-goto-offers="outgoing">回答確認</button>`;
       } else {
         offerStatusBadge = `<span class="sub-badge" style="background: rgba(243, 156, 18, 0.15); color: #f39c12;">回答待ち(${waitTxt})</span>`;
-        offerBtnHtml = `<button type="button" class="btn btn-sm btn-disabled market-offer-slot-btn" disabled style="opacity: 0.65;">送信中</button>`;
+        offerBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>送信中</button>`;
       }
     } else {
       offerBtnHtml = `<button type="button" class="btn btn-primary btn-sm btn-formal-offer market-offer-slot-btn" data-formal-offer-id="${p.id}">交渉</button>`;
@@ -23395,7 +23418,7 @@ function renderShortlist() {
     if (!isMyClub && !scoutView.isScouted) {
       const isScoutingNow = activeScouts.find(a => a.playerId === p.id);
       if (isScoutingNow) {
-        scoutBtnHtml = `<button type="button" class="btn btn-sm btn-disabled mono market-scout-slot-btn" disabled style="opacity:0.75;">調査中(${isScoutingNow.daysRemaining}日)</button>`;
+        scoutBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono market-scout-slot-btn" disabled>調査中(${isScoutingNow.daysRemaining}日)</button>`;
       } else {
         scoutBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-scout-dispatch mono market-scout-slot-btn" data-scout-player-id="${p.id}" title="スカウトを派遣して能力・契約条件を解明">調査</button>`;
       }
@@ -23639,25 +23662,25 @@ function renderIncomingOffers() {
         statusBadge = `<span class="offer-deadline-badge mono accent-green">加入完了</span>`;
         actionButtons = `
           <span class="mono accent-green" style="font-size: 11.5px; padding: 4px;">契約成立・チーム加入済み</span>
-          <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
+          <button type="button" class="btn btn-ghost btn-xs btn-outgoing-remove" data-outgoing-remove="${offer.id}" title="この履歴を一覧から消去">履歴削除</button>
         `;
       } else if (offer.status === 'rejected') {
         statusBadge = `<span class="offer-deadline-badge mono text-danger">交渉決裂</span>`;
         actionButtons = `
           <span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">オファーは拒絶されました</span>
-          <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
+          <button type="button" class="btn btn-ghost btn-xs btn-outgoing-remove" data-outgoing-remove="${offer.id}" title="この履歴を一覧から消去">履歴削除</button>
         `;
       } else if (offer.status === 'expired') {
         statusBadge = `<span class="offer-deadline-badge mono text-muted">期限切れ</span>`;
         actionButtons = `
           <span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">確定期限切れにより交渉失効</span>
-          <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
+          <button type="button" class="btn btn-ghost btn-xs btn-outgoing-remove" data-outgoing-remove="${offer.id}" title="この履歴を一覧から消去">履歴削除</button>
         `;
       } else {
         statusBadge = `<span class="offer-deadline-badge mono text-muted">撤回済み</span>`;
         actionButtons = `
           <span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">撤回済み</span>
-          <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
+          <button type="button" class="btn btn-ghost btn-xs btn-outgoing-remove" data-outgoing-remove="${offer.id}" title="この履歴を一覧から消去">履歴削除</button>
         `;
       }
 
@@ -23673,13 +23696,13 @@ function renderIncomingOffers() {
           </div>
 
           <div class="offer-card-player-row">
-            <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="background: none; border: none; padding: 0; cursor: pointer;">
+            <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示">
               ${avatarHtml}
             </button>
             <div class="offer-player-meta">
               <div class="offer-player-name">
                 <span class="pos-inline pos-${escapeCommHtml(offer.playerPos)} mono" style="font-weight:800;">${offer.playerPos}</span>
-                <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
+                <button type="button" class="player-name-link clickable-player-name offer-player-name-btn" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示">
                   #${offer.squadNumber} ${(target && (target.fullName || target.name)) || offer.playerName}
                 </button>
               </div>
@@ -23817,7 +23840,7 @@ function renderIncomingOffers() {
       if (offer.isLoanOffer) {
         deadlineBadge = `<div class="offer-deadline-badge mono accent-green">レンタル打診　${dlLabel}</div>`;
         actionButtons = `
-          <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}" style="font-weight: 700;">レンタルへ送り出す</button>
+          <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}">レンタルへ送り出す</button>
           <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">残留させる</button>
         `;
       } else {
@@ -23842,13 +23865,13 @@ function renderIncomingOffers() {
         </div>
 
         <div class="offer-card-player-row">
-          <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="background: none; border: none; padding: 0; cursor: pointer;">
+          <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示">
             ${avatarHtml}
           </button>
           <div class="offer-player-meta">
             <div class="offer-player-name">
               <span class="pos-inline pos-${escapeCommHtml(offer.playerPos)} mono" style="font-weight:800;">${offer.playerPos}</span>
-              <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
+              <button type="button" class="player-name-link clickable-player-name offer-player-name-btn" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示">
                 #${offer.squadNumber} ${(target && (target.fullName || target.name)) || offer.playerName}
               </button>
             </div>
@@ -24688,16 +24711,16 @@ function renderMarket() {
       const activeOutOffer = outgoingList.find(o => o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
       let directOfferBtn = '';
       if (isPreContracted) {
-        directOfferBtn = `<button type="button" class="btn btn-sm btn-disabled market-offer-slot-btn" disabled style="opacity:0.65;">来季内定</button>`;
+        directOfferBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>来季内定</button>`;
       } else if (activeOutOffer) {
         const waitTxt = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(activeOutOffer, activeOutOffer.pendingDays) : `${activeOutOffer.pendingDays || 1}日`;
         if (activeOutOffer.status === 'agreed') {
           const needsPersonal = (activeOutOffer.dealType || 'buy') === 'buy' && !activeOutOffer.personalTermsAgreed;
           directOfferBtn = `<button type="button" class="btn btn-sm btn-offer-accept market-offer-slot-btn" data-goto-offers="outgoing">${needsPersonal ? '個人交渉へ' : '契約確定へ'}</button>`;
         } else if (activeOutOffer.status === 'cpu_counter') {
-          directOfferBtn = `<button type="button" class="btn btn-sm market-offer-slot-btn" data-goto-offers="outgoing" style="background:#f39c12;color:#0d1117;">回答確認</button>`;
+          directOfferBtn = `<button type="button" class="btn btn-accent btn-sm market-offer-slot-btn" data-goto-offers="outgoing">回答確認</button>`;
         } else {
-          directOfferBtn = `<button type="button" class="btn btn-sm btn-disabled market-offer-slot-btn" disabled style="opacity:0.65;">回答待(${waitTxt})</button>`;
+          directOfferBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>回答待(${waitTxt})</button>`;
         }
       } else {
         directOfferBtn = `<button type="button" class="btn btn-primary btn-sm btn-market-direct-offer market-offer-slot-btn" data-formal-offer-id="${p.id}" title="直接オファー・交渉を開く">交渉</button>`;
@@ -24705,7 +24728,7 @@ function renderMarket() {
       let scoutBtn = '';
       if (!scoutView.isScouted) {
         if (isScoutingNow) {
-          scoutBtn = `<button type="button" class="btn btn-sm btn-disabled mono market-scout-slot-btn" disabled style="opacity:0.75;">調査中(${isScoutingNow.daysRemaining}日)</button>`;
+          scoutBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono market-scout-slot-btn" disabled>調査中(${isScoutingNow.daysRemaining}日)</button>`;
         } else {
           scoutBtn = `<button type="button" class="btn btn-secondary btn-sm btn-scout-dispatch mono market-scout-slot-btn" data-scout-player-id="${p.id}" title="スカウトを派遣して能力・契約条件を解明">調査</button>`;
         }
@@ -25055,7 +25078,7 @@ function renderYouthScoutingPanel() {
               <div style="display:flex; align-items:center; gap:8px;">
                 <span>次回報告: ${nextRep}日後 (報告済:${repCnt}回)</span>
                 <span class="${t.daysRemaining <= 7 ? 'accent-gold' : ''}">残${t.daysRemaining}日</span>
-                <button type="button" class="btn btn-secondary btn-sm mono btn-recall-youth-scout" data-task-id="${t.id}" style="padding:1px 6px; font-size:10px;">帰還</button>
+                <button type="button" class="btn btn-secondary btn-xs mono btn-recall-youth-scout" data-task-id="${t.id}">帰還</button>
               </div>
             </div>
             <div class="youth-scout-progress-track"><div class="youth-scout-progress-fill" style="width:${pct}%"></div></div>
@@ -29218,7 +29241,7 @@ function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerC
     <div class="profile-compare-section" id="profile-compare-section">
       <div class="profile-compare-head">
         <span class="profile-compare-title">比較対象</span>
-        <select class="profile-compare-select mono" id="profile-compare-select" aria-label="比較する自クラブ選手">
+        <select class="ui-select profile-compare-select mono" id="profile-compare-select" aria-label="比較する自クラブ選手">
           ${optionsHtml}
         </select>
       </div>
@@ -30304,7 +30327,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
                 <span class="text-muted mono" style="font-size: 10px;">同時枠 ${activeTrainCount}/${maxTrainSlots}　完了 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER}　${speedHint}</span>
-                <button type="button" class="btn btn-secondary btn-sm btn-cancel-training" data-player-id="${p.id}" style="padding: 4px 10px; font-size: 11px; white-space: nowrap;">特訓中止</button>
+                <button type="button" class="btn btn-secondary btn-sm btn-cancel-training" data-player-id="${p.id}">特訓中止</button>
               </div>
             </div>
           </div>
@@ -30341,10 +30364,10 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
           <div class="ui-kv-content">
             <div class="profile-training-box" style="margin-top: 0;">
               <div class="training-select-row">
-                <select class="form-select form-select-sm training-pos-select" id="training-target-select-${p.id}" ${slotFull ? 'disabled' : ''} style="padding: 5px 8px; font-size: 11.5px; flex: 1; min-width: 0; background: #1a222d; color: #fff; border: 1px solid var(--border-color); border-radius: 4px;">
+                <select class="ui-select form-select form-select-sm training-pos-select" id="training-target-select-${p.id}" ${slotFull ? 'disabled' : ''}>
                   ${optionsHtml}
                 </select>
-                <button type="button" class="btn btn-accent btn-sm btn-start-training" data-player-id="${p.id}" ${slotFull ? 'disabled' : ''} style="padding: 5px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">${slotFull ? '枠満杯' : '特訓開始'}</button>
+                <button type="button" class="btn btn-accent btn-sm btn-start-training" data-player-id="${p.id}" ${slotFull ? 'disabled' : ''}>${slotFull ? '枠満杯' : '特訓開始'}</button>
               </div>
               <div class="text-muted mono" style="font-size: 10px; margin-top: 5px; line-height: 1.35;">
                 同時枠 <span style="color:${slotFull ? '#f87171' : '#2ecc71'}; font-weight:700;">${activeTrainCount}/${maxTrainSlots}</span>　生涯特訓 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER}　${speedHint}
@@ -30619,16 +30642,16 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     const activeScout = (gameState.activeScoutAssignments || []).find(a => a.playerId === p.id);
     const scoutActionBtn = !scoutView.isScouted
       ? (activeScout
-        ? `<button type="button" class="btn btn-sm btn-disabled mono" disabled style="padding: 8px 12px; opacity: 0.75;">調査中(${activeScout.daysRemaining}日)</button>`
-        : `<button type="button" class="btn btn-secondary btn-sm mono" data-profile-scout-dispatch="${p.id}" style="padding: 8px 12px; font-weight: 700;">調査派遣</button>`)
+        ? `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono profile-action-btn" disabled>調査中(${activeScout.daysRemaining}日)</button>`
+        : `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn" data-profile-scout-dispatch="${p.id}">調査派遣</button>`)
       : '';
     return `
     <div class="profile-ability-actions">
       ${scoutActionBtn}
-      <button type="button" class="btn btn-primary btn-sm mono" data-profile-direct-offer="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 12px;">
+      <button type="button" class="btn btn-primary btn-sm mono profile-action-btn is-grow" data-profile-direct-offer="${p.id}">
         獲得交渉を開く
       </button>
-      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-shortlist-toggle="${p.id}" style="padding: 8px 14px; font-weight: 700;">
+      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn" data-profile-shortlist-toggle="${p.id}">
         ${isInShortlist(p.id) ? 'ターゲット登録済' : 'ターゲットに追加'}
       </button>
     </div>`;
@@ -30639,7 +30662,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       const fromName = (p.loanStatus && p.loanStatus.fromClubName) || '他クラブ';
       const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, playerClub) : { ok: false, fee: 0, isTimingOk: false, reason: '' };
       const buyOptBtnHtml = bo.fee > 0
-        ? `<button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-sm mono" data-profile-loan-buyopt="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? '買取オプションを行使して完全移籍獲得' : bo.reason)}" style="flex: 1; font-weight: 700; padding: 8px 10px;">買取OP行使（${formatMoney(bo.fee)}）</button>`
+        ? `<button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-sm mono profile-action-btn is-grow" data-profile-loan-buyopt="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? '買取オプションを行使して完全移籍獲得' : bo.reason)}">買取OP行使（${formatMoney(bo.fee)}）</button>`
         : '';
       return `
       <div class="profile-loan-bar">
@@ -30655,7 +30678,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         ? `買取OP <strong class="accent-gold mono">${formatMoney(outOpt)}</strong>（呼戻不可）`
         : (rc.hasRecallClause ? '<span class="accent-green">呼び戻し条項付（無料）</span>' : '<span class="text-muted">呼び戻し条項なし</span>');
       const recallBtnHtml = rc.hasRecallClause
-        ? `<button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-sm mono" data-profile-loan-recall="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}" style="flex: 1; font-weight: 700; padding: 8px 10px;">レンタルバック（無料呼び戻し）</button>`
+        ? `<button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-sm mono profile-action-btn is-grow" data-profile-loan-recall="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}">レンタルバック（無料呼び戻し）</button>`
         : '';
       return `
       <div class="profile-loan-bar">
@@ -30667,10 +30690,10 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     const loanEligible = !p.isRetired && !isOutOnLoan;
     const loanBtnLabel = p.isLoanListed ? 'レンタル解除' : 'レンタルリスト';
     const loanActionBtn = loanEligible
-      ? `<button type="button" class="btn btn-secondary btn-sm mono" data-profile-loan-list="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">${loanBtnLabel}</button>`
+      ? `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-loan-list="${p.id}">${loanBtnLabel}</button>`
       : '';
     const retireActionBtn = p.retirementStatus === 'considering'
-      ? `<button type="button" class="btn btn-primary btn-sm mono" data-profile-retirement-consult="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">進退相談を開く</button>`
+      ? `<button type="button" class="btn btn-primary btn-sm mono profile-action-btn is-grow" data-profile-retirement-consult="${p.id}">進退相談を開く</button>`
       : '';
     const numEditStatus = typeof canEditSquadNumbers === 'function'
       ? canEditSquadNumbers(playerClub, { isNewArrival: Boolean(p._canInitialNumberPick) })
@@ -30678,13 +30701,13 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     return `
     <div class="profile-ability-actions" style="flex-wrap: wrap;">
       ${retireActionBtn}
-      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
+      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''}>
         ${p.contractRefused ? '契約延長打ち切り済' : '契約延長交渉'}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-squad-number="${p.id}" ${(!p.isRetired && numEditStatus.ok) ? '' : 'disabled'} title="${numEditStatus.ok ? '背番号を変更' : 'プレシーズン・移籍期間中のみ変更可能'}" style="flex: 1; font-weight: 700; padding: 8px 10px;">
+      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-squad-number="${p.id}" ${(!p.isRetired && numEditStatus.ok) ? '' : 'disabled'} title="${numEditStatus.ok ? '背番号を変更' : 'プレシーズン・移籍期間中のみ変更可能'}">
         背番号変更
       </button>
-      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-transfer-list="${p.id}" ${isOutOnLoan ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
+      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-transfer-list="${p.id}" ${isOutOnLoan ? 'disabled' : ''}>
         ${listBtnLabel}
       </button>
       ${loanActionBtn}
@@ -37780,22 +37803,22 @@ function renderTacticalRolesAndChemBar(club) {
       </div>
     </div>
     <div class="roles-chem-selectors">
-      <label class="role-select-item">
+      <div class="role-select-item">
         <span class="mono">主将(C)</span>
-        <select id="select-role-captain" class="role-select">${buildPlayerOpts(roles.captainId)}</select>
-      </label>
-      <label class="role-select-item">
+        <select id="select-role-captain" class="ui-select role-select" data-ui-picker="1" aria-label="主将(C)">${buildPlayerOpts(roles.captainId)}</select>
+      </div>
+      <div class="role-select-item">
         <span class="mono">PK</span>
-        <select id="select-role-pk" class="role-select">${buildPlayerOpts(roles.pkKickerId)}</select>
-      </label>
-      <label class="role-select-item">
+        <select id="select-role-pk" class="ui-select role-select" data-ui-picker="1" aria-label="PKキッカー">${buildPlayerOpts(roles.pkKickerId)}</select>
+      </div>
+      <div class="role-select-item">
         <span class="mono">FK/CK</span>
-        <select id="select-role-setpiece" class="role-select">${buildPlayerOpts(roles.setPieceKickerId)}</select>
-      </label>
-      <label class="role-select-item">
+        <select id="select-role-setpiece" class="ui-select role-select" data-ui-picker="1" aria-label="FK/CKキッカー">${buildPlayerOpts(roles.setPieceKickerId)}</select>
+      </div>
+      <div class="role-select-item">
         <span class="mono">交代方針</span>
-        <select id="select-sub-policy" class="role-select">${subOpts}</select>
-      </label>
+        <select id="select-sub-policy" class="ui-select role-select" data-ui-picker="1" aria-label="交代方針">${subOpts}</select>
+      </div>
     </div>
   `;
 
@@ -37807,6 +37830,7 @@ function renderTacticalRolesAndChemBar(club) {
   bindSel('select-role-pk', (v) => { club.roles.pkKickerId = v; scheduleAutoSave(); });
   bindSel('select-role-setpiece', (v) => { club.roles.setPieceKickerId = v; scheduleAutoSave(); });
   bindSel('select-sub-policy', (v) => { club.subPolicy = v; scheduleAutoSave(); });
+  if (typeof enhanceUiSelectPickers === 'function') enhanceUiSelectPickers(bar);
 }
 
 /**
@@ -38236,11 +38260,11 @@ function renderManagerManagementPanel() {
         </div>
         <div class="manager-current-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
           ${(mgr.contractYears || 0) <= 1 ? `
-            <button type="button" class="btn btn-secondary mono" id="btn-extend-manager-contract" style="font-weight: 700; padding: 10px 16px;">
+            <button type="button" class="btn btn-secondary mono manager-action-btn" id="btn-extend-manager-contract">
               契約延長 (+2年)
             </button>
           ` : ''}
-          <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 10px 18px;">
+          <button type="button" class="btn btn-primary mono manager-action-btn" id="btn-open-change-manager">
             監督交代 (違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k)
           </button>
         </div>
@@ -38253,7 +38277,7 @@ function renderManagerManagementPanel() {
           監督不在
         </div>
         <div>
-          <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 9px 20px; font-size: 13px; white-space: nowrap;">
+          <button type="button" class="btn btn-primary mono manager-action-btn" id="btn-open-change-manager">
             新監督を招聘する
           </button>
         </div>
@@ -39099,7 +39123,7 @@ function openManagerHireModal() {
                       ${cand.nationality}　${cand.age}歳
                     </div>
                   </div>
-                  <button type="button" class="btn btn-hire-manager mono" data-manager-id="${cand.id}" ${repBlocked ? 'disabled' : ''} style="font-weight: 700; padding: 6px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">
+                  <button type="button" class="btn btn-primary btn-sm btn-hire-manager mono" data-manager-id="${cand.id}" ${repBlocked ? 'disabled' : ''}>
                     ${repBlocked ? `要Rep ${eff.minReputation}` : (currentMgr ? '交代' : '招聘')}
                   </button>
                 </div>
@@ -39623,7 +39647,7 @@ function openCoachHireModal(category, slotIndex) {
                   ${c.nationality}　${c.age}歳
                 </div>
               </div>
-              <button type="button" class="btn btn-sign-coach mono" data-coach-id="${c.id}" data-category="${category}" data-index="${slotIndex}" ${repBlocked ? 'disabled' : ''} style="font-weight: 700; padding: 6px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">
+              <button type="button" class="btn btn-primary btn-sm btn-sign-coach mono" data-coach-id="${c.id}" data-category="${category}" data-index="${slotIndex}" ${repBlocked ? 'disabled' : ''}>
                 ${repBlocked ? `要Rep ${reqRep}` : (currentCoach ? '交代' : '招聘')}
               </button>
             </div>
@@ -44090,7 +44114,7 @@ function openBoardCrisisModal(opts = {}) {
     `;
 
   const restBtnHtml = (!isOffseason && reason !== 'rest_complete')
-    ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-board-crisis-rest" style="width:100%;">今季末まで休養し、来季から再起する</button>`
+    ? `<button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-board-crisis-rest">今季末まで休養し、来季から再起する</button>`
     : '';
 
   body.innerHTML = `
@@ -44108,7 +44132,7 @@ function openBoardCrisisModal(opts = {}) {
     </div>
     <div class="board-crisis-alt-actions">
       ${restBtnHtml}
-      <button type="button" class="btn btn-danger btn-sm" id="btn-board-crisis-retire" style="width:100%;">GMキャリアを終了する</button>
+      <button type="button" class="btn btn-danger btn-sm btn-block" id="btn-board-crisis-retire">GMキャリアを終了する</button>
     </div>
   `;
 
@@ -51200,9 +51224,9 @@ function buildInboxCandidatesHtml(m) {
           <span class="wish-candidate-fee mono">${feeLabel}</span>
         </div>
         <div class="wish-candidate-actions">
-          <button type="button" class="btn btn-secondary btn-sm mono" data-msg-profile="${escapeCommHtml(c.playerId)}" style="white-space:nowrap;flex-shrink:0;">詳細</button>
-          <button type="button" class="btn btn-primary btn-sm mono" data-msg-negotiate="${escapeCommHtml(c.playerId)}" style="white-space:nowrap;flex-shrink:0;">交渉</button>
-          <button type="button" class="btn btn-secondary btn-sm mono" data-msg-shortlist="${escapeCommHtml(c.playerId)}" style="white-space:nowrap;flex-shrink:0;">${inList ? '候補解除' : '候補追加'}</button>
+          <button type="button" class="btn btn-secondary btn-sm mono" data-msg-profile="${escapeCommHtml(c.playerId)}">詳細</button>
+          <button type="button" class="btn btn-primary btn-sm mono" data-msg-negotiate="${escapeCommHtml(c.playerId)}">交渉</button>
+          <button type="button" class="btn btn-secondary btn-sm mono" data-msg-shortlist="${escapeCommHtml(c.playerId)}">${inList ? '候補解除' : '候補追加'}</button>
         </div>
       </div>
     `;
@@ -51288,7 +51312,7 @@ function openInboxMessageSheet(msgId) {
   };
   const candHtml = buildInboxCandidatesHtml(m);
   const actionBtnHtml = (m.actionType && m.actionLabel)
-    ? `<div class="inbox-row-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-msg-action="${escapeCommHtml(m.actionType)}" data-msg-payload="${escapeCommHtml(m.actionPayload || '')}" style="white-space:nowrap;flex-shrink:0;">${escapeCommHtml(m.actionLabel)}</button></div>`
+    ? `<div class="inbox-row-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-msg-action="${escapeCommHtml(m.actionType)}" data-msg-payload="${escapeCommHtml(m.actionPayload || '')}">${escapeCommHtml(m.actionLabel)}</button></div>`
     : '';
   const bodyHtml = `
     <p class="comm-sheet-body-text">${escapeCommHtml(m.body || '')}</p>
@@ -54379,7 +54403,7 @@ function renderClubRecordsView() {
 
   panelEl.innerHTML = `
     <div class="panel-header ui-header-toolbar">
-      <select id="records-section-select" class="ui-header-select" aria-label="記録・表彰セクション">
+      <select id="records-section-select" class="ui-select ui-header-select" aria-label="記録・表彰セクション">
         <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
         <option value="gm-career" ${subtab === 'gm-career' ? 'selected' : ''}>GMキャリア・実績</option>
         <option value="best-xi" ${subtab === 'best-xi' ? 'selected' : ''}>歴代ベスト11</option>
@@ -62949,7 +62973,7 @@ function openSquadNumberManagerModal() {
           </button>
           <div class="squad-num-row-right">
             ${miniKitHtml}
-            <select class="squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
+            <select class="ui-select squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
               ${optionsHtml}
             </select>
           </div>
@@ -67824,12 +67848,12 @@ function openGmJobMarketModal(initialTab = null) {
           } else if (existingApp && existingApp.status === 'pending') {
             rightHtml = `
               <span class="job-market-req-note mono accent-gold">理事会審査中</span>
-              <button type="button" class="btn btn-secondary btn-sm" data-jm-withdraw="${escapeCommHtml(item.clubId)}" style="font-size:11px;padding:2px 8px;">取下げ</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-jm-withdraw="${escapeCommHtml(item.clubId)}">取下げ</button>
             `;
           } else if (existingApp && existingApp.status === 'promised') {
             rightHtml = `
               <span class="job-market-req-note mono accent-green">来季オファー内定</span>
-              <button type="button" class="btn btn-secondary btn-sm" data-jm-withdraw="${escapeCommHtml(item.clubId)}" style="font-size:11px;padding:2px 8px;">辞退</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-jm-withdraw="${escapeCommHtml(item.clubId)}">辞退</button>
             `;
           } else if (existingApp && existingApp.status === 'rejected') {
             rightHtml = `<span class="job-market-req-note mono">今季見送り</span>`;
@@ -68276,7 +68300,7 @@ function renderClubPrestigePanel(playerClub) {
   const statueActionHtml = nextStatueCost !== null
     ? (eligibleLegends.length > 0
         ? `
-          <select id="prestige-statue-select" class="prestige-statue-select-compact" aria-label="銅像建立レジェンド選択">
+          <select id="prestige-statue-select" class="ui-select prestige-statue-select-compact" aria-label="銅像建立レジェンド選択">
             ${eligibleLegends.map(leg => `<option value="${escapeCommHtml(leg.id)}">${escapeCommHtml(leg.name)} (${leg.apps || 0}試)</option>`).join('')}
           </select>
           <button type="button" class="btn btn-primary btn-sm prestige-card-btn" id="btn-build-legend-statue" ${canBuildStatue ? '' : 'disabled'}>建立 ${formatMoney(nextStatueCost)}</button>
@@ -69688,10 +69712,507 @@ function bindSettingsMonetizationButtons() {
   }
 }
 
+function syncUiSegGroupFromSelect(sel) {
+  if (!sel || !sel.id) return;
+  const groups = document.querySelectorAll(`[data-seg-for="${sel.id}"]`);
+  if (!groups.length) return;
+  const curVal = String(sel.value);
+  groups.forEach(group => {
+    group.querySelectorAll('.ui-seg-btn[data-seg-val]').forEach(btn => {
+      const active = String(btn.dataset.segVal) === curVal;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  });
+}
+
+function initUiSegDelegation() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (typeof document.addEventListener !== 'function') return;
+  if (window.__uiSegDelegationBound) return;
+  window.__uiSegDelegationBound = true;
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-seg-for] .ui-seg-btn[data-seg-val]') : null;
+    if (!btn || btn.disabled) return;
+    const group = btn.closest('[data-seg-for]');
+    const targetId = group && group.dataset ? group.dataset.segFor : '';
+    if (!targetId) return;
+    const sel = document.getElementById(targetId);
+    if (!sel || sel.disabled) return;
+    const nextVal = String(btn.dataset.segVal);
+    group.querySelectorAll('.ui-seg-btn[data-seg-val]').forEach(b => {
+      const active = b === btn;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+    if (String(sel.value) !== nextVal) {
+      sel.value = nextVal;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const sel = e.target;
+    if (sel && sel.tagName === 'SELECT' && sel.id) {
+      syncUiSegGroupFromSelect(sel);
+    }
+  });
+}
+
+const UiSelectPicker = (() => {
+  const MOBILE_BP = 768;
+  const SEARCH_THRESHOLD = 15;
+  const CHECK_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.2 8.4L6.5 11.6L12.8 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const COPY_CLASSES = [
+    'ui-select-xs', 'ui-select-md', 'ui-select-full',
+    'ui-header-select', 'comm-filter-select', 'stats-cat-select',
+    'market-select', 'market-range-select', 'role-select', 'mono'
+  ];
+
+  let activeSelect = null;
+  let activeTrigger = null;
+  let activeMode = null; // 'popover' | 'sheet'
+  let popoverEl = null;
+  let sheetOverlayEl = null;
+  let sheetEl = null;
+  let focusedIndex = -1;
+  let globalListenersBound = false;
+
+  const isMobile = () => typeof window !== 'undefined' && window.innerWidth <= MOBILE_BP;
+
+  function getSelectedLabel(sel) {
+    if (!sel) return '';
+    const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+    if (opt) return opt.textContent.trim();
+    const first = sel.options && sel.options.length > 0 ? sel.options[0] : null;
+    return first ? first.textContent.trim() : '';
+  }
+
+  function getSelectTitle(sel) {
+    if (!sel) return '選択';
+    const aria = sel.getAttribute('aria-label');
+    if (aria) return aria;
+    const title = sel.getAttribute('title');
+    if (title) return title;
+    const prev = sel.previousElementSibling;
+    if (prev && prev.textContent) return prev.textContent.trim();
+    return '選択';
+  }
+
+  function syncTrigger(sel) {
+    if (!sel) return;
+    const trigger = sel._uiPickerTrigger;
+    if (!trigger) return;
+    const labelSpan = trigger.querySelector('.ui-select-trigger-text');
+    const txt = getSelectedLabel(sel);
+    if (labelSpan) labelSpan.textContent = txt;
+    else trigger.textContent = txt;
+    trigger.disabled = Boolean(sel.disabled);
+    if (sel.getAttribute('aria-label')) {
+      trigger.setAttribute('aria-label', `${sel.getAttribute('aria-label')}: ${txt}`);
+    }
+  }
+
+  function hookSelectPropertySync(sel) {
+    if (sel._uiPickerPropsHooked || typeof HTMLSelectElement === 'undefined') return;
+    sel._uiPickerPropsHooked = true;
+    const valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    const idxDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+    if (valDesc && valDesc.get && valDesc.set) {
+      Object.defineProperty(sel, 'value', {
+        configurable: true,
+        get() { return valDesc.get.call(this); },
+        set(v) {
+          valDesc.set.call(this, v);
+          syncTrigger(this);
+        }
+      });
+    }
+    if (idxDesc && idxDesc.get && idxDesc.set) {
+      Object.defineProperty(sel, 'selectedIndex', {
+        configurable: true,
+        get() { return idxDesc.get.call(this); },
+        set(v) {
+          idxDesc.set.call(this, v);
+          syncTrigger(this);
+        }
+      });
+    }
+  }
+
+  function collectItems(sel) {
+    const items = [];
+    if (!sel) return items;
+    const pushOption = (opt) => {
+      if (!opt || opt.hidden) return;
+      items.push({
+        type: 'option',
+        value: opt.value,
+        label: opt.textContent.trim(),
+        disabled: Boolean(opt.disabled),
+        selected: opt.value === sel.value
+      });
+    };
+    Array.from(sel.children).forEach(child => {
+      if (child.tagName === 'OPTGROUP') {
+        const groupOpts = Array.from(child.children).filter(o => o.tagName === 'OPTION' && !o.hidden);
+        if (groupOpts.length > 0) {
+          items.push({ type: 'group', label: child.getAttribute('label') || '' });
+          groupOpts.forEach(pushOption);
+        }
+      } else if (child.tagName === 'OPTION') {
+        pushOption(child);
+      }
+    });
+    return items;
+  }
+
+  function ensureContainers() {
+    if (!popoverEl) {
+      popoverEl = document.createElement('div');
+      popoverEl.className = 'ui-select-popover hidden';
+      popoverEl.setAttribute('role', 'listbox');
+      document.body.appendChild(popoverEl);
+    }
+    if (!sheetOverlayEl) {
+      sheetOverlayEl = document.createElement('div');
+      sheetOverlayEl.className = 'ui-select-sheet-overlay hidden';
+      sheetOverlayEl.setAttribute('role', 'dialog');
+      sheetOverlayEl.setAttribute('aria-modal', 'true');
+      sheetOverlayEl.innerHTML = `
+        <div class="ui-select-sheet">
+          <div class="ui-select-sheet-header">
+            <h3 class="ui-select-sheet-title" id="ui-select-sheet-title"></h3>
+            <button type="button" class="btn-modal-close mono" id="btn-close-ui-select-sheet" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+          </div>
+          <div class="ui-select-sheet-content" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;"></div>
+        </div>
+      `;
+      sheetOverlayEl.addEventListener('click', (e) => {
+        if (e.target === sheetOverlayEl || e.target.closest('#btn-close-ui-select-sheet')) {
+          close();
+        }
+      });
+      document.body.appendChild(sheetOverlayEl);
+      sheetEl = sheetOverlayEl.querySelector('.ui-select-sheet-content');
+    }
+  }
+
+  function renderOptionsInto(container, sel, query) {
+    const allItems = collectItems(sel);
+    const q = String(query || '').trim().toLowerCase();
+    const isMono = sel.classList.contains('mono');
+    let listEl = container.querySelector('.ui-select-list');
+    if (!listEl) {
+      listEl = document.createElement('div');
+      listEl.className = 'ui-select-list';
+      container.appendChild(listEl);
+    }
+    listEl.innerHTML = '';
+
+    // Filter items while dropping empty optgroups
+    const filtered = [];
+    let pendingGroup = null;
+    allItems.forEach(item => {
+      if (item.type === 'group') {
+        pendingGroup = item;
+      } else {
+        if (!q || item.label.toLowerCase().includes(q)) {
+          if (pendingGroup) {
+            filtered.push(pendingGroup);
+            pendingGroup = null;
+          }
+          filtered.push(item);
+        }
+      }
+    });
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'ui-select-empty';
+      empty.textContent = '該当なし';
+      listEl.appendChild(empty);
+      focusedIndex = -1;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    let optIdx = 0;
+    let selectedOptIdx = -1;
+    filtered.forEach(item => {
+      if (item.type === 'group') {
+        const gEl = document.createElement('div');
+        gEl.className = 'ui-select-group-label';
+        gEl.textContent = item.label;
+        frag.appendChild(gEl);
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ui-select-option${isMono ? ' is-mono' : ''}${item.selected ? ' is-selected' : ''}`;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', item.selected ? 'true' : 'false');
+        btn.dataset.optValue = item.value;
+        btn.dataset.optIdx = String(optIdx);
+        if (item.disabled) btn.disabled = true;
+        if (item.selected) selectedOptIdx = optIdx;
+        btn.innerHTML = `<span class="ui-select-option-label">${escapeCommHtml(item.label)}</span>${item.selected ? `<span class="ui-select-option-check" aria-hidden="true">${CHECK_SVG}</span>` : ''}`;
+        btn.addEventListener('click', () => {
+          if (btn.disabled || !activeSelect) return;
+          const targetSel = activeSelect;
+          const prevVal = targetSel.value;
+          targetSel.value = item.value;
+          syncTrigger(targetSel);
+          close(true);
+          if (prevVal !== item.value) {
+            targetSel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+        frag.appendChild(btn);
+        optIdx++;
+      }
+    });
+    listEl.appendChild(frag);
+    focusedIndex = selectedOptIdx;
+    const selBtn = listEl.querySelector('.ui-select-option.is-selected');
+    if (selBtn && typeof selBtn.scrollIntoView === 'function') {
+      requestAnimationFrame(() => selBtn.scrollIntoView({ block: 'nearest' }));
+    }
+  }
+
+  function positionPopover(trigger) {
+    if (!popoverEl || !trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const minW = Math.max(rect.width, 168);
+    const maxW = Math.min(340, vw - 16);
+    const width = Math.min(Math.max(minW, rect.width), maxW);
+    popoverEl.style.width = `${width}px`;
+
+    // Measure height after rendering
+    const popRect = popoverEl.getBoundingClientRect();
+    const spaceBelow = vh - rect.bottom - 10;
+    const spaceAbove = rect.top - 10;
+    let top = rect.bottom + 4;
+    if (spaceBelow < popRect.height && spaceAbove > spaceBelow) {
+      top = Math.max(8, rect.top - popRect.height - 4);
+    } else if (top + popRect.height > vh - 8) {
+      top = Math.max(8, vh - popRect.height - 8);
+    }
+    let left = rect.left;
+    if (left + width > vw - 8) left = Math.max(8, vw - width - 8);
+    if (left < 8) left = 8;
+
+    popoverEl.style.top = `${Math.round(top)}px`;
+    popoverEl.style.left = `${Math.round(left)}px`;
+  }
+
+  function moveFocus(delta) {
+    const container = activeMode === 'sheet' ? sheetEl : popoverEl;
+    if (!container) return;
+    const btns = Array.from(container.querySelectorAll('.ui-select-option:not(:disabled)'));
+    if (!btns.length) return;
+    btns.forEach(b => b.classList.remove('is-focused'));
+    const cur = focusedIndex >= 0 ? btns.findIndex(b => Number(b.dataset.optIdx) === focusedIndex) : -1;
+    const next = cur < 0 ? (delta > 0 ? 0 : btns.length - 1) : (cur + delta + btns.length) % btns.length;
+    const targetBtn = btns[next];
+    if (targetBtn) {
+      focusedIndex = Number(targetBtn.dataset.optIdx);
+      targetBtn.classList.add('is-focused');
+      targetBtn.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function bindGlobalListeners() {
+    if (globalListenersBound) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    globalListenersBound = true;
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!activeSelect || activeMode !== 'popover') return;
+      if (popoverEl && popoverEl.contains(e.target)) return;
+      if (activeTrigger && activeTrigger.contains(e.target)) return;
+      close(false);
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (!activeSelect) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveFocus(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveFocus(-1);
+      } else if (e.key === 'Enter' && document.activeElement && !document.activeElement.classList.contains('ui-select-option')) {
+        const container = activeMode === 'sheet' ? sheetEl : popoverEl;
+        const focused = container && container.querySelector('.ui-select-option.is-focused:not(:disabled)');
+        if (focused) {
+          e.preventDefault();
+          focused.click();
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (activeSelect && activeMode === 'popover') close(false);
+    });
+
+    window.addEventListener('scroll', (e) => {
+      if (!activeSelect || activeMode !== 'popover') return;
+      if (popoverEl && popoverEl.contains(e.target)) return;
+      close(false);
+    }, true);
+  }
+
+  function open(sel, trigger) {
+    if (!sel || sel.disabled) return;
+    if (activeSelect === sel) {
+      close(true);
+      return;
+    }
+    if (activeSelect) close(false);
+
+    ensureContainers();
+    bindGlobalListeners();
+
+    activeSelect = sel;
+    activeTrigger = trigger;
+    activeMode = isMobile() ? 'sheet' : 'popover';
+    trigger.classList.add('is-open');
+    trigger.setAttribute('aria-expanded', 'true');
+
+    const totalOpts = collectItems(sel).filter(x => x.type === 'option').length;
+    const useSearch = totalOpts >= SEARCH_THRESHOLD;
+    const host = activeMode === 'sheet' ? sheetEl : popoverEl;
+    host.innerHTML = '';
+
+    if (useSearch) {
+      const sw = document.createElement('div');
+      sw.className = 'ui-select-search-wrap';
+      const inp = document.createElement('input');
+      inp.type = 'search';
+      inp.className = 'ui-select-search-input';
+      inp.placeholder = '絞り込み';
+      inp.setAttribute('aria-label', '選択肢を絞り込み');
+      inp.addEventListener('input', () => renderOptionsInto(host, sel, inp.value));
+      sw.appendChild(inp);
+      host.appendChild(sw);
+    }
+
+    renderOptionsInto(host, sel, '');
+
+    if (activeMode === 'sheet') {
+      const titleEl = sheetOverlayEl.querySelector('#ui-select-sheet-title');
+      if (titleEl) titleEl.textContent = getSelectTitle(sel);
+      sheetOverlayEl.classList.remove('hidden');
+      if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+      const selBtn = host.querySelector('.ui-select-option.is-selected');
+      if (selBtn) requestAnimationFrame(() => selBtn.scrollIntoView({ block: 'center' }));
+    } else {
+      popoverEl.classList.remove('hidden');
+      positionPopover(trigger);
+      const searchInp = host.querySelector('.ui-select-search-input');
+      if (searchInp) requestAnimationFrame(() => searchInp.focus());
+    }
+  }
+
+  function close(restoreFocus = false) {
+    const prevTrigger = activeTrigger;
+    const prevMode = activeMode;
+    activeSelect = null;
+    activeTrigger = null;
+    activeMode = null;
+
+    if (prevTrigger) {
+      prevTrigger.classList.remove('is-open');
+      prevTrigger.setAttribute('aria-expanded', 'false');
+    }
+    if (popoverEl) popoverEl.classList.add('hidden');
+    if (sheetOverlayEl) sheetOverlayEl.classList.add('hidden');
+    if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
+    if (restoreFocus && prevTrigger && typeof prevTrigger.focus === 'function' && !isMobile()) {
+      prevTrigger.focus({ preventScroll: true });
+    }
+  }
+
+  function enhanceOne(sel) {
+    if (!sel || sel.tagName !== 'SELECT' || sel.dataset.uiPickerEnhanced === '1') return;
+    sel.dataset.uiPickerEnhanced = '1';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'ui-select-trigger';
+    COPY_CLASSES.forEach(c => {
+      if (sel.classList.contains(c)) trigger.classList.add(c);
+    });
+    if (sel.id) trigger.dataset.uiPickerFor = sel.id;
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (sel.title) trigger.title = sel.title;
+
+    const span = document.createElement('span');
+    span.className = 'ui-select-trigger-text';
+    trigger.appendChild(span);
+
+    sel._uiPickerTrigger = trigger;
+    sel.classList.add('gm-prop-hidden-select');
+    sel.setAttribute('aria-hidden', 'true');
+    sel.tabIndex = -1;
+    sel.insertAdjacentElement('afterend', trigger);
+
+    hookSelectPropertySync(sel);
+    syncTrigger(sel);
+
+    trigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      open(sel, trigger);
+    });
+    sel.addEventListener('change', () => syncTrigger(sel));
+
+    if (typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(() => syncTrigger(sel));
+      obs.observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label'] });
+      sel._uiPickerObserver = obs;
+    }
+  }
+
+  function enhanceAll(rootEl) {
+    if (typeof document === 'undefined') return;
+    const scope = rootEl || document;
+    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    scope.querySelectorAll('select[data-ui-picker="1"]').forEach(enhanceOne);
+  }
+
+  return { enhanceAll, enhanceOne, syncTrigger, open, close };
+})();
+
+function enhanceUiSelectPickers(rootEl) {
+  if (typeof UiSelectPicker !== 'undefined' && UiSelectPicker) {
+    UiSelectPicker.enhanceAll(rootEl);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.UiSelectPicker = UiSelectPicker;
+  window.enhanceUiSelectPickers = enhanceUiSelectPickers;
+}
+
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindSettingsMonetizationButtons, { once: true });
+  initUiSegDelegation();
+  if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', () => {
+      enhanceUiSelectPickers(document);
+      bindSettingsMonetizationButtons();
+    }, { once: true });
   } else {
+    enhanceUiSelectPickers(document);
     bindSettingsMonetizationButtons();
   }
 }

@@ -889,40 +889,52 @@
             </label>
           </div>
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
+        <div class="settings-row settings-row-stacked">
+          <div class="settings-row-top">
             <span class="settings-label">資金倍率</span>
             <span class="text-muted" style="font-size:10.5px;">新規開始・翌シーズン開幕時に適用</span>
           </div>
-          <div class="settings-control-col">
-            <select id="${prefix}-funds" class="role-select mono" ${dis}>
-              <option value="0.7" ${rules.fundsMult === 0.7 ? 'selected' : ''}>0.7x（厳格）</option>
-              <option value="1" ${rules.fundsMult === 1.0 ? 'selected' : ''}>1.0x（標準）</option>
-              <option value="1.5" ${rules.fundsMult === 1.5 ? 'selected' : ''}>1.5x（潤沢）</option>
-              <option value="2.5" ${rules.fundsMult === 2.5 ? 'selected' : ''}>2.5x（富豪）</option>
-            </select>
+          <select id="${prefix}-funds" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${dis}>
+            <option value="0.7" ${rules.fundsMult === 0.7 ? 'selected' : ''}>0.7x（厳格）</option>
+            <option value="1" ${rules.fundsMult === 1.0 ? 'selected' : ''}>1.0x（標準）</option>
+            <option value="1.5" ${rules.fundsMult === 1.5 ? 'selected' : ''}>1.5x（潤沢）</option>
+            <option value="2.5" ${rules.fundsMult === 2.5 ? 'selected' : ''}>2.5x（富豪）</option>
+          </select>
+          <div class="ui-seg-group ui-seg-grid-4 settings-seg-group settings-seg-group-full" data-seg-for="${prefix}-funds" role="radiogroup" aria-label="資金倍率">
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.fundsMult === 0.7 ? 'is-active' : ''}" data-seg-val="0.7" title="0.7x（厳格）" role="radio" aria-checked="${rules.fundsMult === 0.7}" ${dis}>0.7x</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.fundsMult === 1.0 ? 'is-active' : ''}" data-seg-val="1" title="1.0x（標準）" role="radio" aria-checked="${rules.fundsMult === 1.0}" ${dis}>1.0x</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.fundsMult === 1.5 ? 'is-active' : ''}" data-seg-val="1.5" title="1.5x（潤沢）" role="radio" aria-checked="${rules.fundsMult === 1.5}" ${dis}>1.5x</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.fundsMult === 2.5 ? 'is-active' : ''}" data-seg-val="2.5" title="2.5x（富豪）" role="radio" aria-checked="${rules.fundsMult === 2.5}" ${dis}>2.5x</button>
           </div>
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">理事会評価の寛容度</span></div>
-          <div class="settings-control-col">
-            <select id="${prefix}-board" class="role-select mono" ${dis}>
-              <option value="0.8" ${rules.boardTolerance === 0.8 ? 'selected' : ''}>厳格</option>
-              <option value="1" ${rules.boardTolerance === 1.0 ? 'selected' : ''}>標準</option>
-              <option value="1.5" ${rules.boardTolerance === 1.5 ? 'selected' : ''}>寛容</option>
-              <option value="2" ${rules.boardTolerance === 2.0 ? 'selected' : ''}>超寛容</option>
-            </select>
+        <div class="settings-row settings-row-stacked">
+          <div class="settings-row-top"><span class="settings-label">理事会評価の寛容度</span></div>
+          <select id="${prefix}-board" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${dis}>
+            <option value="0.8" ${rules.boardTolerance === 0.8 ? 'selected' : ''}>厳格</option>
+            <option value="1" ${rules.boardTolerance === 1.0 ? 'selected' : ''}>標準</option>
+            <option value="1.5" ${rules.boardTolerance === 1.5 ? 'selected' : ''}>寛容</option>
+            <option value="2" ${rules.boardTolerance === 2.0 ? 'selected' : ''}>超寛容</option>
+          </select>
+          <div class="ui-seg-group ui-seg-grid-4 settings-seg-group settings-seg-group-full" data-seg-for="${prefix}-board" role="radiogroup" aria-label="理事会評価の寛容度">
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.boardTolerance === 0.8 ? 'is-active' : ''}" data-seg-val="0.8" role="radio" aria-checked="${rules.boardTolerance === 0.8}" ${dis}>厳格</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.boardTolerance === 1.0 ? 'is-active' : ''}" data-seg-val="1" role="radio" aria-checked="${rules.boardTolerance === 1.0}" ${dis}>標準</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.boardTolerance === 1.5 ? 'is-active' : ''}" data-seg-val="1.5" role="radio" aria-checked="${rules.boardTolerance === 1.5}" ${dis}>寛容</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.boardTolerance === 2.0 ? 'is-active' : ''}" data-seg-val="2" role="radio" aria-checked="${rules.boardTolerance === 2.0}" ${dis}>超寛容</button>
           </div>
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">怪我発生頻度</span></div>
-          <div class="settings-control-col">
-            <select id="${prefix}-injury" class="role-select mono" ${dis}>
-              <option value="0" ${rules.injuryRateMult === 0 ? 'selected' : ''}>なし</option>
-              <option value="0.5" ${rules.injuryRateMult === 0.5 ? 'selected' : ''}>少なめ (0.5x)</option>
-              <option value="1" ${rules.injuryRateMult === 1.0 ? 'selected' : ''}>標準 (1.0x)</option>
-              <option value="1.5" ${rules.injuryRateMult === 1.5 ? 'selected' : ''}>リアル (1.5x)</option>
-            </select>
+        <div class="settings-row settings-row-stacked">
+          <div class="settings-row-top"><span class="settings-label">怪我発生頻度</span></div>
+          <select id="${prefix}-injury" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1" ${dis}>
+            <option value="0" ${rules.injuryRateMult === 0 ? 'selected' : ''}>なし</option>
+            <option value="0.5" ${rules.injuryRateMult === 0.5 ? 'selected' : ''}>少なめ (0.5x)</option>
+            <option value="1" ${rules.injuryRateMult === 1.0 ? 'selected' : ''}>標準 (1.0x)</option>
+            <option value="1.5" ${rules.injuryRateMult === 1.5 ? 'selected' : ''}>リアル (1.5x)</option>
+          </select>
+          <div class="ui-seg-group ui-seg-grid-4 settings-seg-group settings-seg-group-full" data-seg-for="${prefix}-injury" role="radiogroup" aria-label="怪我発生頻度">
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.injuryRateMult === 0 ? 'is-active' : ''}" data-seg-val="0" title="なし" role="radio" aria-checked="${rules.injuryRateMult === 0}" ${dis}>なし</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.injuryRateMult === 0.5 ? 'is-active' : ''}" data-seg-val="0.5" title="少なめ (0.5x)" role="radio" aria-checked="${rules.injuryRateMult === 0.5}" ${dis}>0.5x</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn ${rules.injuryRateMult === 1.0 ? 'is-active' : ''}" data-seg-val="1" title="標準 (1.0x)" role="radio" aria-checked="${rules.injuryRateMult === 1.0}" ${dis}>標準</button>
+            <button type="button" class="ui-seg-btn settings-seg-btn mono ${rules.injuryRateMult === 1.5 ? 'is-active' : ''}" data-seg-val="1.5" title="リアル (1.5x)" role="radio" aria-checked="${rules.injuryRateMult === 1.5}" ${dis}>1.5x</button>
           </div>
         </div>
         ${(() => {

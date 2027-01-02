@@ -38,6 +38,9 @@
 | 赤（濃） | `--danger-red-dark` | `#c0392b` | 危険ボタンホバー |
 | 角丸（小 / 操作 / 中） | `--radius-sm` / `--radius-control` / `--radius-md` | `6px` / `8px` / `10px` | 小型タグ / ボタン・入力欄・日カード / 強調プレート |
 | 角丸（パネル / モーダル） | `--radius-panel` / `--radius-modal` | `14px` / `18px` | 主要パネル・セクション外枠 / モーダルダイアログ外枠 |
+| コントロール面 | `--ctrl-bg` / `--ctrl-bg-hover` / `--ctrl-bg-inset` | `#262c33` / `#313842` / `#161a1e` | `.btn-secondary` 面 / ホバー面 / `.ui-select`・`.ui-seg-group` 凹面 |
+| コントロール境界 | `--ctrl-border` / `--ctrl-border-subtle` / `--ctrl-border-hover` | `rgba(255,255,255,0.14)` / `0.08` / `0.24` | `.ui-select`・`.btn-outline` 枠 / `.btn-secondary` 極薄枠 / ホバー枠 |
+| コントロール高さ | `--ctrl-h-xs` / `sm` / `md` / `lg` | `26px` / `30px` / `36px` / `44px` | ボタンとセレクトの高さ統一基準 |
 
 ※ フラットUI・モーダル領域では `#1a1d20`（モーダル本体・サブナビ背景）、`#161a1e`（`.ui-stat-plate`・`.summary-hero-box`）、`#24282c`（サマリー帯・コントロール面）を使用します。
 
@@ -204,8 +207,10 @@
 </div>
 ```
 
-### 4.5 ステータス・ボタン・アイコン標準クラス
-- **ボタン**: `.btn` ＋ `.btn-primary`（確定・実行）/ `.btn-secondary`（補助）/ `.btn-outline`（中立トグル）/ `.btn-danger`（解雇・放出）＋ サイズ `.btn-sm`
+### 4.5 ステータス・ボタン・セレクト・アイコン標準クラス
+- **ボタン**: `.btn` ＋ `.btn-primary`（主要実行）/ `.btn-secondary`（標準補助・単色面＋極薄境界）/ `.btn-outline`（明確な枠線が必要な解除・トグルのみ）/ `.btn-ghost`（枠なし補助・キャンセル・戻る）/ `.btn-danger`・`.btn-danger-outline`（解雇・放出・拒否）/ `.btn-danger-solid`（破壊的確定）/ `.btn-accent`（強気・特訓）＋ サイズ `.btn-xs` / `.btn-sm` / `.btn-lg`
+- **アイコンボタン / セグメント / チップ**: `.btn-icon`（正方形＋タップ領域拡張）、`.ui-seg-group` ＞ `.ui-seg-btn`（2〜4択のインライン切替）、`.ui-chip`（フィルタ・プリセット）
+- **セレクト**: 露出 `<select>` には必ず `.ui-select`（＋サイズ `.ui-select-xs` / *(標準sm)* / `.ui-select-md`、幅 `.ui-select-full`）を付与し、OS標準矢印（`appearance`）やインライン `style` を残さない。通常画面の主要セレクトには `data-ui-picker="1"` を付与して汎用カスタムピッカー（`UiSelectPicker`: PC＝アンカー型ポップオーバー／モバイル＝単層ボトムシート、元 `<select>` を値と `change` イベントの正本として双方向同期）へ自動統合する。モーダル内の高密度セレクトは単層モーダル原則（§3.4）に従い `.ui-select` を維持し、2〜4択は隠し `<select>` ＋ `.ui-seg-group`（`data-seg-for`）へ集約する。
 - **ポジション表示**: `<span class="pos-inline pos-CM">CM</span>`、サブ適性 `<span class="pos-inline pos-DM is-subpos">DM</span>`
 - **OVR / 評価**: `<span class="ovr-cell-badge ovr-tier-high">82</span>`、インラインテキスト `<span class="tier-text-high">82</span>`
 - **共通インラインSVGアイコン**: OS依存のUnicode絵文字や文字記号の代わりに `getUiIconSvg(name, opts)`（`.ui-ico` クラス、`currentColor` 継承）を使用する。アイコン単体要素には必ず `title` / `aria-label` を付与し、SVG本体には `aria-hidden="true"` を指定する。
