@@ -10048,6 +10048,66 @@ function updateRosterRowListingState(playerId) {
 }
 
 /**
+ * 一括管理シート用：選手の売却・レンタルリスト状態を直接設定（'none' | 'transfer' | 'loan'）
+ */
+function setPlayerListingMode(playerId, mode, options = {}) {
+  const playerClub = getPlayerClub();
+  if (!playerClub) return { ok: false, reason: 'クラブが見つかりません' };
+  const p = (playerClub.players || []).find(x => x && x.id === playerId);
+  if (!p || p.isRetired) return { ok: false, reason: '対象外の選手です' };
+  if (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)) {
+    return { ok: false, reason: 'レンタル契約中の選手は変更できません' };
+  }
+
+  const nextTransfer = mode === 'transfer';
+  const nextLoan = mode === 'loan';
+  if (Boolean(p.transferListed) === nextTransfer && Boolean(p.isLoanListed) === nextLoan) {
+    return { ok: true, changed: false };
+  }
+
+  if (nextTransfer && !p.transferListed && typeof isPlayerJustJoinedWindow === 'function' && isPlayerJustJoinedWindow(p)) {
+    if (!options.silent && typeof showToast === 'function') {
+      showToast('加入直後の選手は同一移籍期間中に売却放出リストへ登録できません', 'warning');
+    }
+    return { ok: false, reason: '加入直後の同一移籍期間中は売却リスト登録不可' };
+  }
+
+  const wasTransfer = Boolean(p.transferListed);
+  const wasLoan = Boolean(p.isLoanListed);
+  p.transferListed = nextTransfer;
+  p.isLoanListed = nextLoan;
+  if (wasTransfer && !nextTransfer && p.retirementStatus === 'transfer_pushed') {
+    p.retirementStatus = null;
+  }
+
+  if (typeof addDailyLog === 'function') {
+    if (nextTransfer) {
+      addDailyLog(`【売却放出リスト登録】#${p.squadNumber || '-'} ${p.name} (${p.age}歳) を売却放出リストに登録しました。移籍期間中に他クラブから買取オファーが届きやすくなります。`);
+    } else if (nextLoan) {
+      addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (${p.age}歳) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
+    } else if (wasTransfer) {
+      addDailyLog(`【売却放出リスト解除】#${p.squadNumber || '-'} ${p.name} の売却放出登録を解除しました。`);
+    } else if (wasLoan) {
+      addDailyLog(`【レンタル放出解除】#${p.squadNumber || '-'} ${p.name} のレンタル放出設定を解除しました。`);
+    }
+  }
+
+  updateRosterRowListingState(p.id);
+  if (typeof dirtyViews === 'object' && dirtyViews) {
+    dirtyViews.office = true;
+    dirtyViews.market = true;
+    dirtyViews.team = true;
+    dirtyViews.facilities = true;
+  }
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(500);
+  } else if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(false);
+  }
+  return { ok: true, changed: true };
+}
+
+/**
  * 汎用「レンタル（レンタル放出）リスト」への登録・解除トグル（レンタル契約中を除く全自クラブ現役選手対象）
  */
 function toggleLoanListing(playerId) {
@@ -16884,33 +16944,33 @@ function signMarketPlayer(candidateId) {
  * 自チームの選手を自由契約（解雇）する
  */
 async function releaseRosterPlayer(playerId) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
+  if (gameState.isGameOver || gameState.isSimulating) return false;
 
   const playerClub = getPlayerClub();
-  if (!playerClub) return;
+  if (!playerClub) return false;
   const target = playerClub.players.find(p => p.id === playerId);
-  if (!target) return;
+  if (!target) return false;
 
   if (target.loanStatus && (target.loanStatus.isLoan || target.loanStatus.isLoanOut)) {
     showAppAlert('レンタル契約中の選手は自由契約（解雇）にできません。');
-    return;
+    return false;
   }
 
   const activePlayers = playerClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   const remainingActive = activePlayers.filter(p => p.id !== playerId);
   if (remainingActive.length < 11) {
     showAppAlert('実働選手が11名未満になるため、これ以上自由契約にできません。');
-    return;
+    return false;
   }
   if (target.pos === 'GK' && remainingActive.filter(p => p.pos === 'GK').length === 0) {
     showAppAlert('実働GKがいなくなるため、このGKを自由契約にできません。');
-    return;
+    return false;
   }
 
   const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : '-';
   const okReleaseRoster = await showAppConfirm(`#${target.squadNumber || '-'} ${target.name}（${target.pos} / ${target.age}歳 / OVR ${ovr}）を自由契約（退団）にしますか？\n※この操作は取り消せません。`, { okText: '退団にする', danger: true });
   if (!okReleaseRoster) {
-    return;
+    return false;
   }
 
   playerClub.players = playerClub.players.filter(p => p.id !== playerId);
@@ -16952,6 +17012,7 @@ async function releaseRosterPlayer(playerId) {
 
   ensureValidSquadAndStarters(playerClub);
   renderAll();
+  return true;
 }
 
 /**
@@ -22806,16 +22867,84 @@ function renderRoster() {
   const expiringEligibleCount = activeRosterPlayers.filter(p =>
     p && (p.contractYears || 0) <= 1 && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture && !p.contractRefused
   ).length;
-  const bulkRenewBtn = document.getElementById('btn-open-bulk-player-renewal');
-  if (bulkRenewBtn) {
-    bulkRenewBtn.classList.toggle('hidden', expiringEligibleCount === 0);
-    bulkRenewBtn.textContent = `一括契約更新 (${expiringEligibleCount})`;
-    if (!bulkRenewBtn.dataset.bulkBound) {
-      bulkRenewBtn.dataset.bulkBound = '1';
-      bulkRenewBtn.addEventListener('click', () => {
-        if (typeof openBulkPlayerRenewalModal === 'function') openBulkPlayerRenewalModal();
+  const bulkMenuBtn = document.getElementById('btn-open-roster-bulk-menu');
+  const bulkBadgeEl = document.getElementById('roster-bulk-badge');
+  if (bulkBadgeEl) {
+    bulkBadgeEl.classList.toggle('hidden', expiringEligibleCount === 0);
+    bulkBadgeEl.textContent = expiringEligibleCount > 0 ? String(expiringEligibleCount) : '';
+  }
+  if (bulkMenuBtn && !bulkMenuBtn.dataset.bulkMenuBound) {
+    bulkMenuBtn.dataset.bulkMenuBound = '1';
+    bulkMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const clubNow = getPlayerClub();
+      if (!clubNow || typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
+      const activeNow = (clubNow.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+      const expNow = activeNow.filter(p =>
+        (p.contractYears || 0) <= 1 && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture && !p.contractRefused
+      ).length;
+      const numEdit = typeof canEditSquadNumbers === 'function'
+        ? canEditSquadNumbers(clubNow, { isNewArrival: false })
+        : { ok: false };
+      const sellCount = activeNow.filter(p => p.transferListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
+      const loanListCount = activeNow.filter(p => p.isLoanListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
+      const listedTotal = sellCount + loanListCount;
+      const loanInPlayers = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoan);
+      const loanOutNow = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut);
+      const loanContractTotal = loanInPlayers.length + loanOutNow.length;
+      const hasActionableLoan = loanInPlayers.some(p => {
+        const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, clubNow) : { isTimingOk: false, fee: 0 };
+        return bo.fee > 0 && bo.isTimingOk;
+      }) || loanOutNow.some(p => {
+        const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, clubNow) : { ok: false };
+        return rc.ok;
       });
-    }
+      UiActionMenu.open({
+        anchor: bulkMenuBtn,
+        title: '一括管理',
+        align: 'left',
+        items: [
+          {
+            id: 'bulk-renewal',
+            label: '一括契約更新',
+            status: expNow > 0 ? `対象 ${expNow}名` : '対象なし',
+            tone: expNow > 0 ? 'accent' : 'muted',
+            disabled: expNow === 0,
+            onSelect: () => {
+              if (typeof openBulkPlayerRenewalModal === 'function') openBulkPlayerRenewalModal();
+            }
+          },
+          {
+            id: 'bulk-squad-numbers',
+            label: '背番号を一括管理',
+            status: numEdit.ok ? '変更可能' : '閲覧のみ',
+            tone: numEdit.ok ? 'accent' : 'muted',
+            onSelect: () => {
+              if (typeof openSquadNumberManagerModal === 'function') openSquadNumberManagerModal();
+            }
+          },
+          {
+            id: 'bulk-transfer-listing',
+            label: '売却・レンタルリスト管理',
+            status: listedTotal > 0 ? `売却 ${sellCount} · レンタル ${loanListCount}` : '登録なし',
+            tone: listedTotal > 0 ? 'accent' : 'muted',
+            onSelect: () => {
+              if (typeof openTransferListingManagerModal === 'function') openTransferListingManagerModal();
+            }
+          },
+          {
+            id: 'bulk-loan-contracts',
+            label: 'レンタル契約管理（買取OP・呼戻）',
+            status: loanContractTotal > 0 ? `加入 ${loanInPlayers.length} · 貸出 ${loanOutNow.length}` : '該当なし',
+            tone: hasActionableLoan ? 'accent' : 'muted',
+            disabled: loanContractTotal === 0,
+            onSelect: () => {
+              if (typeof openLoanContractManagerModal === 'function') openLoanContractManagerModal();
+            }
+          }
+        ]
+      });
+    });
   }
   const expFilterBtn = document.getElementById('btn-roster-filter-expiring');
   if (expFilterBtn) {
@@ -22893,7 +23022,6 @@ function renderRoster() {
             <th class="col-num sq-col-contract" data-roster-sort-col="contract">契約残</th>
             <th class="col-num sq-col-val" data-roster-sort-col="val">市場価値</th>
             <th class="col-num sq-col-wage" data-roster-sort-col="wage">週給</th>
-            <th class="col-action">契約</th>
           </tr>
         `;
       }
@@ -22930,38 +23058,6 @@ function renderRoster() {
 
     const isLoanIn = Boolean(p.loanStatus && p.loanStatus.isLoan);
     const isLoanOut = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
-    const canRelease = !isLoanIn && !isLoanOut && activeRosterCount > 11 && !(p.pos === 'GK' && gkCount <= 1) && !gameState.isGameOver;
-    const releaseBtnLabel = (isLoanIn || isLoanOut) ? 'レンタル中' : (canRelease ? '自由契約' : '必須枠');
-
-    const canExtend = p.contractYears <= 2 && !isLoanIn && !isLoanOut && !p.preContractDeparture && !gameState.isGameOver;
-    let extendBtnHtml = '';
-    if (isLoanIn || isLoanOut) {
-      extendBtnHtml = '';
-    } else if (p.contractRefused) {
-      extendBtnHtml = `<button type="button" class="btn btn-secondary btn-sm" disabled title="交渉決裂のためオフシーズンにフリー流出確定">交渉決裂</button>`;
-    } else if (canExtend) {
-      extendBtnHtml = `<button type="button" class="btn btn-accent btn-sm btn-extend-contract" data-player-id="${p.id}" data-extend-id="${p.id}" title="契約延長・週給交渉モーダルを開く">契約交渉</button>`;
-    }
-
-    // 汎用「レンタル（レンタル放出）リスト」ボタン（レンタル契約中を除く全自クラブ現役選手）
-    let loanListingBtnHtml = '';
-    if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
-      if (p.isLoanListed) {
-        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active is-listing-active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除">レンタル</button>`;
-      } else {
-        loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間期限付き移籍（レンタル放出）リストに設定">レンタル</button>`;
-      }
-    }
-
-    // 汎用「売却放出リスト」ボタン（レンタル契約中を除く全自クラブ現役選手）
-    let transferListingBtnHtml = '';
-    if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
-      if (p.transferListed) {
-        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active is-listing-active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除">放出リスト</button>`;
-      } else {
-        transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
-      }
-    }
 
 
 
@@ -23104,39 +23200,6 @@ function renderRoster() {
         <td class="col-num sq-col-wage mono" title="年間総給与: ${formatMoney(p.salary)}">
           <strong>${formatWage(p.wage || Math.round(p.salary / 52))}</strong><br>
           <span class="text-muted" style="font-size:10px;">(${formatMoney(p.salary)})</span>
-        </td>
-        <td class="col-action">
-          ${(() => {
-            if (isLoanOut) {
-              const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, playerClub) : { ok: false, hasRecallClause: false, hasBuyOption: false, reason: '' };
-              const outOpt = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
-              if (outOpt > 0) {
-                return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-note mono accent-gold">買取OP ${formatMoney(outOpt)}</span><span class="roster-loan-action-sub">呼戻不可</span></div>`;
-              }
-              if (rc.hasRecallClause) {
-                return `<div class="action-btn-group action-btn-grid is-loan-actions"><button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-sm btn-loan-recall" data-player-id="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}">呼び戻し</button></div>`;
-              }
-              return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-sub">呼戻条項なし</span></div>`;
-            }
-            if (isLoanIn) {
-              const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, playerClub) : { ok: false, fee: 0, isTimingOk: false, reason: '' };
-              if (bo.fee > 0) {
-                return `<div class="action-btn-group action-btn-grid is-loan-actions"><button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-sm btn-loan-buy-option" data-player-id="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? `買取オプション（${formatMoney(bo.fee)}）を行使して完全移籍` : bo.reason)}">買取OP ${formatMoney(bo.fee)}</button></div>`;
-              }
-              return `<div class="action-btn-group action-btn-grid is-loan-actions"><span class="roster-loan-action-sub">レンタル中</span></div>`;
-            }
-            return `
-          <div class="action-btn-group action-btn-grid">
-            <div class="action-slot slot-extend">${extendBtnHtml}</div>
-            <div class="action-slot slot-transfer">${transferListingBtnHtml}</div>
-            <div class="action-slot slot-loan">${loanListingBtnHtml}</div>
-            <div class="action-slot slot-release">
-              <button type="button" class="btn btn-danger btn-sm btn-release-player" data-player-id="${p.id}" data-release-id="${p.id}" ${canRelease ? '' : 'disabled'}>
-                ${releaseBtnLabel}
-              </button>
-            </div>
-          </div>`;
-          })()}
         </td>
       </tr>
       `;
@@ -30639,20 +30702,14 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       </div>
     </div>
   ` : (!isMyClubPlayer && !isCandidate ? (() => {
-    const activeScout = (gameState.activeScoutAssignments || []).find(a => a.playerId === p.id);
-    const scoutActionBtn = !scoutView.isScouted
-      ? (activeScout
-        ? `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono profile-action-btn" disabled>調査中(${activeScout.daysRemaining}日)</button>`
-        : `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn" data-profile-scout-dispatch="${p.id}">調査派遣</button>`)
-      : '';
     return `
-    <div class="profile-ability-actions">
-      ${scoutActionBtn}
-      <button type="button" class="btn btn-primary btn-sm mono profile-action-btn is-grow" data-profile-direct-offer="${p.id}">
+    <div class="profile-ability-actions is-compact-bar">
+      <button type="button" class="btn btn-primary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-direct-offer="${p.id}">
         獲得交渉を開く
       </button>
-      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn" data-profile-shortlist-toggle="${p.id}">
-        ${isInShortlist(p.id) ? 'ターゲット登録済' : 'ターゲットに追加'}
+      <button type="button" class="btn btn-secondary btn-sm profile-more-menu-btn" data-profile-opponent-menu="${p.id}" aria-haspopup="menu" aria-expanded="false">
+        <span>その他</span>
+        <svg class="roster-bulk-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
     </div>`;
   })() : (isMyClubPlayer && !isCandidate ? (() => {
@@ -30686,31 +30743,17 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       </div>
       ${recallBtnHtml ? `<div class="profile-ability-actions" style="flex-wrap: wrap;">${recallBtnHtml}</div>` : ''}`;
     }
-    const listBtnLabel = p.transferListed ? '放出リスト解除' : '売却放出リスト';
-    const loanEligible = !p.isRetired && !isOutOnLoan;
-    const loanBtnLabel = p.isLoanListed ? 'レンタル解除' : 'レンタルリスト';
-    const loanActionBtn = loanEligible
-      ? `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-loan-list="${p.id}">${loanBtnLabel}</button>`
-      : '';
-    const retireActionBtn = p.retirementStatus === 'considering'
-      ? `<button type="button" class="btn btn-primary btn-sm mono profile-action-btn is-grow" data-profile-retirement-consult="${p.id}">進退相談を開く</button>`
-      : '';
-    const numEditStatus = typeof canEditSquadNumbers === 'function'
-      ? canEditSquadNumbers(playerClub, { isNewArrival: Boolean(p._canInitialNumberPick) })
-      : { ok: false };
+    const isConsideringRetire = p.retirementStatus === 'considering';
+    const primaryBtnHtml = isConsideringRetire
+      ? `<button type="button" class="btn btn-primary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-retirement-consult="${p.id}">進退相談を開く</button>`
+      : `<button type="button" class="btn ${p.contractRefused ? 'btn-secondary' : 'btn-primary'} btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''}>${p.contractRefused ? '契約延長打ち切り済' : '契約延長交渉'}</button>`;
     return `
-    <div class="profile-ability-actions" style="flex-wrap: wrap;">
-      ${retireActionBtn}
-      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''}>
-        ${p.contractRefused ? '契約延長打ち切り済' : '契約延長交渉'}
+    <div class="profile-ability-actions is-compact-bar">
+      ${primaryBtnHtml}
+      <button type="button" class="btn btn-secondary btn-sm profile-more-menu-btn" data-profile-own-menu="${p.id}" aria-haspopup="menu" aria-expanded="false">
+        <span>管理</span>
+        <svg class="roster-bulk-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-squad-number="${p.id}" ${(!p.isRetired && numEditStatus.ok) ? '' : 'disabled'} title="${numEditStatus.ok ? '背番号を変更' : 'プレシーズン・移籍期間中のみ変更可能'}">
-        背番号変更
-      </button>
-      <button type="button" class="btn btn-secondary btn-sm mono profile-action-btn is-grow" data-profile-transfer-list="${p.id}" ${isOutOnLoan ? 'disabled' : ''}>
-        ${listBtnLabel}
-      </button>
-      ${loanActionBtn}
     </div>`;
   })() : '')));
 
@@ -30992,27 +31035,6 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         openContractNegotiationModal(targetId);
       });
     }
-    const btnProfileTransferList = bodyEl.querySelector('[data-profile-transfer-list]');
-    if (btnProfileTransferList) {
-      btnProfileTransferList.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const pid = btnProfileTransferList.dataset.profileTransferList;
-        if (typeof toggleTransferListing === 'function' && toggleTransferListing(pid)) {
-          openPlayerProfileModal(pid);
-        }
-      });
-    }
-    const btnProfileLoanList = bodyEl.querySelector('[data-profile-loan-list]');
-    if (btnProfileLoanList) {
-      btnProfileLoanList.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const pid = btnProfileLoanList.dataset.profileLoanList;
-        if (typeof toggleLoanListing === 'function') {
-          toggleLoanListing(pid);
-          openPlayerProfileModal(pid);
-        }
-      });
-    }
     const btnProfileLoanRecall = bodyEl.querySelector('[data-profile-loan-recall]');
     if (btnProfileLoanRecall) {
       btnProfileLoanRecall.addEventListener('click', (e) => {
@@ -31035,23 +31057,6 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         }
       });
     }
-    const btnProfileSquadNum = bodyEl.querySelector('[data-profile-squad-number]');
-    if (btnProfileSquadNum) {
-      btnProfileSquadNum.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const pid = btnProfileSquadNum.dataset.profileSquadNumber;
-        const playerObj = playerClub && Array.isArray(playerClub.players) ? playerClub.players.find(x => x && x.id === pid) : null;
-        if (typeof renderSinglePlayerNumberPickerInto === 'function') {
-          renderSinglePlayerNumberPickerInto(bodyEl, pid, {
-            isNewArrival: Boolean(playerObj && playerObj._canInitialNumberPick),
-            inlineBackLabel: '‹ プロフィールへ戻る',
-            onBack: () => openPlayerProfileModal(pid),
-            onChanged: () => openPlayerProfileModal(pid)
-          });
-          bodyEl.scrollTop = 0;
-        }
-      });
-    }
     const btnProfileRetireConsult = bodyEl.querySelector('[data-profile-retirement-consult]');
     if (btnProfileRetireConsult) {
       btnProfileRetireConsult.addEventListener('click', (e) => {
@@ -31063,32 +31068,165 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         }
       });
     }
-    const btnProfileScout = bodyEl.querySelector('[data-profile-scout-dispatch]');
-    if (btnProfileScout) {
-      btnProfileScout.addEventListener('click', (e) => {
+
+    const btnProfileOwnMenu = bodyEl.querySelector('[data-profile-own-menu]');
+    if (btnProfileOwnMenu) {
+      btnProfileOwnMenu.addEventListener('click', (e) => {
         e.stopPropagation();
-        const pid = btnProfileScout.dataset.profileScoutDispatch;
-        if (typeof assignScoutToPlayer === 'function') {
-          const res = assignScoutToPlayer(pid);
-          if (res && res.ok) {
-            if (typeof showToast === 'function') showToast(`${p.name} のスカウト調査を開始しました`, 'success');
-            if (typeof updateMarketBadges === 'function') updateMarketBadges();
-            if (typeof renderMarket === 'function') renderMarket();
-            if (typeof renderShortlist === 'function') renderShortlist();
-            openPlayerProfileModal(pid);
-          } else if (res && (res.reason === 'slots_full' || res.reason === 'limit')) {
-            if (typeof showToast === 'function') showToast(`同時調査枠（最大${res.maxSlots || res.max || 2}名）がいっぱいです`, 'warning');
-          }
+        if (typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
+        const pid = btnProfileOwnMenu.dataset.profileOwnMenu;
+        const clubNow = getPlayerClub();
+        const playerObj = clubNow && Array.isArray(clubNow.players) ? clubNow.players.find(x => x && x.id === pid) : p;
+        if (!playerObj) return;
+
+        const numEditStatus = typeof canEditSquadNumbers === 'function'
+          ? canEditSquadNumbers(clubNow, { isNewArrival: Boolean(playerObj._canInitialNumberPick) })
+          : { ok: false };
+        const justJoined = typeof isPlayerJustJoinedWindow === 'function' && isPlayerJustJoinedWindow(playerObj);
+        const activeNow = (clubNow && clubNow.players || []).filter(x => x && !x.isRetired && !(x.loanStatus && x.loanStatus.isLoanOut));
+        const gkNow = activeNow.filter(x => x.pos === 'GK').length;
+        const isLoanFlag = Boolean(playerObj.loanStatus && (playerObj.loanStatus.isLoan || playerObj.loanStatus.isLoanOut));
+        const canReleaseNow = !isLoanFlag && !playerObj.isRetired && activeNow.length > 11 && !(playerObj.pos === 'GK' && gkNow <= 1) && !gameState.isGameOver;
+        let releaseReason = '';
+        if (playerObj.isRetired) releaseReason = '引退済';
+        else if (isLoanFlag) releaseReason = 'レンタル中';
+        else if (gameState.isGameOver) releaseReason = '操作不可';
+        else if (activeNow.length <= 11) releaseReason = '最低11名必要';
+        else if (playerObj.pos === 'GK' && gkNow <= 1) releaseReason = 'GK必須枠';
+
+        const menuItems = [];
+        if (playerObj.retirementStatus === 'considering') {
+          menuItems.push({
+            id: 'profile-renewal',
+            label: '契約延長交渉',
+            status: playerObj.contractRefused ? '打ち切り済' : '',
+            tone: 'muted',
+            disabled: Boolean(playerObj.contractRefused),
+            onSelect: () => {
+              closePlayerProfileModal({ clearSuspended: true });
+              openContractNegotiationModal(pid);
+            }
+          });
         }
+        menuItems.push(
+          {
+            id: 'profile-squad-number',
+            label: '背番号を変更',
+            status: (!playerObj.isRetired && numEditStatus.ok) ? `#${playerObj.squadNumber || '-'}` : '期間外',
+            tone: 'muted',
+            disabled: !(!playerObj.isRetired && numEditStatus.ok),
+            onSelect: () => {
+              if (typeof renderSinglePlayerNumberPickerInto === 'function') {
+                renderSinglePlayerNumberPickerInto(bodyEl, pid, {
+                  isNewArrival: Boolean(playerObj._canInitialNumberPick),
+                  inlineBackLabel: '‹ プロフィールへ戻る',
+                  onBack: () => openPlayerProfileModal(pid),
+                  onChanged: () => openPlayerProfileModal(pid)
+                });
+                bodyEl.scrollTop = 0;
+              }
+            }
+          },
+          {
+            id: 'profile-transfer-list',
+            label: '売却放出リスト',
+            status: playerObj.transferListed ? '登録中' : (justJoined ? '加入直後不可' : '未登録'),
+            tone: playerObj.transferListed ? 'accent' : 'muted',
+            disabled: !playerObj.transferListed && justJoined,
+            onSelect: () => {
+              if (typeof toggleTransferListing === 'function' && toggleTransferListing(pid)) {
+                openPlayerProfileModal(pid);
+              }
+            }
+          },
+          {
+            id: 'profile-loan-list',
+            label: 'レンタルリスト',
+            status: playerObj.isLoanListed ? '登録中' : '未登録',
+            tone: playerObj.isLoanListed ? 'accent' : 'muted',
+            hidden: Boolean(playerObj.isRetired),
+            onSelect: () => {
+              if (typeof toggleLoanListing === 'function') {
+                toggleLoanListing(pid);
+                openPlayerProfileModal(pid);
+              }
+            }
+          },
+          {
+            id: 'profile-release-player',
+            label: '自由契約（契約解除）',
+            status: canReleaseNow ? '' : releaseReason,
+            tone: 'muted',
+            danger: true,
+            dividerBefore: true,
+            disabled: !canReleaseNow,
+            onSelect: async () => {
+              if (typeof releaseRosterPlayer === 'function') {
+                const released = await releaseRosterPlayer(pid);
+                if (released) {
+                  closePlayerProfileModal({ clearSuspended: true });
+                }
+              }
+            }
+          }
+        );
+
+        UiActionMenu.open({
+          anchor: btnProfileOwnMenu,
+          title: playerObj.name || '選手管理',
+          align: 'right',
+          items: menuItems
+        });
       });
     }
-    const btnProfileSl = bodyEl.querySelector('[data-profile-shortlist-toggle]');
-    if (btnProfileSl) {
-      btnProfileSl.addEventListener('click', (e) => {
+
+    const btnProfileOpponentMenu = bodyEl.querySelector('[data-profile-opponent-menu]');
+    if (btnProfileOpponentMenu) {
+      btnProfileOpponentMenu.addEventListener('click', (e) => {
         e.stopPropagation();
-        const pid = btnProfileSl.dataset.profileShortlistToggle;
-        toggleShortlist(pid);
-        btnProfileSl.textContent = isInShortlist(pid) ? 'ターゲット登録済' : 'ターゲットに追加';
+        if (typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
+        const pid = btnProfileOpponentMenu.dataset.profileOpponentMenu;
+        const activeScout = (gameState.activeScoutAssignments || []).find(a => a.playerId === pid);
+        const inSl = isInShortlist(pid);
+        const items = [];
+        if (!scoutView.isScouted) {
+          items.push({
+            id: 'profile-scout',
+            label: 'スカウト調査を派遣',
+            status: activeScout ? `調査中(残${activeScout.daysRemaining}日)` : '未調査',
+            tone: 'muted',
+            disabled: Boolean(activeScout),
+            onSelect: () => {
+              if (typeof assignScoutToPlayer === 'function') {
+                const res = assignScoutToPlayer(pid);
+                if (res && res.ok) {
+                  if (typeof showToast === 'function') showToast(`${p.name} のスカウト調査を開始しました`, 'success');
+                  if (typeof updateMarketBadges === 'function') updateMarketBadges();
+                  if (typeof renderMarket === 'function') renderMarket();
+                  if (typeof renderShortlist === 'function') renderShortlist();
+                  openPlayerProfileModal(pid);
+                } else if (res && (res.reason === 'slots_full' || res.reason === 'limit')) {
+                  if (typeof showToast === 'function') showToast(`同時調査枠（最大${res.maxSlots || res.max || 2}名）がいっぱいです`, 'warning');
+                }
+              }
+            }
+          });
+        }
+        items.push({
+          id: 'profile-shortlist',
+          label: inSl ? '獲得ターゲットから解除' : '獲得ターゲットに追加',
+          status: inSl ? '登録中' : '',
+          tone: inSl ? 'accent' : 'muted',
+          onSelect: () => {
+            toggleShortlist(pid);
+          }
+        });
+        UiActionMenu.open({
+          anchor: btnProfileOpponentMenu,
+          title: p.name || 'その他操作',
+          align: 'right',
+          items
+        });
       });
     }
   }
@@ -37433,6 +37571,8 @@ function initGame() {
       const counterOverlay = document.getElementById('counter-offer-modal');
       const clubDetailModalTop = document.getElementById('club-detail-modal');
       const squadNumModalTop = document.getElementById('squad-number-modal-overlay');
+      const listingMgrModalTop = document.getElementById('listing-manager-modal-overlay');
+      const loanMgrModalTop = document.getElementById('loan-manager-modal-overlay');
       const profileModalTop = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
       const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
       const skipReportModalTop = document.getElementById('skip-report-modal');
@@ -37447,6 +37587,12 @@ function initGame() {
       } else if (squadNumModalTop && !squadNumModalTop.classList.contains('hidden') && !squadNumModalTop.classList.contains('is-modal-behind')) {
         const closeSqBtn = squadNumModalTop.querySelector('#btn-close-squad-num-modal');
         if (closeSqBtn) closeSqBtn.click();
+      } else if (listingMgrModalTop && !listingMgrModalTop.classList.contains('hidden') && !listingMgrModalTop.classList.contains('is-modal-behind')) {
+        const closeLmBtn = listingMgrModalTop.querySelector('#btn-close-listing-mgr-modal');
+        if (closeLmBtn) closeLmBtn.click();
+      } else if (loanMgrModalTop && !loanMgrModalTop.classList.contains('hidden') && !loanMgrModalTop.classList.contains('is-modal-behind')) {
+        const closeLoanBtn = loanMgrModalTop.querySelector('#btn-close-loan-mgr-modal');
+        if (closeLoanBtn) closeLoanBtn.click();
       } else if (saveSlotsOverlay && !saveSlotsOverlay.classList.contains('hidden')) {
         if (typeof closeSaveSlotsModal === 'function') closeSaveSlotsModal();
       } else if (recordsOverlay && !recordsOverlay.classList.contains('hidden')) {
@@ -63042,6 +63188,355 @@ function openSquadNumberManagerModal() {
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
+function ensureTransferListingManagerModalDom() {
+  let overlay = document.getElementById('listing-manager-modal-overlay');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'listing-manager-modal-overlay';
+  overlay.className = 'modal-overlay hidden';
+  overlay.innerHTML = `
+    <div class="modal-card squad-num-modal-card listing-mgr-modal-card" role="dialog" aria-modal="true" aria-labelledby="listing-mgr-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="listing-mgr-modal-title">売却・レンタルリスト管理</h3>
+        <button type="button" class="btn-modal-close mono" id="btn-close-listing-mgr-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div id="listing-mgr-modal-body" class="squad-num-modal-body listing-mgr-modal-body"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const closeFn = () => {
+    overlay.classList.add('hidden');
+    if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
+      return;
+    }
+    if (typeof flushNextGmModalOrUnlock === 'function') {
+      flushNextGmModalOrUnlock();
+    } else if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
+  };
+  overlay.querySelector('#btn-close-listing-mgr-modal').addEventListener('click', closeFn);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeFn();
+  });
+  return overlay;
+}
+
+function openTransferListingManagerModal() {
+  const club = getPlayerClub();
+  if (!club) return;
+  const overlay = ensureTransferListingManagerModalDom();
+  const body = overlay.querySelector('#listing-mgr-modal-body');
+  if (!body) return;
+
+  let filterMode = 'all'; // 'all' | 'listed'
+
+  const renderContent = () => {
+    const prevScrollTop = body.scrollTop;
+    const allClubPlayers = (club.players || [])
+      .filter(p => p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)))
+      .sort((a, b) => {
+        const oa = (typeof POS_DISPLAY_ORDER !== 'undefined' && POS_DISPLAY_ORDER[a.pos]) || 99;
+        const ob = (typeof POS_DISPLAY_ORDER !== 'undefined' && POS_DISPLAY_ORDER[b.pos]) || 99;
+        if (oa !== ob) return oa - ob;
+        if (a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
+        const ovrA = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 0;
+        const ovrB = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 0;
+        return ovrB - ovrA;
+      });
+
+    const transferCount = allClubPlayers.filter(p => p.transferListed).length;
+    const loanCount = allClubPlayers.filter(p => p.isLoanListed).length;
+    const listedTotal = transferCount + loanCount;
+
+    const visiblePlayers = filterMode === 'listed'
+      ? allClubPlayers.filter(p => p.transferListed || p.isLoanListed)
+      : allClubPlayers;
+
+    const rowsHtml = visiblePlayers.length === 0
+      ? `<div class="listing-mgr-empty">${filterMode === 'listed' ? 'リスト登録中の選手はいません' : '対象選手はいません'}</div>`
+      : visiblePlayers.map(p => {
+        const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-';
+        const ovrCls = typeof getOvrTierClass === 'function' && typeof ovr === 'number' ? getOvrTierClass(ovr) : '';
+        const mv = typeof calculatePlayerMarketValue === 'function' ? formatMoney(calculatePlayerMarketValue(p)) : '-';
+        const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-sm table-avatar') : '';
+        const justJoined = typeof isPlayerJustJoinedWindow === 'function' && isPlayerJustJoinedWindow(p);
+        const currentMode = p.transferListed ? 'transfer' : (p.isLoanListed ? 'loan' : 'none');
+
+        const rightCtrlHtml = `
+          <div class="ui-seg-group listing-mgr-seg" role="group" aria-label="${escapeCommHtml(p.name)} のリスト設定">
+            <button type="button" class="ui-seg-item${currentMode === 'none' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="none" aria-pressed="${currentMode === 'none' ? 'true' : 'false'}">なし</button>
+            <button type="button" class="ui-seg-item${currentMode === 'transfer' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="transfer" aria-pressed="${currentMode === 'transfer' ? 'true' : 'false'}" ${(!p.transferListed && justJoined) ? 'disabled title="加入直後の同一移籍期間中は売却リスト登録不可"' : ''}>売却</button>
+            <button type="button" class="ui-seg-item${currentMode === 'loan' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="loan" aria-pressed="${currentMode === 'loan' ? 'true' : 'false'}">レンタル</button>
+          </div>
+        `;
+
+        return `
+          <div class="squad-num-row listing-mgr-row" data-listing-row-id="${p.id}">
+            <span class="pos-inline pos-${p.pos} squad-num-pos mono">${p.pos}</span>
+            <button type="button" class="squad-num-player-btn" data-listing-profile-id="${p.id}" title="選手プロフィールを表示">
+              ${avatarHtml}
+              <span class="squad-num-player-stack">
+                <span class="squad-num-player-top">
+                  <span class="squad-num-player-name">${escapeCommHtml(p.name)}</span>
+                  ${p.isStarter ? '<span class="squad-num-starter-label">先発</span>' : ''}
+                </span>
+                <span class="squad-num-player-sub listing-mgr-sub mono">
+                  <strong class="listing-mgr-ovr ${ovrCls}">${ovr}</strong>
+                  <span>${p.age}歳</span>
+                  <span>残${p.contractYears || 0}年</span>
+                  <span>${mv}</span>
+                </span>
+              </span>
+            </button>
+            ${rightCtrlHtml}
+          </div>
+        `;
+      }).join('');
+
+    body.innerHTML = `
+      <div class="listing-mgr-toolbar">
+        <div class="listing-mgr-summary mono">
+          <span>売却 <strong>${transferCount}名</strong></span>
+          <span>レンタル <strong>${loanCount}名</strong></span>
+        </div>
+        <div class="ui-seg-group listing-mgr-filter-seg" role="tablist" aria-label="表示フィルタ">
+          <button type="button" class="ui-seg-item${filterMode === 'all' ? ' active' : ''}" data-listing-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
+          <button type="button" class="ui-seg-item${filterMode === 'listed' ? ' active' : ''}" data-listing-filter="listed" role="tab" aria-selected="${filterMode === 'listed' ? 'true' : 'false'}">登録中 (${listedTotal})</button>
+        </div>
+      </div>
+      <div class="squad-num-list listing-mgr-list">${rowsHtml}</div>
+    `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+    body.scrollTop = prevScrollTop;
+
+    body.querySelectorAll('[data-listing-filter]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextFilter = btn.dataset.listingFilter;
+        if (nextFilter && nextFilter !== filterMode) {
+          filterMode = nextFilter;
+          body.scrollTop = 0;
+          renderContent();
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-listing-mode]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.disabled) return;
+        const pid = btn.dataset.listingPlayerId;
+        const mode = btn.dataset.listingMode;
+        if (!pid || !mode) return;
+        const res = setPlayerListingMode(pid, mode, { silent: false });
+        if (res && res.ok) {
+          renderContent();
+        }
+      });
+    });
+
+    body.querySelectorAll('.listing-mgr-row[data-listing-row-id]').forEach(rowEl => {
+      rowEl.addEventListener('click', (e) => {
+        if (e.target.closest('.listing-mgr-seg, button[data-listing-mode]')) return;
+        e.stopPropagation();
+        const pid = rowEl.dataset.listingRowId;
+        if (pid && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(pid);
+        }
+      });
+    });
+  };
+
+  renderContent();
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function ensureLoanContractManagerModalDom() {
+  let overlay = document.getElementById('loan-manager-modal-overlay');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'loan-manager-modal-overlay';
+  overlay.className = 'modal-overlay hidden';
+  overlay.innerHTML = `
+    <div class="modal-card squad-num-modal-card loan-mgr-modal-card" role="dialog" aria-modal="true" aria-labelledby="loan-mgr-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="loan-mgr-modal-title">レンタル契約管理</h3>
+        <button type="button" class="btn-modal-close mono" id="btn-close-loan-mgr-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div id="loan-mgr-modal-body" class="squad-num-modal-body loan-mgr-modal-body"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const closeFn = () => {
+    overlay.classList.add('hidden');
+    if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
+      return;
+    }
+    if (typeof flushNextGmModalOrUnlock === 'function') {
+      flushNextGmModalOrUnlock();
+    } else if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
+  };
+  overlay.querySelector('#btn-close-loan-mgr-modal').addEventListener('click', closeFn);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeFn();
+  });
+  return overlay;
+}
+
+function openLoanContractManagerModal() {
+  const club = getPlayerClub();
+  if (!club) return;
+  const overlay = ensureLoanContractManagerModalDom();
+  const body = overlay.querySelector('#loan-mgr-modal-body');
+  if (!body) return;
+
+  let filterMode = 'all'; // 'all' | 'in' | 'out'
+
+  const renderContent = () => {
+    const prevScrollTop = body.scrollTop;
+    const loanInList = (club.players || [])
+      .filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoan)
+      .sort((a, b) => (getPlayerOverallRating(b) || 0) - (getPlayerOverallRating(a) || 0));
+    const loanOutList = (club.players || [])
+      .filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut)
+      .sort((a, b) => (getPlayerOverallRating(b) || 0) - (getPlayerOverallRating(a) || 0));
+
+    const visiblePlayers = filterMode === 'in'
+      ? loanInList
+      : (filterMode === 'out' ? loanOutList : loanInList.concat(loanOutList));
+
+    const rowsHtml = visiblePlayers.length === 0
+      ? `<div class="listing-mgr-empty">該当するレンタル契約中の選手はいません</div>`
+      : visiblePlayers.map(p => {
+        const isLoanIn = Boolean(p.loanStatus && p.loanStatus.isLoan);
+        const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-';
+        const ovrCls = typeof getOvrTierClass === 'function' && typeof ovr === 'number' ? getOvrTierClass(ovr) : '';
+        const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-sm table-avatar') : '';
+        const partnerClub = isLoanIn
+          ? ((p.loanStatus && p.loanStatus.fromClubName) || '他クラブ')
+          : ((p.loanStatus && p.loanStatus.toClubName) || '他クラブ');
+        const dirText = isLoanIn ? '加入' : '貸出';
+
+        let rightCtrlHtml = '';
+        if (isLoanIn) {
+          const bo = typeof canExerciseLoanBuyOption === 'function'
+            ? canExerciseLoanBuyOption(p, club)
+            : { ok: false, fee: 0, isTimingOk: false, reason: '' };
+          if (bo.fee > 0) {
+            rightCtrlHtml = `<button type="button" class="btn ${bo.isTimingOk ? 'btn-primary' : 'btn-secondary'} btn-xs mono loan-mgr-action-btn" data-loan-mgr-buyopt="${p.id}" ${bo.isTimingOk ? '' : 'disabled'} title="${escapeCommHtml(bo.ok ? `買取オプション（${formatMoney(bo.fee)}）を行使して完全移籍` : bo.reason)}">買取OP ${formatMoney(bo.fee)}</button>`;
+          } else {
+            rightCtrlHtml = '<span class="listing-mgr-locked-status">買取OPなし</span>';
+          }
+        } else {
+          const rc = typeof canRecallLoanOutPlayer === 'function'
+            ? canRecallLoanOutPlayer(p, club)
+            : { ok: false, hasRecallClause: false, hasBuyOption: false, reason: '' };
+          const outOpt = typeof getPlayerLoanBuyOptionFee === 'function' ? getPlayerLoanBuyOptionFee(p) : 0;
+          if (outOpt > 0) {
+            rightCtrlHtml = `<span class="listing-mgr-locked-status mono" title="買取オプション付のため呼び戻し不可">買取OP ${formatMoney(outOpt)}</span>`;
+          } else if (rc.hasRecallClause) {
+            rightCtrlHtml = `<button type="button" class="btn ${rc.ok ? 'btn-primary' : 'btn-secondary'} btn-xs mono loan-mgr-action-btn" data-loan-mgr-recall="${p.id}" ${rc.ok ? '' : 'disabled'} title="${escapeCommHtml(rc.ok ? '呼び戻し条項により無料で即復帰' : rc.reason)}">呼び戻し</button>`;
+          } else {
+            rightCtrlHtml = '<span class="listing-mgr-locked-status">呼戻条項なし</span>';
+          }
+        }
+
+        return `
+          <div class="squad-num-row listing-mgr-row loan-mgr-row" data-loan-mgr-row-id="${p.id}">
+            <span class="pos-inline pos-${p.pos} squad-num-pos mono">${p.pos}</span>
+            <button type="button" class="squad-num-player-btn" data-loan-mgr-profile-id="${p.id}" title="選手プロフィールを表示">
+              ${avatarHtml}
+              <span class="squad-num-player-stack">
+                <span class="squad-num-player-top">
+                  <span class="squad-num-player-name">${escapeCommHtml(p.name)}</span>
+                  <span class="loan-mgr-dir-label">${dirText}</span>
+                </span>
+                <span class="squad-num-player-sub listing-mgr-sub mono">
+                  <strong class="listing-mgr-ovr ${ovrCls}">${ovr}</strong>
+                  <span>${p.age}歳</span>
+                  <span class="loan-mgr-club-name">${escapeCommHtml(partnerClub)}</span>
+                </span>
+              </span>
+            </button>
+            ${rightCtrlHtml}
+          </div>
+        `;
+      }).join('');
+
+    body.innerHTML = `
+      <div class="listing-mgr-toolbar">
+        <div class="listing-mgr-summary mono">
+          <span>加入 <strong>${loanInList.length}名</strong></span>
+          <span>貸出 <strong>${loanOutList.length}名</strong></span>
+        </div>
+        <div class="ui-seg-group listing-mgr-filter-seg" role="tablist" aria-label="表示フィルタ">
+          <button type="button" class="ui-seg-item${filterMode === 'all' ? ' active' : ''}" data-loan-mgr-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
+          <button type="button" class="ui-seg-item${filterMode === 'in' ? ' active' : ''}" data-loan-mgr-filter="in" role="tab" aria-selected="${filterMode === 'in' ? 'true' : 'false'}">加入 (${loanInList.length})</button>
+          <button type="button" class="ui-seg-item${filterMode === 'out' ? ' active' : ''}" data-loan-mgr-filter="out" role="tab" aria-selected="${filterMode === 'out' ? 'true' : 'false'}">貸出 (${loanOutList.length})</button>
+        </div>
+      </div>
+      <div class="squad-num-list loan-mgr-list">${rowsHtml}</div>
+    `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+    body.scrollTop = prevScrollTop;
+
+    body.querySelectorAll('[data-loan-mgr-filter]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextFilter = btn.dataset.loanMgrFilter;
+        if (nextFilter && nextFilter !== filterMode) {
+          filterMode = nextFilter;
+          body.scrollTop = 0;
+          renderContent();
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-loan-mgr-buyopt]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.disabled) return;
+        const pid = btn.dataset.loanMgrBuyopt;
+        overlay.classList.add('hidden');
+        if (typeof openExerciseLoanBuyOptionModal === 'function') {
+          openExerciseLoanBuyOptionModal(pid);
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-loan-mgr-recall]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.disabled) return;
+        const pid = btn.dataset.loanMgrRecall;
+        overlay.classList.add('hidden');
+        if (typeof openRecallLoanOutModal === 'function') {
+          openRecallLoanOutModal(pid);
+        }
+      });
+    });
+
+    body.querySelectorAll('.loan-mgr-row[data-loan-mgr-row-id]').forEach(rowEl => {
+      rowEl.addEventListener('click', (e) => {
+        if (e.target.closest('button[data-loan-mgr-buyopt], button[data-loan-mgr-recall]')) return;
+        e.stopPropagation();
+        const pid = rowEl.dataset.loanMgrRowId;
+        if (pid && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(pid);
+        }
+      });
+    });
+  };
+
+  renderContent();
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
 function renderSinglePlayerNumberPickerInto(body, playerId, options = {}) {
   const club = getPlayerClub();
   if (!club || !body) return false;
@@ -63291,6 +63786,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'commercial-setup-modal',
   'save-slots-modal',
   'squad-number-modal-overlay',
+  'listing-manager-modal-overlay',
+  'loan-manager-modal-overlay',
   'single-squad-num-modal-overlay',
   'bulk-renewal-modal',
   'gm-job-market-modal',
@@ -70327,6 +70824,226 @@ if (typeof window !== 'undefined') {
 }
 
 // ==========================================================================
+// 共通アクションメニュー（UiActionMenu: PCポップオーバー / モバイル単層シート）
+// ==========================================================================
+const UiActionMenu = (() => {
+  const MOBILE_BP = 768;
+  let activeAnchor = null;
+  let activeMode = null; // 'popover' | 'sheet'
+  let popoverEl = null;
+  let sheetOverlayEl = null;
+  let sheetListHostEl = null;
+  let globalListenersBound = false;
+
+  const isMobile = () => typeof window !== 'undefined' && window.innerWidth <= MOBILE_BP;
+
+  function ensureContainers() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!popoverEl) {
+      popoverEl = document.createElement('div');
+      popoverEl.className = 'ui-action-menu-popover hidden';
+      popoverEl.setAttribute('role', 'menu');
+      document.body.appendChild(popoverEl);
+    }
+    if (!sheetOverlayEl) {
+      sheetOverlayEl = document.createElement('div');
+      sheetOverlayEl.className = 'ui-action-menu-sheet-overlay hidden';
+      sheetOverlayEl.setAttribute('role', 'dialog');
+      sheetOverlayEl.setAttribute('aria-modal', 'true');
+      sheetOverlayEl.innerHTML = `
+        <div class="ui-action-menu-sheet">
+          <div class="ui-action-menu-header">
+            <h3 class="ui-action-menu-title" id="ui-action-menu-title"></h3>
+            <button type="button" class="btn-modal-close mono" id="btn-close-ui-action-menu" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+          </div>
+          <div class="ui-action-menu-list" role="menu"></div>
+        </div>
+      `;
+      sheetOverlayEl.addEventListener('click', (e) => {
+        if (e.target === sheetOverlayEl || e.target.closest('#btn-close-ui-action-menu')) {
+          close(false);
+        }
+      });
+      document.body.appendChild(sheetOverlayEl);
+      sheetListHostEl = sheetOverlayEl.querySelector('.ui-action-menu-list');
+    }
+  }
+
+  function bindGlobalListeners() {
+    if (globalListenersBound) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    globalListenersBound = true;
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!activeMode || activeMode !== 'popover') return;
+      if (popoverEl && popoverEl.contains(e.target)) return;
+      if (activeAnchor && activeAnchor.contains(e.target)) return;
+      close(false);
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (!activeMode) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+      }
+    }, true);
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => {
+        if (activeMode === 'popover') close(false);
+      });
+      window.addEventListener('scroll', (e) => {
+        if (activeMode !== 'popover') return;
+        if (popoverEl && popoverEl.contains(e.target)) return;
+        close(false);
+      }, true);
+    }
+  }
+
+  function positionPopover(anchor, align = 'right') {
+    if (!popoverEl) return;
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    const popRect = popoverEl.getBoundingClientRect();
+    const width = Math.max(224, Math.min(320, popRect.width || 240));
+    const height = popRect.height || 180;
+
+    let top = Math.max(12, Math.round((vh - height) / 2));
+    let left = Math.max(8, Math.round((vw - width) / 2));
+
+    if (anchor && typeof anchor.getBoundingClientRect === 'function') {
+      const rect = anchor.getBoundingClientRect();
+      const spaceBelow = vh - rect.bottom - 10;
+      const spaceAbove = rect.top - 10;
+      if (spaceBelow >= height || spaceBelow >= spaceAbove) {
+        top = Math.min(vh - height - 8, rect.bottom + 6);
+      } else {
+        top = Math.max(8, rect.top - height - 6);
+      }
+      left = align === 'left' ? rect.left : (rect.right - width);
+      if (left + width > vw - 8) left = vw - width - 8;
+      if (left < 8) left = 8;
+    }
+
+    popoverEl.style.top = `${Math.round(top)}px`;
+    popoverEl.style.left = `${Math.round(left)}px`;
+  }
+
+  function renderItems(listEl, items) {
+    listEl.innerHTML = '';
+    (items || []).forEach((item) => {
+      if (!item || item.hidden) return;
+      if (item.dividerBefore) {
+        const div = document.createElement('div');
+        div.className = 'ui-action-menu-divider';
+        div.setAttribute('role', 'separator');
+        listEl.appendChild(div);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `ui-action-menu-item${item.danger ? ' is-danger' : ''}`;
+      btn.setAttribute('role', 'menuitem');
+      if (item.id) btn.dataset.actionMenuId = item.id;
+      if (item.disabled) btn.disabled = true;
+      if (item.title) btn.title = item.title;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'ui-action-menu-item-label';
+      labelSpan.textContent = item.label || '';
+      btn.appendChild(labelSpan);
+
+      if (item.status) {
+        const statusSpan = document.createElement('span');
+        const toneCls = item.tone ? ` is-${item.tone}` : '';
+        statusSpan.className = `ui-action-menu-item-status${toneCls}`;
+        statusSpan.textContent = item.status;
+        btn.appendChild(statusSpan);
+      }
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (item.disabled) return;
+        close(false);
+        if (typeof item.onSelect === 'function') {
+          item.onSelect();
+        }
+      });
+      listEl.appendChild(btn);
+    });
+  }
+
+  function open(options = {}) {
+    const items = Array.isArray(options.items) ? options.items.filter(x => x && !x.hidden) : [];
+    if (items.length === 0) return;
+    const anchor = options.anchor || null;
+
+    if (activeMode && anchor && activeAnchor === anchor) {
+      close(true);
+      return;
+    }
+    if (activeMode) close(false);
+    if (typeof UiSelectPicker !== 'undefined' && UiSelectPicker && typeof UiSelectPicker.close === 'function') {
+      UiSelectPicker.close(false);
+    }
+
+    ensureContainers();
+    bindGlobalListeners();
+
+    activeAnchor = anchor;
+    activeMode = isMobile() ? 'sheet' : 'popover';
+    if (anchor && anchor.classList) {
+      anchor.classList.add('is-open');
+      anchor.setAttribute('aria-expanded', 'true');
+    }
+
+    if (activeMode === 'sheet') {
+      const titleEl = sheetOverlayEl.querySelector('#ui-action-menu-title');
+      if (titleEl) titleEl.textContent = options.title || '操作メニュー';
+      renderItems(sheetListHostEl, items);
+      sheetOverlayEl.classList.remove('hidden');
+      if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+    } else {
+      popoverEl.innerHTML = '';
+      const listEl = document.createElement('div');
+      listEl.className = 'ui-action-menu-list';
+      popoverEl.appendChild(listEl);
+      renderItems(listEl, items);
+      popoverEl.classList.remove('hidden');
+      positionPopover(anchor, options.align || 'right');
+    }
+  }
+
+  function close(restoreFocus = false) {
+    const prevAnchor = activeAnchor;
+    const prevMode = activeMode;
+    activeAnchor = null;
+    activeMode = null;
+
+    if (prevAnchor && prevAnchor.classList) {
+      prevAnchor.classList.remove('is-open');
+      prevAnchor.setAttribute('aria-expanded', 'false');
+    }
+    if (popoverEl) popoverEl.classList.add('hidden');
+    if (sheetOverlayEl) sheetOverlayEl.classList.add('hidden');
+    if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
+      const hasOtherModal = typeof document !== 'undefined' && Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+      if (!hasOtherModal) setBodyModalLock(false);
+    }
+    if (restoreFocus && prevAnchor && typeof prevAnchor.focus === 'function') {
+      prevAnchor.focus();
+    }
+  }
+
+  return { open, close };
+})();
+
+if (typeof window !== 'undefined') {
+  window.UiActionMenu = UiActionMenu;
+}
+
+// ==========================================================================
 // 全画面プッシュ遷移モーダル（左端エッジ / ヘッダー右スワイプで閉じる）
 // ==========================================================================
 const MOBILE_PUSH_FULLSCREEN_MODAL_IDS = new Set([
@@ -70447,7 +71164,7 @@ function initMobilePushFullscreenGestures() {
     if (window.innerWidth > 768) return null;
     const appDialog = document.getElementById('app-dialog-modal');
     if (appDialog && !appDialog.classList.contains('hidden')) return null;
-    const pickerSheet = document.querySelector('.ui-select-sheet-overlay:not(.hidden)');
+    const pickerSheet = document.querySelector('.ui-select-sheet-overlay:not(.hidden), .ui-action-menu-sheet-overlay:not(.hidden)');
     if (pickerSheet) return null;
     const trophyDetail = document.getElementById('trophy-detail-modal');
     if (trophyDetail && !trophyDetail.classList.contains('hidden')) return null;

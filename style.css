@@ -33764,7 +33764,9 @@ button.hof-record-name {
 /* ==========================================
    背番号管理モーダル・個別設定モーダル（フラット設計）
    ========================================== */
-#squad-number-modal-overlay {
+#squad-number-modal-overlay,
+#listing-manager-modal-overlay,
+#loan-manager-modal-overlay {
   z-index: 33400 !important;
 }
 
@@ -37879,6 +37881,8 @@ body::-webkit-scrollbar,
   #club-identity-modal.modal-overlay,
   #save-slots-modal.modal-overlay,
   #squad-number-modal-overlay.modal-overlay,
+  #listing-manager-modal-overlay.modal-overlay,
+  #loan-manager-modal-overlay.modal-overlay,
   #single-squad-num-modal-overlay.modal-overlay,
   #trophy-room-modal.modal-overlay,
   #trophy-detail-modal.modal-overlay,
@@ -37919,6 +37923,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -38015,6 +38021,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .club-identity-hero-wrap,
   #save-slots-modal .profile-top-club-bar,
   #squad-number-modal-overlay .modal-header,
+  #listing-manager-modal-overlay .modal-header,
+  #loan-manager-modal-overlay .modal-header,
   #single-squad-num-modal-overlay .modal-header,
   #trophy-room-modal .profile-modal-header,
   #trophy-detail-modal .profile-modal-header {
@@ -38047,6 +38055,8 @@ body::-webkit-scrollbar,
   #monetization-shop-modal .shop-modal-body,
   #player-editor-modal .player-editor-body,
   #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
   #single-squad-num-modal-overlay .single-squad-num-body,
   #trophy-room-modal .modal-body,
   #trophy-detail-modal .modal-body {
@@ -38070,6 +38080,8 @@ body::-webkit-scrollbar,
   #global-club-editor-modal .modal-card::before,
   #club-identity-modal .modal-card::before,
   #squad-number-modal-overlay .modal-card::before,
+  #listing-manager-modal-overlay .modal-card::before,
+  #loan-manager-modal-overlay .modal-card::before,
   #single-squad-num-modal-overlay .modal-card::before,
   #trophy-room-modal .modal-card::before,
   #trophy-detail-modal .modal-card::before,
@@ -38127,6 +38139,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -52661,6 +52675,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #global-club-editor-modal .modal-card,
   #club-identity-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -52691,6 +52707,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #global-club-editor-modal .info-popup-header,
   #club-identity-modal .info-popup-header,
   #squad-number-modal-overlay .modal-header,
+  #listing-manager-modal-overlay .modal-header,
+  #loan-manager-modal-overlay .modal-header,
   #single-squad-num-modal-overlay .modal-header,
   #trophy-room-modal .profile-modal-header,
   #trophy-detail-modal .profile-modal-header,
@@ -52782,6 +52800,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #player-editor-modal .info-popup-title,
   #initial-staff-setup-modal .info-popup-title,
   #squad-number-modal-overlay .modal-title,
+  #listing-manager-modal-overlay .modal-title,
+  #loan-manager-modal-overlay .modal-title,
   #single-squad-num-modal-overlay .modal-title {
     font-size: 13.5px !important;
     font-weight: 800 !important;
@@ -54936,6 +54956,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #trophy-room-modal.modal-overlay,
   body #trophy-detail-modal.modal-overlay,
   body #squad-number-modal-overlay.modal-overlay,
+  body #listing-manager-modal-overlay.modal-overlay,
+  body #loan-manager-modal-overlay.modal-overlay,
   body #past-match-modal.modal-overlay,
   body #fixture-preview-modal.modal-overlay,
   body #skip-to-date-modal.modal-overlay,
@@ -54967,6 +54989,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #trophy-room-modal.modal-overlay > .modal-card,
   body #trophy-detail-modal.modal-overlay > .modal-card,
   body #squad-number-modal-overlay.modal-overlay > .modal-card,
+  body #listing-manager-modal-overlay.modal-overlay > .modal-card,
+  body #loan-manager-modal-overlay.modal-overlay > .modal-card,
   body #past-match-modal.modal-overlay > .modal-card,
   body #fixture-preview-modal.modal-overlay > .modal-card,
   body #skip-to-date-modal.modal-overlay > .modal-card,
@@ -58093,5 +58117,358 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   body #trophy-room-modal.modal-overlay > .modal-card,
   body #records-modal-overlay.modal-overlay > .modal-card {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   共通アクションメニュー（UiActionMenu: PCポップオーバー / モバイルシート）
+   ========================================================================== */
+.ui-action-menu-popover {
+  position: fixed;
+  z-index: 45000;
+  min-width: 224px;
+  max-width: min(320px, calc(100vw - 16px));
+  background-color: #1a1d20;
+  border: 1px solid var(--ctrl-border-hover);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ui-action-menu-popover.hidden {
+  display: none !important;
+}
+
+.ui-action-menu-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45000;
+  background-color: rgba(10, 12, 16, 0.68);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
+
+.ui-action-menu-sheet-overlay.hidden {
+  display: none !important;
+}
+
+.ui-action-menu-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(72dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
+  background-color: #1a1d20;
+  border-top: 1px solid var(--ctrl-border);
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ui-action-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.ui-action-menu-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-action-menu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.ui-action-menu-sheet .ui-action-menu-list {
+  padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+}
+
+.ui-action-menu-divider {
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.12);
+  margin: 2px 0;
+}
+
+.ui-action-menu-item {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 40px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.ui-action-menu-sheet .ui-action-menu-item {
+  min-height: 48px;
+  padding: 12px 16px;
+  font-size: 13.5px;
+}
+
+.ui-action-menu-item:last-child {
+  border-bottom: none;
+}
+
+.ui-action-menu-item:hover:not(:disabled),
+.ui-action-menu-item:focus-visible:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+.ui-action-menu-item:active:not(:disabled) {
+  background-color: rgba(46, 204, 113, 0.12);
+}
+
+.ui-action-menu-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ui-action-menu-item.is-danger .ui-action-menu-item-label {
+  color: #f87171;
+}
+
+.ui-action-menu-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.ui-action-menu-item-status {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-action-menu-item-status.is-accent {
+  color: var(--accent-green);
+}
+
+.ui-action-menu-item-status.is-gold {
+  color: #f39c12;
+}
+
+.ui-action-menu-item-status.is-danger {
+  color: #f87171;
+}
+
+/* ==========================================================================
+   選手一覧 一括管理ボタン ＆ 売却・レンタル一括管理シート
+   ========================================================================== */
+.roster-bulk-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-bulk-menu-btn .roster-bulk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: rgba(46, 204, 113, 0.22);
+  color: var(--accent-green);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-bulk-menu-btn .roster-bulk-badge.hidden {
+  display: none !important;
+}
+
+.roster-bulk-menu-caret {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.listing-mgr-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.listing-mgr-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.listing-mgr-summary strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.listing-mgr-filter-seg {
+  flex-shrink: 0;
+}
+
+.listing-mgr-row {
+  gap: 6px;
+}
+
+.listing-mgr-row .squad-num-player-btn {
+  overflow: hidden;
+  gap: 6px;
+}
+
+.listing-mgr-sub {
+  gap: 6px;
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listing-mgr-ovr {
+  font-weight: 800;
+}
+
+.listing-mgr-seg {
+  flex-shrink: 0;
+}
+
+.listing-mgr-seg .ui-seg-item {
+  min-width: 38px;
+  padding: 0 7px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.loan-mgr-action-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.loan-mgr-club-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loan-mgr-dir-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.listing-mgr-locked-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.listing-mgr-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 選手プロフィール下部アクション整理（主ボタン ＋ 管理メニューボタン） */
+.profile-ability-actions.is-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.profile-ability-actions.is-compact-bar .profile-primary-action-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile-more-menu-btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .listing-mgr-row .squad-num-pos {
+    width: 24px;
+    min-width: 24px;
+    font-size: 10.5px;
+  }
+  .listing-mgr-row .squad-num-player-btn .table-avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .listing-mgr-sub {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .listing-mgr-seg .ui-seg-item {
+    min-width: 34px;
+    padding: 0 5px;
+    font-size: 10.5px;
   }
 }
