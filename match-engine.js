@@ -15249,7 +15249,7 @@ function playSimPitchMatchOn3d(options = {}) {
               const rby = Math.max(-5, Math.min(105, (jf.ball[1] / pitchH) * 100));
               reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
               reusableVf.ball.y = isSh ? (100 - rby) : rby;
-              reusableVf.ball.z = Math.min(1.25, Math.max(0, Number(jf.ball[2]) || 0) * 0.178);
+              reusableVf.ball.z = Math.min(1.75, Math.max(0, Number(jf.ball[2]) || 0) * 0.245);
               if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
               reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
               reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
@@ -15581,10 +15581,19 @@ function playSimPitchMatchOn3d(options = {}) {
         }
         const rawBx = Math.max(-6, Math.min(106, (interpX / pitchW) * 100));
         const rawBy = Math.max(-5, Math.min(105, (interpY / pitchH) * 100));
+        const goalHalfY = 3.66;
+        const inGoalNetRange = (interpX <= 0.05 || interpX >= pitchW - 0.05)
+          && interpY >= (pitchH * 0.5 - goalHalfY - 0.45)
+          && interpY <= (pitchH * 0.5 + goalHalfY + 0.45);
+        const isGoalPhaseNow = Boolean(
+          goalPreCelRoll > 0 || goalPauseRemaining > 0
+          || (lastGoalSimSec >= 0 && (curFrame.t || 0) >= lastGoalSimSec - 0.05 && (curFrame.t || 0) <= lastGoalSimSec + 2.65)
+        );
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-        reusableVf.ball.z = Math.min(1.85, rawBz * 0.178);
+        reusableVf.ball.z = Math.min(2.45, rawBz * 0.245);
         reusableVf.ball.isHeld = Boolean(curFrame.holderId != null && !isKickReleaseStep);
+        reusableVf.ball.isGoal = Boolean(inGoalNetRange && isGoalPhaseNow);
         reusableVf.ball.isTeleport = isBallTeleport;
         reusableVf.ball.touchId = curFrame.touchId || null;
         reusableVf.ball.showTrail = false;
