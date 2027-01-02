@@ -63,6 +63,7 @@ const Stadium3DViewer = (() => {
   // 3Dライブ試合モード状態
   let match3d = null;
   let trophyLiftRig = null;
+  let matchRoofCutawayState = null;
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
@@ -837,6 +838,7 @@ const Stadium3DViewer = (() => {
         }
       }
       if (camera && renderer && scene) {
+        applyMatchRoofVisibility(false);
         updateCameraTransform();
         renderer.render(scene, camera);
       }
@@ -5406,6 +5408,85 @@ const Stadium3DViewer = (() => {
     root.add(worldGroup);
   }
 
+  function resolveMatchRoofCutMode(optsOverride) {
+    const camMode = getMatchCameraMode();
+    if (match3d && match3d.pkActive) return 'south_east';
+    if (camMode === 'goal') {
+      const pSide = (match3d && match3d.playerSide) || (optsOverride && optsOverride.playerSide) || 'home';
+      const swapped = Boolean((match3d && match3d.sidesSwapped) || (optsOverride && optsOverride.sidesSwapped));
+      const defendRight = (pSide === 'home') ? swapped : !swapped;
+      return defendRight ? 'east' : 'west';
+    }
+    return 'south';
+  }
+
+  function applyMatchRoofVisibility(force = false, optsOverride = null) {
+    if (!matchRoofCutawayState || activeMode !== 'match') return;
+    const st = matchRoofCutawayState;
+    const nextCut = resolveMatchRoofCutMode(optsOverride);
+    if (!force && st.lastCutMode === nextCut) return;
+    st.lastCutMode = nextCut;
+
+    const cp = st.clipPlane;
+    if (cp) {
+      if (nextCut === 'west') {
+        cp.normal.set(1, 0, 0);
+        cp.constant = -(st.pitchMinX * 0.90);
+      } else if (nextCut === 'east') {
+        cp.normal.set(-1, 0, 0);
+        cp.constant = st.pitchMaxX * 0.90;
+      } else if (nextCut === 'south_east') {
+        cp.normal.set(-0.65, 0, -0.76).normalize();
+        cp.constant = Math.max(st.pitchMaxX, st.pitchMaxZ) * 0.86;
+      } else {
+        // 'south': TV / VIP / ベンチ視点は手前(+Z)メインスタンド側だけカット
+        cp.normal.set(0, 0, -1);
+        cp.constant = st.pitchMaxZ * 0.90;
+      }
+    }
+
+    let hiddenCount = 0;
+    const isSideHidden = (side) => {
+      if (!side) return false;
+      if (nextCut === 'south_east') return side === 'south' || side === 'east';
+      return side === nextCut;
+    };
+
+    for (let i = 0; i < st.nodes.length; i++) {
+      const item = st.nodes[i];
+      if (!item || !item.obj) continue;
+      if (item.isBowlRing) {
+        // ボウルリング本体は表示し、clipPlaneでカメラ側のみ綺麗にカット
+        item.obj.visible = true;
+      } else if (item.standSide) {
+        const hide = isSideHidden(item.standSide);
+        item.obj.visible = !hide;
+        if (hide) hiddenCount++;
+      } else if (cp && item.center) {
+        // ボウル型の個別トラス・アーチ・バットレス等はカメラ側にあるものだけ非表示
+        const d = cp.distanceToPoint(item.center);
+        const hide = d < -0.35;
+        item.obj.visible = !hide;
+        if (hide) hiddenCount++;
+      }
+    }
+
+    // 屋根裏グロースプライトも表示側の屋根のみ点灯（浮遊グローを防止）
+    if (Array.isArray(st.roofSprites)) {
+      for (let i = 0; i < st.roofSprites.length; i++) {
+        const sp = st.roofSprites[i];
+        if (!sp) continue;
+        const side = sp.userData && sp.userData.roofStandSide;
+        if (side) {
+          sp.visible = !isSideHidden(side);
+        } else if (cp) {
+          sp.visible = cp.distanceToPoint(sp.position) >= -0.25;
+        }
+      }
+    }
+    cutawayHiddenCount = hiddenCount;
+  }
+
   function buildGlbStadiumGroup(THREE, templateScene, opts) {
     const root = new THREE.Group();
     const isSeatMap = opts && opts.mode === 'seatmap';
@@ -5426,8 +5507,11 @@ const Stadium3DViewer = (() => {
       : null;
 
     cutawayHiddenCount = 0;
+    matchRoofCutawayState = null;
     const model = templateScene.clone(true);
     const currentPreset = normalizeTimePreset((opts && opts.timePreset) || activeTimePreset);
+    const matchRoofCandidates = [];
+    const matchRoofClipPlane = isMatchMode ? new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.0) : null;
     model.traverse((obj) => {
       if (!obj.userData) obj.userData = {};
       obj.userData.isSharedGlbAsset = true;
@@ -5440,10 +5524,34 @@ const Stadium3DViewer = (() => {
         return;
       }
 
-      if ((isSeatMap || isMatchMode || isTrophyLift) && CUTAWAY_NODE_RE.test(n)) {
+      if ((isSeatMap || isTrophyLift) && CUTAWAY_NODE_RE.test(n)) {
         obj.visible = false;
         cutawayHiddenCount++;
         return;
+      }
+
+      if (isMatchMode && CUTAWAY_NODE_RE.test(n)) {
+        const isBowlRing = /^(?:Bowl_Roof_Outer|Bowl_Roof_Skylight|Roof_LED_Ring)$/i.test(n);
+        let standSide = null;
+        if (/^Stand_Main_/i.test(n)) standSide = 'south';
+        else if (/^Stand_Back_/i.test(n)) standSide = 'north';
+        else if (/^Stand_West_/i.test(n)) standSide = 'west';
+        else if (/^Stand_East_/i.test(n)) standSide = 'east';
+        else if (/^Clubhouse_Roof$/i.test(n)) standSide = 'south';
+        if (obj.isMesh) {
+          obj.castShadow = false;
+          obj.receiveShadow = true;
+          if (isBowlRing && obj.material && !Array.isArray(obj.material) && matchRoofClipPlane) {
+            const clonedMat = obj.material.clone();
+            clonedMat.clippingPlanes = [matchRoofClipPlane];
+            clonedMat.clipShadows = false;
+            if (clonedMat.side !== THREE.DoubleSide) clonedMat.side = THREE.DoubleSide;
+            obj.material = clonedMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          }
+        }
+        matchRoofCandidates.push({ obj, isBowlRing, standSide });
       }
 
       if (obj.isMesh) {
@@ -5578,6 +5686,42 @@ const Stadium3DViewer = (() => {
     model.position.y -= scaledBox.min.y;
     root.add(model);
 
+    // 試合モード：カメラの視界を遮る手前側のみ屋根を非表示／クリップし、奥と左右の屋根・軒下ライトを表示
+    if (isMatchMode && matchRoofCandidates.length > 0) {
+      model.updateMatrixWorld(true);
+      const pBoxRoof = new THREE.Box3();
+      model.traverse((o) => {
+        if (o.isMesh && /^Pitch_Turf$/i.test(o.name || '')) pBoxRoof.expandByObject(o);
+      });
+      const pitchMinX = pBoxRoof.isEmpty() ? -6.2 : pBoxRoof.min.x;
+      const pitchMaxX = pBoxRoof.isEmpty() ? 6.2 : pBoxRoof.max.x;
+      const pitchMinZ = pBoxRoof.isEmpty() ? -4.3 : pBoxRoof.min.z;
+      const pitchMaxZ = pBoxRoof.isEmpty() ? 4.3 : pBoxRoof.max.z;
+      const tmpB = new THREE.Box3();
+      const nodesWithCenter = matchRoofCandidates.map((c) => {
+        let center = null;
+        if (!c.isBowlRing && !c.standSide) {
+          tmpB.setFromObject(c.obj);
+          if (!tmpB.isEmpty()) {
+            center = new THREE.Vector3();
+            tmpB.getCenter(center);
+          }
+        }
+        return { ...c, center };
+      });
+      matchRoofCutawayState = {
+        nodes: nodesWithCenter,
+        clipPlane: matchRoofClipPlane,
+        pitchMinX,
+        pitchMaxX,
+        pitchMinZ,
+        pitchMaxZ,
+        roofSprites: [],
+        lastCutMode: null
+      };
+      applyMatchRoofVisibility(true, opts);
+    }
+
     // 深いエメラルド芝＋シャープ白線（1枚統合テクスチャ・省メモリ）を適用
     applyEnhancedPitchSurface(THREE, root, model);
 
@@ -5587,6 +5731,9 @@ const Stadium3DViewer = (() => {
     // 時間帯別の投光器・屋根裏ライトグロースプライト・契約中スポンサー連動LEDボードを構築
     buildNightAtmosphereEffects(THREE, root, model, opts, isSeatMap);
     buildScrollingLedRibbons(THREE, root, model, opts);
+    if (isMatchMode && matchRoofCutawayState) {
+      applyMatchRoofVisibility(true, opts);
+    }
 
     // 無限地面・外周道路・全スタジアム共通の街並みスカイラインを構築（ミニチュア台座感の解消）
     buildSurroundingCityWorld(THREE, root, model, { timePreset: currentPreset, isSeatMap });
@@ -11472,6 +11619,7 @@ const Stadium3DViewer = (() => {
 
     if ((match3d._shotShakeCd || 0) > 0) match3d._shotShakeCd = Math.max(0, match3d._shotShakeCd - dt);
     if ((match3d._shotShakeTimer || 0) > 0) match3d._shotShakeTimer = Math.max(0, match3d._shotShakeTimer - dt);
+    applyMatchRoofVisibility(false);
 
     // カメラ制御（PK戦・得点シーンは専用アングルへ切替、TV時は中央固定＋ボール方向ズーム、固定席時は座席固定＋パン）
     const activeCamMode = getMatchCameraMode();
@@ -11739,9 +11887,11 @@ const Stadium3DViewer = (() => {
     let roofRingBox = null;
 
     const tmpBox = new THREE.Box3();
+    const isMatchFx = Boolean(opts && opts.mode === 'match');
     model.traverse((obj) => {
-      if (!obj.isMesh || !obj.visible) return;
+      if (!obj.isMesh) return;
       const n = obj.name || '';
+      if (!obj.visible && !(isMatchFx && /_RoofLED$/i.test(n))) return;
       if (/^Pitch_Turf$/i.test(n)) {
         pitchBox.expandByObject(obj);
         hasPitch = true;
@@ -11767,6 +11917,11 @@ const Stadium3DViewer = (() => {
           const isLongX = sz.x >= sz.z;
           const span = Math.max(sz.x, sz.z);
           const offsets = span > 4.5 ? [-0.34, 0, 0.34] : [-0.24, 0.24];
+          let roofStandSide = null;
+          if (/^Stand_Main_/i.test(n)) roofStandSide = 'south';
+          else if (/^Stand_Back_/i.test(n)) roofStandSide = 'north';
+          else if (/^Stand_West_/i.test(n)) roofStandSide = 'west';
+          else if (/^Stand_East_/i.test(n)) roofStandSide = 'east';
           offsets.forEach((f) => {
             roofGlowPoints.push({
               pos: new THREE.Vector3(
@@ -11775,7 +11930,8 @@ const Stadium3DViewer = (() => {
                 c.z + (isLongX ? 0 : sz.z * f)
               ),
               scaleX: Math.max(2.1, Math.min(3.8, span * 0.28)),
-              scaleY: 1.55
+              scaleY: 1.55,
+              roofStandSide
             });
           });
         }
@@ -11897,9 +12053,19 @@ const Stadium3DViewer = (() => {
         const sy = pt.scaleY * glowScaleMult;
         sp.scale.set(sx, sy, 1);
         sp.renderOrder = 5;
-        sp.userData = { baseScale: sx, baseScaleX: sx, baseScaleY: sy, phase: idx * 0.72 + 0.5, baseOpacity: spMat.opacity };
+        sp.userData = {
+          baseScale: sx,
+          baseScaleX: sx,
+          baseScaleY: sy,
+          phase: idx * 0.72 + 0.5,
+          baseOpacity: spMat.opacity,
+          roofStandSide: pt.roofStandSide || null
+        };
         fxGroup.add(sp);
         activeGlareSprites.push(sp);
+        if (matchRoofCutawayState && Array.isArray(matchRoofCutawayState.roofSprites)) {
+          matchRoofCutawayState.roofSprites.push(sp);
+        }
         activeGlareCount++;
       });
     }
@@ -12151,7 +12317,7 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
-  function createLedScoreboardTexture(THREE, clubName, primaryHex, secondaryHex, isMatchMode) {
+  function createLedScoreboardTexture(THREE, clubName, primaryHex, secondaryHex, isMatchMode, extraOpts = null) {
     if (typeof document === 'undefined') return null;
     const W = 256;
     const H = 128;
@@ -12182,11 +12348,14 @@ const Stadium3DViewer = (() => {
     ctx.fillText(isMatchMode ? 'MATCHDAY  LIVE' : 'STADIUM  ARENA', W * 0.5, 29);
 
     // メインスコア／クロック行（白＋黄LEDドット風くっきりコントラスト）
-    const cleanClub = String(clubName || 'HOME').replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || 'HOME';
+    const homeRaw = (extraOpts && extraOpts.homeShortCode) || clubName || 'HOME';
+    const awayRaw = (extraOpts && extraOpts.awayShortCode) || (isMatchMode ? 'AWAY' : 'CLUB');
+    const cleanHome = String(homeRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || 'HOME';
+    const cleanAway = String(awayRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || (isMatchMode ? 'AWAY' : 'CLUB');
     ctx.font = '900 32px "Barlow Condensed", "Roboto Mono", monospace';
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(cleanClub, W * 0.22, 68, 86);
-    ctx.fillText(isMatchMode ? 'AWAY' : 'CLUB', W * 0.78, 68, 86);
+    ctx.fillText(cleanHome, W * 0.20, 68, 82);
+    ctx.fillText(cleanAway, W * 0.80, 68, 82);
 
     // 中央スコアボックス（発光イエロー）
     ctx.fillStyle = '#111827';
@@ -12210,6 +12379,10 @@ const Stadium3DViewer = (() => {
     }
 
     const tex = new THREE.CanvasTexture(canvas);
+    // GLBメッシュのglTF UVは flipY=false が正立、自前PlaneGeometryは flipY=true が正立
+    if (extraOpts && typeof extraOpts.flipY === 'boolean') {
+      tex.flipY = extraOpts.flipY;
+    }
     tex.anisotropy = getSafeMaxAnisotropy();
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
@@ -12292,7 +12465,7 @@ const Stadium3DViewer = (() => {
       } else if (obj.visible && /^Roof_LED_Ring$/i.test(n)) {
         scanBox.setFromObject(obj);
         if (!scanBox.isEmpty()) roofRingBox = scanBox.clone();
-      } else if (obj.visible && /_RoofLED$/i.test(n)) {
+      } else if ((obj.visible || isMatchMode) && /_RoofLED$/i.test(n)) {
         scanBox.setFromObject(obj);
         if (!scanBox.isEmpty()) {
           const c = new THREE.Vector3();
@@ -12644,15 +12817,20 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 3. LED風スコアボード強化（既存GLB画面を黒地＋黄/白LED発光テクスチャへ置換、無設置球場は自動新設）
-    const sbTex = createLedScoreboardTexture(THREE, opts && opts.clubName, primaryHex, secondaryHex, isMatchMode);
+    // 3. LED風スコアボード強化（既存GLB画面は flipY=false で正立、無設置球場の自前Planeは flipY=true で正立）
+    const useGlbScoreboard = scoreboardScreens.length > 0;
+    const sbTex = createLedScoreboardTexture(THREE, opts && opts.clubName, primaryHex, secondaryHex, isMatchMode, {
+      homeShortCode: opts && opts.homeShortCode,
+      awayShortCode: opts && opts.awayShortCode,
+      flipY: !useGlbScoreboard
+    });
     if (sbTex) {
       const sbLedMat = new THREE.MeshBasicMaterial({
         map: sbTex,
         color: 0xffffff,
         toneMapped: false
       });
-      if (scoreboardScreens.length > 0) {
+      if (useGlbScoreboard) {
         scoreboardScreens.forEach((scMesh) => {
           scMesh.material = sbLedMat;
           scMesh.userData.isSharedGlbAsset = false;
@@ -12703,15 +12881,23 @@ const Stadium3DViewer = (() => {
     }
     if (!isSeatMap && roofLedPoints.length > 0 && typeof THREE.InstancedMesh === 'function') {
       const dummy = new THREE.Object3D();
+      const roofClipPlanes = (isMatchMode && matchRoofCutawayState && matchRoofCutawayState.clipPlane)
+        ? [matchRoofCutawayState.clipPlane]
+        : null;
       const fixGeo = new THREE.BoxGeometry(0.62, 0.10, 0.24);
-      const fixMat = new THREE.MeshStandardMaterial({ color: 0x1e2630, roughness: 0.55, metalness: 0.55 });
+      const fixMat = new THREE.MeshStandardMaterial({
+        color: 0x1e2630,
+        roughness: 0.55,
+        metalness: 0.55,
+        clippingPlanes: roofClipPlanes
+      });
       const fixIm = new THREE.InstancedMesh(fixGeo, fixMat, roofLedPoints.length);
       fixIm.name = 'RoofEaves_Fixtures';
 
       const lensGeo = new THREE.BoxGeometry(0.52, 0.05, 0.16);
       const lensMat = isLitTime
-        ? new THREE.MeshBasicMaterial({ color: currentPreset === 'night' ? 0xfff6dc : 0xffe8b8, toneMapped: false })
-        : new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.2 });
+        ? new THREE.MeshBasicMaterial({ color: currentPreset === 'night' ? 0xfff6dc : 0xffe8b8, toneMapped: false, clippingPlanes: roofClipPlanes })
+        : new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.2, clippingPlanes: roofClipPlanes });
       const lensIm = new THREE.InstancedMesh(lensGeo, lensMat, roofLedPoints.length);
       lensIm.name = 'RoofEaves_Lenses';
 
@@ -13825,6 +14011,7 @@ const Stadium3DViewer = (() => {
     activeLedMaterials = [];
     activeGlareSprites = [];
     match3d = null;
+    matchRoofCutawayState = null;
   }
 
   function mount(stageEl, options = {}) {
@@ -13892,6 +14079,7 @@ const Stadium3DViewer = (() => {
           renderer.shadowMap.type = THREE.PCFSoftShadowMap;
           renderer.shadowMap.autoUpdate = false;
           renderer.shadowMap.needsUpdate = true;
+          renderer.localClippingEnabled = true;
           renderer.domElement.className = 'stadium-3d-canvas';
           bindPointerControls(renderer.domElement);
           bindWebGLContextHandlers(renderer.domElement);

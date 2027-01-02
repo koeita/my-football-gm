@@ -9662,6 +9662,13 @@ function syncMatchPitchViewMode() {
     const rawAtt = Number((md && (md.attendance || md.matchAttendance)) || 0);
     const attendanceRatio = rawAtt > 0 ? clamp(rawAtt / cap, 0.22, 1.0) : 0.86;
     const timePreset = resolveMatchTimePreset(md);
+    const awayClub = md ? md.awayClub : null;
+    const homeShortCode = (homeClub && typeof getClubShortCode === 'function')
+      ? getClubShortCode(homeClub)
+      : ((homeClub && homeClub.name) ? String(homeClub.name).slice(0, 4) : 'HOME');
+    const awayShortCode = (awayClub && typeof getClubShortCode === 'function')
+      ? getClubShortCode(awayClub)
+      : ((awayClub && awayClub.name) ? String(awayClub.name).slice(0, 4) : 'AWAY');
 
     setMatch3dLoadingState(true, pitchEl);
     Stadium3DViewer.setViewMode('3d');
@@ -9669,6 +9676,9 @@ function syncMatchPitchViewMode() {
       mode: 'match',
       stadiumId,
       timePreset,
+      clubName: (homeClub && homeClub.name) || '',
+      homeShortCode,
+      awayShortCode,
       primaryColor,
       secondaryColor,
       kits,
