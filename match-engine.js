@@ -9669,6 +9669,12 @@ function syncMatchPitchViewMode() {
     const awayShortCode = (awayClub && typeof getClubShortCode === 'function')
       ? getClubShortCode(awayClub)
       : ((awayClub && awayClub.name) ? String(awayClub.name).slice(0, 4) : 'AWAY');
+    const homeEmblem = homeClub
+      ? (typeof resolveClubEmblemConfig === 'function' ? resolveClubEmblemConfig(homeClub) : (homeClub.emblem || null))
+      : null;
+    const awayEmblem = awayClub
+      ? (typeof resolveClubEmblemConfig === 'function' ? resolveClubEmblemConfig(awayClub) : (awayClub.emblem || null))
+      : null;
 
     setMatch3dLoadingState(true, pitchEl);
     Stadium3DViewer.setViewMode('3d');
@@ -9679,6 +9685,8 @@ function syncMatchPitchViewMode() {
       clubName: (homeClub && homeClub.name) || '',
       homeShortCode,
       awayShortCode,
+      homeEmblem,
+      awayEmblem,
       homeScore: Number(matchLiveState.liveHomeScore || 0),
       awayScore: Number(matchLiveState.liveAwayScore || 0),
       clockText: matchLiveState.minute ? `${matchLiveState.minute}'` : "00'",

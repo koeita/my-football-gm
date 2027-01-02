@@ -673,10 +673,10 @@
         Mat_Shorts:         { rough: 0.80, metal: 0.00, bump: 0.00026 },
         Mat_Socks:          { rough: 0.84, metal: 0.00, bump: 0.00034 },
         Mat_SockTrim:       { rough: 0.82, metal: 0.00, bump: 0.00030 },
-        Mat_Glove:          { rough: 0.60, metal: 0.02, bump: 0.00024 },
-        Mat_Skin:           { rough: 0.64, metal: 0.02, bump: 0.00000 },
-        Mat_ForeArm:        { rough: 0.64, metal: 0.02, bump: 0.00000 },
-        Mat_InnerShorts:    { rough: 0.64, metal: 0.02, bump: 0.00000 },
+        Mat_Glove:          { rough: 0.58, metal: 0.02, bump: 0.00024 },
+        Mat_Skin:           { rough: 0.56, metal: 0.01, bump: 0.00000 },
+        Mat_ForeArm:        { rough: 0.56, metal: 0.01, bump: 0.00000 },
+        Mat_InnerShorts:    { rough: 0.56, metal: 0.01, bump: 0.00000 },
         Mat_Boot:           { rough: 0.30, metal: 0.16, bump: 0.00000 },
         Mat_BootSole:       { rough: 0.44, metal: 0.14, bump: 0.00000 }
       };
@@ -750,6 +750,10 @@
         setCol('Mat_Boot', k.boot);
         setCol('Mat_BootSole', '#334155');
         setCol('Mat_Skin', SKIN_DEFAULT_HEX);
+        if (matMap.Mat_Skin && matMap.Mat_Skin.emissive) {
+          matMap.Mat_Skin.emissive.set(SKIN_DEFAULT_HEX).lerp(new THREE.Color('#ffdec8'), 0.25);
+          matMap.Mat_Skin.emissiveIntensity = 0.14;
+        }
         gloveMeshes.forEach((m) => { m.visible = Boolean(k.gk); });
         applyWearStyle();
       };
@@ -905,7 +909,7 @@
           bp.needsUpdate = true;
           pvBackNumMesh = new THREE.Mesh(bnGeo, new THREE.MeshBasicMaterial({ map: ntex, transparent: true, depthWrite: false }));
           pvBackNumMesh.rotation.y = Math.PI;
-          pvBackNumMesh.position.set(0, 0.011, -0.0472);
+          pvBackNumMesh.position.set(0, 0.011, -0.0452);
           bonesByName.Chest.add(pvBackNumMesh);
         }
         if (bonesByName.UpperArm_L) {

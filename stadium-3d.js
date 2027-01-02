@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270101_2500';
+  const PLAYER_GLB_URL = 'assets/models/player/soccer_player.glb?v=20270102_2140';
   let playerGlbTemplate = null;
   let playerGlbLoadPromise = null;
   const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
@@ -1164,25 +1164,171 @@ const Stadium3DViewer = (() => {
     return (0.299 * r + 0.587 * g + 0.114 * b) >= 162;
   }
 
-  // 128x128 CanvasTexture でユーザー設定の全15柄を UV 正面(u=0/1)・背面(u=0.5)中央基準で描画
+  // 左胸用ミニクラブエンブレム描画（512px高精細ユニフォームCanvas上でシャープに描画）
+  function drawClubEmblemMini3d(ctx, emblem, cx, cy, r, fallbackPri, fallbackSec, fallbackAcc) {
+    const emb = (emblem && typeof emblem === 'object') ? emblem : {};
+    const shape = String(emb.shape || 'shield').toLowerCase();
+    const pri = parseSafeColor(emb.primaryColor, fallbackPri || '#1e3a8a');
+    const sec = parseSafeColor(emb.secondaryColor, fallbackSec || '#ffffff');
+    const acc = parseSafeColor(emb.accentColor, fallbackAcc || '#f5c542');
+    const pat = String(emb.pattern || 'split-vertical').toLowerCase();
+    const code = String(emb.code || '').trim().toUpperCase().slice(0, 3);
+
+    const traceShape = (rad) => {
+      ctx.beginPath();
+      if (shape === 'circle' || shape === 'laurel-circle' || shape === 'star-wreath') {
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      } else if (shape === 'oval') {
+        ctx.ellipse(0, 0, rad * 0.84, rad * 1.06, 0, 0, Math.PI * 2);
+      } else if (shape === 'diamond') {
+        ctx.moveTo(0, -rad * 1.08);
+        ctx.lineTo(rad * 0.92, 0);
+        ctx.lineTo(0, rad * 1.08);
+        ctx.lineTo(-rad * 0.92, 0);
+        ctx.closePath();
+      } else if (shape === 'hexagon' || shape === 'octagon') {
+        const sides = shape === 'octagon' ? 8 : 6;
+        for (let k = 0; k < sides; k++) {
+          const a = -Math.PI / 2 + (k / sides) * Math.PI * 2;
+          const px = Math.cos(a) * rad * 0.96;
+          const py = Math.sin(a) * rad * 1.02;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else {
+        // クラシック盾・クレスト系
+        ctx.moveTo(-rad * 0.86, -rad * 0.90);
+        ctx.quadraticCurveTo(0, -rad * 1.05, rad * 0.86, -rad * 0.90);
+        ctx.lineTo(rad * 0.86, rad * 0.08);
+        ctx.quadraticCurveTo(rad * 0.72, rad * 0.76, 0, rad * 1.06);
+        ctx.quadraticCurveTo(-rad * 0.72, rad * 0.76, -rad * 0.86, rad * 0.08);
+        ctx.closePath();
+      }
+    };
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // ベース形状＆クリップ内にエンブレム柄を描画
+    traceShape(r);
+    ctx.fillStyle = pri;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+
+    if (pat === 'stripes-vertical' || pat === 'pinstripes' || pat === 'royal-stripes') {
+      ctx.fillStyle = sec;
+      const w = r * 0.34;
+      ctx.fillRect(-r * 0.62, -r * 1.2, w, r * 2.4);
+      ctx.fillRect(r * 0.28, -r * 1.2, w, r * 2.4);
+    } else if (pat === 'stripes-horizontal' || pat === 'hoops') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(-r * 1.2, -r * 0.56, r * 2.4, r * 0.36);
+      ctx.fillRect(-r * 1.2, r * 0.16, r * 2.4, r * 0.36);
+    } else if (pat === 'split-vertical') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(0, -r * 1.2, r * 1.2, r * 2.4);
+    } else if (pat === 'halves-horizontal') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(-r * 1.2, 0, r * 2.4, r * 1.2);
+    } else if (pat === 'quarters' || pat === 'checkers') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(0, -r * 1.2, r * 1.2, r * 1.2);
+      ctx.fillRect(-r * 1.2, 0, r * 1.2, r * 1.2);
+    } else if (pat === 'sash-diagonal') {
+      ctx.fillStyle = sec;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.1, -r * 0.8);
+      ctx.lineTo(-r * 0.4, -r * 1.1);
+      ctx.lineTo(r * 1.1, r * 0.7);
+      ctx.lineTo(r * 0.4, r * 1.1);
+      ctx.closePath();
+      ctx.fill();
+    } else if (pat === 'cross' || pat === 'saltire') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(-r * 0.22, -r * 1.2, r * 0.44, r * 2.4);
+      ctx.fillRect(-r * 1.2, -r * 0.22, r * 2.4, r * 0.44);
+    } else if (pat === 'chevron' || pat === 'double-chevron') {
+      ctx.strokeStyle = sec;
+      ctx.lineWidth = r * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 0.2);
+      ctx.lineTo(0, r * 0.45);
+      ctx.lineTo(r, -r * 0.2);
+      ctx.stroke();
+    } else if (pat === 'center-band') {
+      ctx.fillStyle = sec;
+      ctx.fillRect(-r * 0.32, -r * 1.2, r * 0.64, r * 2.4);
+    } else {
+      // ソリッド系でも映える小さな斜めグロスハイライト
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(-r, -r);
+      ctx.lineTo(r * 0.35, -r);
+      ctx.lineTo(-r, r * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 中央帯＆シンボル（星／クラブ略称）
+    ctx.fillStyle = 'rgba(10,16,28,0.66)';
+    ctx.fillRect(-r * 0.96, -r * 0.28, r * 1.92, r * 0.54);
+    ctx.fillStyle = acc;
+    ctx.fillRect(-r * 0.96, -r * 0.31, r * 1.92, r * 0.08);
+    ctx.fillRect(-r * 0.96, r * 0.24, r * 1.92, r * 0.08);
+
+    if (code) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${(r * 0.44).toFixed(2)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(code, 0, 0.02 * r, r * 1.48);
+    } else {
+      ctx.fillStyle = acc;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 上部ミニスター（クラウン・栄誉アクセント）
+    ctx.fillStyle = acc;
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.58, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 立体感のある外枠縁取り（暗いベースと同化しない二重縁）
+    traceShape(r);
+    ctx.strokeStyle = 'rgba(12,18,28,0.55)';
+    ctx.lineWidth = Math.max(0.9, r * 0.22);
+    ctx.stroke();
+    ctx.strokeStyle = acc;
+    ctx.lineWidth = Math.max(0.55, r * 0.12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 高精細（standard/high: 512x512, low: 256x256）CanvasTexture で全柄＋襟＋裾パイピング＋左胸クラブエンブレムを描画
   function createKitPatternTexture3d(THREE, kitSpec, baseHex, secHex, accHex, opts = {}) {
     if (typeof document === 'undefined') return null;
     const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
-    if (pattern === 'solid' || pattern === 'sleeve-split') return null;
+    const collarStyle = String((kitSpec && kitSpec.collar) || 'crew').toLowerCase();
     const W = 128;
     const H = 128;
     const HW = 64; // 半周（正面 -32..+32 / 背面 -32..+32）
-    const kitScale = getQualityProfile().kitTexScale;
+    const qMode = getQualityProfile().mode;
+    const kitScale = (qMode === 'low') ? 2 : 4; // low: 256x256, standard/high: 512x512
     const cv = document.createElement('canvas');
     cv.width = W * kitScale;
     cv.height = H * kitScale;
     const ctx = cv.getContext('2d');
     if (!ctx) return null;
-    if (kitScale !== 1) ctx.scale(kitScale, kitScale);
+    ctx.scale(kitScale, kitScale);
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, W, H);
 
-    // CylinderGeometry は u=0(x=0 / x=128) が正面中央(+Z)、u=0.5(x=64) が背面中央(-Z)
+    // GLB(flipY=false)・Cylinder(flipY=true)ともに u=0(x=0/128) が正面中央(+Z)、u=0.5(x=64) が背面中央(-Z)、y=0 が襟・y=128 が裾
     const drawCenteredAt = (cx, mirrorX = false) => {
       ctx.save();
       ctx.beginPath();
@@ -1240,10 +1386,10 @@ const Stadium3DViewer = (() => {
         ctx.fillRect(11.5, 0, 3, H);
       } else if (pattern === 'chest-band') {
         ctx.fillStyle = secHex;
-        ctx.fillRect(-HW / 2, 38, HW, 22);
+        ctx.fillRect(-HW / 2, 42, HW, 20);
         ctx.fillStyle = accHex;
-        ctx.fillRect(-HW / 2, 34.5, HW, 3);
-        ctx.fillRect(-HW / 2, 60.5, HW, 3);
+        ctx.fillRect(-HW / 2, 38.5, HW, 3);
+        ctx.fillRect(-HW / 2, 62.5, HW, 3);
       } else if (pattern === 'chevron') {
         ctx.fillStyle = secHex;
         ctx.beginPath();
@@ -1262,12 +1408,40 @@ const Stadium3DViewer = (() => {
             if ((r + c) % 2 === 1) ctx.fillRect(-HW / 2 + c * sq, r * sq, sq, sq);
           }
         }
+      } else if (pattern === 'diamond' || pattern === 'argyle') {
+        ctx.fillStyle = secHex;
+        const step = 18;
+        for (let r = 0; r < 8; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const dx = c * step + ((r % 2) * step * 0.5);
+            const dy = r * step;
+            ctx.beginPath();
+            ctx.moveTo(dx, dy - 7); ctx.lineTo(dx + 7, dy);
+            ctx.lineTo(dx, dy + 7); ctx.lineTo(dx - 7, dy);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      } else if (pattern === 'gradient' || pattern === 'fade') {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0.0, baseHex);
+        g.addColorStop(0.55, baseHex);
+        g.addColorStop(1.0, secHex);
+        ctx.fillStyle = g;
+        ctx.fillRect(-HW / 2, 0, HW, H);
       } else if (pattern === 'ring') {
         ctx.fillStyle = secHex;
         ctx.fillRect(-HW / 2, 4, HW, 5);
         ctx.fillRect(-HW / 2, 108, HW, 9);
         ctx.fillStyle = accHex;
         ctx.fillRect(-HW / 2, 101, HW, 3.5);
+      } else {
+        // solid / sleeve-split にも控えめな立体ジャカード調シェーディングを入れて高級感を出す
+        const subGrad = ctx.createLinearGradient(0, 0, 0, H);
+        subGrad.addColorStop(0.0, 'rgba(255,255,255,0.06)');
+        subGrad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
+        subGrad.addColorStop(1.0, 'rgba(0,0,0,0.08)');
+        ctx.fillStyle = subGrad;
+        ctx.fillRect(-HW / 2, 0, HW, H);
       }
       ctx.restore();
     };
@@ -1276,6 +1450,111 @@ const Stadium3DViewer = (() => {
     drawCenteredAt(0, false);
     drawCenteredAt(W, false);
     drawCenteredAt(W / 2, isAsymSplit);
+
+    // サイドメッシュパネル（脇腹 u=0.25 / u=0.75 に立体切替ライン）
+    const isBaseLight = isLightHexColor(baseHex);
+    const seamTint = isBaseLight ? 'rgba(15,23,42,0.11)' : 'rgba(255,255,255,0.10)';
+    [32, 96].forEach((sx) => {
+      ctx.fillStyle = seamTint;
+      ctx.fillRect(sx - 3.6, 22, 7.2, H - 30);
+      ctx.fillStyle = accHex;
+      ctx.globalAlpha = 0.52;
+      ctx.fillRect(sx - 0.85, 24, 1.7, H - 32);
+      ctx.globalAlpha = 1.0;
+    });
+
+    // 裾パイピング＆ダブルステッチ（全ユニフォーム共通で下端を引き締める）
+    ctx.fillStyle = secHex;
+    ctx.fillRect(0, H - 6.5, W, 6.5);
+    ctx.fillStyle = accHex;
+    ctx.fillRect(0, H - 8.2, W, 1.8);
+    ctx.fillStyle = isBaseLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.16)';
+    ctx.fillRect(0, H - 10.0, W, 0.9);
+
+    // 襟元の精密ディテール（Vネック / 襟付きポロ / 丸首クルー）正面(cx=0,128) & 背面(cx=64)
+    const drawCollarAtFront = (cx) => {
+      ctx.save();
+      ctx.translate(cx, 0);
+      if (collarStyle === 'vneck' || collarStyle === 'v-neck') {
+        ctx.fillStyle = secHex;
+        ctx.beginPath();
+        ctx.moveTo(-15, 0); ctx.lineTo(15, 0);
+        ctx.lineTo(0, 17.5);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accHex;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-13.5, 1.5); ctx.lineTo(0, 16.0); ctx.lineTo(13.5, 1.5);
+        ctx.stroke();
+        // 内側Vシャープライン
+        ctx.fillStyle = baseHex;
+        ctx.beginPath();
+        ctx.moveTo(-9.5, 0); ctx.lineTo(9.5, 0);
+        ctx.lineTo(0, 11.2);
+        ctx.closePath(); ctx.fill();
+      } else if (collarStyle === 'polo' || collarStyle === 'collared') {
+        // 襟付きポロ：折り返し襟ウィング＋前立てボタン
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-16, 0, 32, 6.5);
+        ctx.beginPath();
+        ctx.moveTo(-15, 4); ctx.lineTo(-2, 13.5); ctx.lineTo(-2, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(15, 4); ctx.lineTo(2, 13.5); ctx.lineTo(2, 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-16, 5.2, 32, 1.4);
+        // プラケット＆ボタン2点
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-2.3, 6.0, 4.6, 15.5);
+        ctx.strokeStyle = isBaseLight ? 'rgba(15,23,42,0.28)' : 'rgba(255,255,255,0.30)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(-2.3, 6.0, 4.6, 15.5);
+        ctx.fillStyle = isBaseLight ? '#334155' : '#f8fafc';
+        ctx.beginPath(); ctx.arc(0, 11.5, 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 17.0, 1.05, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // クルーネック：リブ二重縁＋アクセント細線
+        ctx.fillStyle = secHex;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0); ctx.lineTo(16, 0);
+        ctx.quadraticCurveTo(0, 12.0, -16, 0);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accHex;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, 1.2);
+        ctx.quadraticCurveTo(0, 10.6, 14.5, 1.2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawCollarAtFront(0);
+    drawCollarAtFront(W);
+    // 背面ネックライン縁取り
+    ctx.fillStyle = secHex;
+    ctx.fillRect(W / 2 - 15, 0, 30, 5.2);
+    ctx.fillStyle = accHex;
+    ctx.fillRect(W / 2 - 15, 4.6, 30, 1.4);
+
+    // 左胸のクラブエンブレム（GLB UV: +X = 選手左胸 → u ≈ 0.095 → x ≈ +12.2）
+    if (!opts.skipEmblem) {
+      drawClubEmblemMini3d(ctx, opts.emblem, 12.4, 34.0, 6.6, baseHex, secHex, accHex);
+    }
+
+    // 右胸のメーカーシンボル（u ≈ 0.90 → x ≈ 115.6、控えめなスポーティマーク）
+    const makerInk = isBaseLight ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.88)';
+    ctx.save();
+    ctx.translate(W - 12.6, 33.6);
+    ctx.fillStyle = makerInk;
+    ctx.beginPath();
+    ctx.moveTo(-4.2, 1.8);
+    ctx.lineTo(-1.0, -2.4);
+    ctx.lineTo(1.2, 0.2);
+    ctx.lineTo(4.4, -2.8);
+    ctx.lineTo(1.4, 2.4);
+    ctx.lineTo(-0.9, -0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     const tex = new THREE.CanvasTexture(cv);
     tex.userData = { isDynamicTexture: true };
@@ -1288,6 +1567,169 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
+  // ショーツ用高精細ディテールテクスチャ（サイド2本ライン＋裾パイピング）
+  function createShortsTexture3d(THREE, shortsHex, secHex, accHex, opts = {}) {
+    if (typeof document === 'undefined') return null;
+    const S = (getQualityProfile().mode === 'low') ? 128 : 256;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const k = S / 128;
+    ctx.scale(k, k);
+
+    ctx.fillStyle = shortsHex;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // わずかな布地グラデ（ウエスト〜裾へ立体感）
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.0, 'rgba(0,0,0,0.06)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0.04)');
+    g.addColorStop(1.0, 'rgba(0,0,0,0.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // サイドライン（u=0.25 / u=0.75 → x=32, 96）にシャープなダブルストライプ
+    const stripeCol = (parseSafeColor(accHex, '') !== parseSafeColor(shortsHex, '')) ? accHex : (isLightHexColor(shortsHex) ? '#1e293b' : '#ffffff');
+    [32, 96].forEach((sx) => {
+      ctx.fillStyle = stripeCol;
+      ctx.fillRect(sx - 4.2, 8, 2.8, 108);
+      ctx.fillRect(sx + 1.4, 8, 2.8, 108);
+    });
+
+    // 裾パイピング（y=118..128）
+    ctx.fillStyle = stripeCol;
+    ctx.fillRect(0, 120, 128, 5.2);
+    ctx.fillStyle = secHex;
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(0, 117.5, 128, 1.8);
+    ctx.globalAlpha = 1.0;
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.userData = { isDynamicTexture: true };
+    if (opts && opts.flipY === false) tex.flipY = false;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
+    if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // ソックス用テクスチャ（折り返しダブルフープライン＋細かい縦リブ編み）
+  function createSocksTexture3d(THREE, socksHex, trimHex, accHex, opts = {}) {
+    if (typeof document === 'undefined') return null;
+    const S = 128;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = socksHex;
+    ctx.fillRect(0, 0, S, S);
+
+    // 繊細な縦リブ編み
+    const isLight = isLightHexColor(socksHex);
+    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.07)';
+    for (let x = 0; x < S; x += 6) ctx.fillRect(x, 0, 2, S);
+
+    // 折り返しライン（GLBのMat_Socks UVは v≈0.14..0.53 → flipY=falseで y≈60..110、上部折り返しは y≈62..74）
+    const stripeCol = (parseSafeColor(trimHex, '') !== parseSafeColor(socksHex, '')) ? trimHex : (isLight ? '#1e293b' : '#ffffff');
+    const isGlbUv = opts && opts.flipY === false;
+    const bandY = isGlbUv ? 63 : 16;
+    ctx.fillStyle = stripeCol;
+    ctx.fillRect(0, bandY, S, 5.5);
+    ctx.fillStyle = (parseSafeColor(accHex, '') !== parseSafeColor(socksHex, '')) ? accHex : stripeCol;
+    ctx.fillRect(0, bandY + 8.5, S, 3.2);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.userData = { isDynamicTexture: true };
+    if (opts && opts.flipY === false) tex.flipY = false;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
+    if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // スパイクアッパー用テクスチャ（サイドスピードライン＋シューレース＋ヒールカウンター）
+  const cachedBootTexMap = new Map();
+  function getBootDetailTexture3d(THREE, bootHex, flipY = false) {
+    if (typeof document === 'undefined') return null;
+    const key = `${parseSafeColor(bootHex, '#111827')}_${flipY ? '1' : '0'}`;
+    if (cachedBootTexMap.has(key)) return cachedBootTexMap.get(key);
+    const S = (getQualityProfile().mode === 'low') ? 128 : 256;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const k = S / 128;
+    ctx.scale(k, k);
+
+    const base = parseSafeColor(bootHex, '#111827');
+    const isLight = isLightHexColor(base);
+    const stripeCol = isLight ? '#0f172a' : '#f8fafc';
+    const accentCol = isLight ? '#2563eb' : '#38bdf8';
+
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // ヒールカウンターのメタリック切替（GLB: v=0 が踵 → flipY=falseで y=96..128）
+    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.14)';
+    ctx.fillRect(0, 96, 128, 32);
+    ctx.fillStyle = accentCol;
+    ctx.fillRect(0, 94, 128, 2.5);
+
+    // 両サイド（u=0 / 0.5 / 1.0 → x=0, 64, 128）の斜めスピードライン3本
+    [0, 64, 128].forEach((sx) => {
+      ctx.save();
+      ctx.translate(sx, 62);
+      ctx.fillStyle = stripeCol;
+      for (let si = -1; si <= 1; si++) {
+        ctx.beginPath();
+        ctx.moveTo(-12 + si * 7, 16);
+        ctx.lineTo(-7 + si * 7, 16);
+        ctx.lineTo(10 + si * 7, -20);
+        ctx.lineTo(5 + si * 7, -20);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // 甲（u=0.25 → x=32）のシュータン＆シューレース表現
+    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.20)' : 'rgba(0,0,0,0.34)';
+    ctx.fillRect(24, 34, 16, 46);
+    ctx.strokeStyle = stripeCol;
+    ctx.lineWidth = 2.0;
+    for (let ly = 42; ly <= 74; ly += 8) {
+      ctx.beginPath();
+      ctx.moveTo(25.5, ly);
+      ctx.lineTo(38.5, ly + 3.2);
+      ctx.moveTo(38.5, ly);
+      ctx.lineTo(25.5, ly + 3.2);
+      ctx.stroke();
+    }
+
+    // トゥキャップ（つま先側 y=6..28）のステッチライン
+    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.22)' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 22); ctx.lineTo(128, 22);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.flipY = Boolean(flipY);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
+    if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.needsUpdate = true;
+    cachedBootTexMap.set(key, tex);
+    return tex;
+  }
+
   function buildTeamKitMaterials3d(THREE, kitSpec, fieldHex, secHex, gkHex, gkSecHex, opts = {}) {
     const accHex = parseSafeColor(kitSpec && kitSpec.accent, secHex);
     const shortsHex = parseSafeColor(kitSpec && kitSpec.shortsColor, secHex);
@@ -1295,7 +1737,18 @@ const Stadium3DViewer = (() => {
     const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
     const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
     const flipKitY = !(opts && opts.flipKitY === false);
-    const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex, { flipY: flipKitY });
+    const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex, {
+      flipY: flipKitY,
+      emblem: opts && opts.emblem
+    });
+    const gkBodyTex = createKitPatternTexture3d(THREE, { pattern: 'chevron', collar: (kitSpec && kitSpec.collar) || 'crew' }, gkHex, gkSecHex || '#111827', '#ffffff', {
+      flipY: flipKitY,
+      emblem: opts && opts.emblem
+    });
+    const shortsTex = createShortsTexture3d(THREE, shortsHex, fieldHex, accHex, { flipY: flipKitY });
+    const socksTex = createSocksTexture3d(THREE, socksHex, secHex, accHex, { flipY: flipKitY });
+    const gkShortsTex = createShortsTexture3d(THREE, gkSecHex || '#111827', gkHex, gkHex, { flipY: flipKitY });
+    const gkSocksTex = createSocksTexture3d(THREE, gkSecHex || '#111827', gkHex, '#ffffff', { flipY: flipKitY });
     const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
     const useVc = Boolean(opts && opts.useVertexColors);
     const fabricBump = ensureFabricBumpTexture(THREE);
@@ -1305,65 +1758,86 @@ const Stadium3DViewer = (() => {
       map: bodyTex || null,
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00028 : 0,
-      roughness: 0.78,
+      roughness: 0.74,
       metalness: 0.0,
-      envMapIntensity: 0.32,
+      envMapIntensity: 0.36,
       vertexColors: useVc
     });
     const fieldShorts = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(shortsHex),
+      color: shortsTex ? 0xffffff : new THREE.Color(shortsHex),
+      map: shortsTex || null,
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00026 : 0,
-      roughness: 0.80,
+      roughness: 0.78,
       metalness: 0.0,
-      envMapIntensity: 0.30,
+      envMapIntensity: 0.34,
       vertexColors: useVc
     });
     const fieldSleeve = new THREE.MeshStandardMaterial({
       color: new THREE.Color(useAltSleeve ? secHex : fieldHex),
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00028 : 0,
-      roughness: 0.78,
+      roughness: 0.74,
       metalness: 0.0,
-      envMapIntensity: 0.32,
+      envMapIntensity: 0.36,
       vertexColors: useVc
     });
     const fieldSocks = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(socksHex),
+      color: socksTex ? 0xffffff : new THREE.Color(socksHex),
+      map: socksTex || null,
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00034 : 0,
-      roughness: 0.84,
+      roughness: 0.82,
       metalness: 0.0,
-      envMapIntensity: 0.25,
+      envMapIntensity: 0.28,
       vertexColors: useVc
     });
     const gkBody = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(gkHex),
+      color: gkBodyTex ? 0xffffff : new THREE.Color(gkHex),
+      map: gkBodyTex || null,
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00028 : 0,
-      roughness: 0.76,
+      roughness: 0.74,
       metalness: 0.0,
-      envMapIntensity: 0.32,
+      envMapIntensity: 0.36,
       vertexColors: useVc
     });
     const gkShorts = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(gkSecHex || '#111827'),
+      color: gkShortsTex ? 0xffffff : new THREE.Color(gkSecHex || '#111827'),
+      map: gkShortsTex || null,
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00026 : 0,
-      roughness: 0.80,
+      roughness: 0.78,
       metalness: 0.0,
-      envMapIntensity: 0.30,
+      envMapIntensity: 0.34,
       vertexColors: useVc
     });
-    const gkSleeve = gkBody;
-    const gkSocks = gkShorts;
+    const gkSleeve = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(gkHex),
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.00028 : 0,
+      roughness: 0.74,
+      metalness: 0.0,
+      envMapIntensity: 0.36,
+      vertexColors: useVc
+    });
+    const gkSocks = new THREE.MeshStandardMaterial({
+      color: gkSocksTex ? 0xffffff : new THREE.Color(gkSecHex || '#111827'),
+      map: gkSocksTex || null,
+      bumpMap: fabricBump || null,
+      bumpScale: fabricBump ? 0.00034 : 0,
+      roughness: 0.82,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+      vertexColors: useVc
+    });
     const gkGlove = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f8fafc'),
       bumpMap: fabricBump || null,
       bumpScale: fabricBump ? 0.00024 : 0,
-      roughness: 0.60,
+      roughness: 0.58,
       metalness: 0.02,
-      envMapIntensity: 0.36,
+      envMapIntensity: 0.40,
       vertexColors: useVc
     });
     // サッカー公式競技規則（第4条）準拠：長袖インナー＝袖と同色、インナースパッツ＝ショーツと同色
@@ -1406,143 +1880,310 @@ const Stadium3DViewer = (() => {
   let cachedPlayerFaceTexture = null;
   const cachedPlayerFaceMatMap = new Map();
 
-  function getPlayerFaceMaterial(THREE, facialHair = 'none', hairHex = '#1a1a1a', browStyle = 'normal', expression = 'normal') {
+  function getPlayerFaceMaterial(THREE, facialHair = 'none', hairHex = '#1a1a1a', browStyle = 'normal', expression = 'normal', isBlink = false) {
     const fh = String(facialHair || 'none');
     const hc = parseSafeColor(hairHex, '#1a1a1a');
     const bs = String(browStyle || 'normal');
     const expr = (expression === 'intense' || expression === 'happy' || expression === 'frustrated') ? expression : 'normal';
-    const key = `${fh}|${hc}|${bs}|${expr}`;
+    const blinkFlag = Boolean(isBlink) && (expr === 'normal' || expr === 'intense');
+    const key = `${fh}|${hc}|${bs}|${expr}|${blinkFlag ? 'b1' : 'b0'}`;
     if (cachedPlayerFaceMatMap.has(key)) return cachedPlayerFaceMatMap.get(key);
     if (typeof document === 'undefined') return null;
 
+    // 高解像度（幅512相当）のアニメ調フェイス Canvas（アップでもクッキリ＆滑らかな曲線）
+    const W = 512;
+    const H = 352;
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 88;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.clearRect(0, 0, 128, 88);
+    ctx.clearRect(0, 0, W, H);
 
-    // 眉（選手の髪色＆browStyle＋表情4種を反映・3.2頭身俯瞰でも読めるクッキリ太さ）
-    const browThick = (bs === 'thick' ? 6.6 : (bs === 'thin' ? 4.0 : 5.4)) + (expr === 'intense' ? 1.0 : 0);
+    // 髪色から自然な虹彩カラーを導出（黒・茶・金・赤毛などに合わせた深みのあるアニメ調グラデ）
+    const hcClean = hc.replace('#', '');
+    const hr = parseInt(hcClean.slice(0, 2), 16) || 26;
+    const hg = parseInt(hcClean.slice(2, 4), 16) || 26;
+    const hb = parseInt(hcClean.slice(4, 6), 16) || 26;
+    const hLum = 0.299 * hr + 0.587 * hg + 0.114 * hb;
+    let irisTop = '#18141c';
+    let irisMid = '#3b2b24';
+    let irisBot = '#7c5a44';
+    if (hLum > 145) {
+      // 金髪・ライト系：涼やかなブルーグレー〜ディープブルー瞳
+      irisTop = '#162844';
+      irisMid = '#28527a';
+      irisBot = '#6ea8d8';
+    } else if (hr > hg + 28 && hr > hb + 28) {
+      // 赤毛・チェスナット系：深みのあるヘーゼルグリーン瞳
+      irisTop = '#1a2c22';
+      irisMid = '#385e40';
+      irisBot = '#7da66c';
+    } else if (hLum > 78) {
+      // 茶髪系：温かなアンバーブラウン瞳
+      irisTop = '#241712';
+      irisMid = '#5a3a26';
+      irisBot = '#a87448';
+    }
+
+    // 1. 眉毛（髪色＆browStyle＋表情4種＋先細りテーパー）
+    const browW = (bs === 'thick' ? 24 : (bs === 'thin' ? 14 : 19)) + (expr === 'intense' ? 3.5 : 0);
+    ctx.save();
     ctx.strokeStyle = hc;
-    ctx.globalAlpha = 0.96;
-    ctx.lineWidth = browThick;
+    ctx.fillStyle = hc;
+    ctx.globalAlpha = 0.94;
+    ctx.lineWidth = browW;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     if (expr === 'intense') {
-      // 気合・集中：眉頭をグッと下げた鋭い釣り眉
-      ctx.moveTo(25, 19); ctx.lineTo(52, 28);
-      ctx.moveTo(103, 19); ctx.lineTo(76, 28);
+      ctx.moveTo(96, 76); ctx.quadraticCurveTo(154, 92, 208, 114);
+      ctx.moveTo(416, 76); ctx.quadraticCurveTo(358, 92, 304, 114);
     } else if (expr === 'happy') {
-      // 笑顔・歓喜：柔らかく上がったアーチ眉
-      ctx.moveTo(26, 21); ctx.quadraticCurveTo(38, 14, 50, 20);
-      ctx.moveTo(78, 20); ctx.quadraticCurveTo(90, 14, 102, 21);
+      ctx.moveTo(100, 86); ctx.quadraticCurveTo(152, 54, 202, 78);
+      ctx.moveTo(412, 86); ctx.quadraticCurveTo(360, 54, 310, 78);
     } else if (expr === 'frustrated') {
-      // 悔しがり・落胆：ハの字の下がり眉
-      ctx.moveTo(26, 27); ctx.lineTo(50, 19);
-      ctx.moveTo(102, 27); ctx.lineTo(78, 19);
+      ctx.moveTo(102, 108); ctx.quadraticCurveTo(152, 92, 202, 76);
+      ctx.moveTo(410, 108); ctx.quadraticCurveTo(360, 92, 310, 76);
     } else if (bs === 'angled') {
-      ctx.moveTo(27, 22); ctx.lineTo(49, 25);
-      ctx.moveTo(101, 22); ctx.lineTo(79, 25);
+      ctx.moveTo(102, 86); ctx.lineTo(152, 82); ctx.lineTo(202, 98);
+      ctx.moveTo(410, 86); ctx.lineTo(360, 82); ctx.lineTo(310, 98);
     } else {
-      ctx.moveTo(27, 23); ctx.quadraticCurveTo(38, 20, 49, 23);
-      ctx.moveTo(79, 23); ctx.quadraticCurveTo(90, 20, 101, 23);
+      ctx.moveTo(102, 92); ctx.quadraticCurveTo(152, 74, 202, 90);
+      ctx.moveTo(410, 92); ctx.quadraticCurveTo(360, 74, 310, 90);
     }
     ctx.stroke();
-    ctx.globalAlpha = 1.0;
+    ctx.restore();
 
-    // 目（表情ごとに形状を明確に変え、1.35倍デフォルメ頭で視認できるメリハリを付与）
-    if (expr === 'happy') {
-      ctx.strokeStyle = '#14151a';
-      ctx.lineWidth = 4.6;
-      ctx.lineCap = 'round';
+    // 2. 目（白目・虹彩グラデ・瞳孔・ハイライト2点・上まつ毛＆目尻ニュアンス・まばたき対応）
+    const drawAnimeEye = (cx, cy, isRightEye) => {
+      const dir = isRightEye ? 1 : -1; // 外側（目尻）方向
+      if (blinkFlag) {
+        // 自然なまばたき（柔らかな閉じ上まつ毛＋目尻の跳ね）
+        ctx.save();
+        ctx.strokeStyle = '#18141a';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - dir * 36, cy + 4);
+        ctx.quadraticCurveTo(cx, cy + 20, cx + dir * 42, cy + 2);
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(72, 42, 34, 0.36)';
+        ctx.beginPath();
+        ctx.moveTo(cx - dir * 28, cy - 16);
+        ctx.quadraticCurveTo(cx, cy - 26, cx + dir * 30, cy - 14);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (expr === 'happy') {
+        // 満面の笑顔アーチ目
+        ctx.save();
+        ctx.strokeStyle = '#18141a';
+        ctx.lineWidth = 16;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 12, 33, Math.PI * 1.12, Math.PI * 1.88, false);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (expr === 'frustrated') {
+        // 悔しがり閉じ目（> <）
+        ctx.save();
+        ctx.strokeStyle = '#18141a';
+        ctx.lineWidth = 15;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 32, cy - 18);
+        ctx.lineTo(cx - dir * 28, cy + 2);
+        ctx.lineTo(cx + dir * 32, cy + 22);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      const rx = 40;
+      const ry = expr === 'intense' ? 28 : 34;
+
+      // 白目クリップ領域
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(41, 40, 8.2, Math.PI * 1.12, Math.PI * 1.88, false);
-      ctx.stroke();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 白目ベース＋上まぶた落ち影グラデーション
+      const scleraGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+      scleraGrad.addColorStop(0.0, '#d8e0ec');
+      scleraGrad.addColorStop(0.28, '#fafcff');
+      scleraGrad.addColorStop(1.0, '#ffffff');
+      ctx.fillStyle = scleraGrad;
+      ctx.fillRect(cx - rx - 2, cy - ry - 2, rx * 2 + 4, ry * 2 + 4);
+
+      // 虹彩（縦長楕円＋3段グラデーション）
+      const irX = cx - dir * 3;
+      const irY = cy + 1;
+      const irRx = expr === 'intense' ? 23 : 26;
+      const irRy = expr === 'intense' ? 25 : 29;
+      const irisGrad = ctx.createLinearGradient(irX, irY - irRy, irX, irY + irRy);
+      irisGrad.addColorStop(0.0, irisTop);
+      irisGrad.addColorStop(0.54, irisMid);
+      irisGrad.addColorStop(1.0, irisBot);
+      ctx.fillStyle = irisGrad;
       ctx.beginPath();
-      ctx.arc(87, 40, 8.2, Math.PI * 1.12, Math.PI * 1.88, false);
-      ctx.stroke();
-    } else if (expr === 'frustrated') {
-      ctx.strokeStyle = '#14151a';
-      ctx.lineWidth = 4.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(33, 33); ctx.lineTo(48, 38); ctx.lineTo(33, 43);
-      ctx.moveTo(95, 33); ctx.lineTo(80, 38); ctx.lineTo(95, 43);
-      ctx.stroke();
-    } else {
-      const eyeRy = expr === 'intense' ? 6.0 : 7.6;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-      ctx.beginPath();
-      ctx.ellipse(40, 38, 9.8, eyeRy, 0, 0, Math.PI * 2);
-      ctx.ellipse(88, 38, 9.8, eyeRy, 0, 0, Math.PI * 2);
+      ctx.ellipse(irX, irY, irRx, irRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#111318';
+      // 虹彩下部の三日月反射光（アニメ調の澄んだ輝き）
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
       ctx.beginPath();
-      ctx.ellipse(41.0, 38.2, expr === 'intense' ? 5.6 : 6.4, expr === 'intense' ? 5.8 : 7.0, 0, 0, Math.PI * 2);
-      ctx.ellipse(87.0, 38.2, expr === 'intense' ? 5.6 : 6.4, expr === 'intense' ? 5.8 : 7.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(irX, irY + irRy * 0.48, irRx * 0.62, irRy * 0.28, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // 虹彩外周リム引き締め
+      ctx.strokeStyle = 'rgba(12, 12, 18, 0.72)';
+      ctx.lineWidth = 4.0;
+      ctx.beginPath();
+      ctx.ellipse(irX, irY, irRx, irRy, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 中央の黒瞳孔
+      ctx.fillStyle = '#0c0d12';
+      ctx.beginPath();
+      ctx.ellipse(irX, irY, irRx * 0.46, irRy * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ハイライト2点（右上・大きな主キャッチライト ＋ 左下・小さな副キャッチライト）
       ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
       ctx.beginPath();
-      ctx.arc(43.2, 35.4, 2.4, 0, Math.PI * 2);
-      ctx.arc(89.2, 35.4, 2.4, 0, Math.PI * 2);
+      ctx.ellipse(irX + 10.5, irY - 11.5, 8.8, 7.6, -0.25, 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    // 鼻筋と頬の血色（笑顔時は血色をやや強調）
-    ctx.fillStyle = expr === 'happy' ? 'rgba(235, 118, 104, 0.32)' : 'rgba(218, 122, 108, 0.19)';
-    ctx.beginPath();
-    ctx.ellipse(26, 49, 8.2, 4.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(102, 49, 8.2, 4.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(68, 38, 24, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(64, 49, 3.2, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 口元（通常 / 気合の叫び・食いしばり / 満面の笑顔 / 悔しがり）
-    if (expr === 'happy') {
-      ctx.fillStyle = '#7f1d1d';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
       ctx.beginPath();
-      ctx.arc(64, 56, 12.2, 0, Math.PI, false);
+      ctx.arc(irX - 10.0, irY + 11.0, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 上まつ毛ライン（目尻にかけてシャープに厚み＆軽い跳ねニュアンス）
+      ctx.save();
+      ctx.strokeStyle = '#15131a';
+      ctx.lineWidth = expr === 'intense' ? 13.5 : 12.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * (rx - 2), cy - 3);
+      ctx.quadraticCurveTo(cx, cy - ry - 6, cx + dir * (rx + 5), cy - 4);
+      ctx.stroke();
+
+      // 目尻の繊細なアクセントまつ毛
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * (rx - 2), cy - 4);
+      ctx.lineTo(cx + dir * (rx + 9), cy - 11);
+      ctx.stroke();
+
+      // 下まぶたの控えめな締まりライン
+      ctx.strokeStyle = 'rgba(42, 28, 24, 0.42)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * (rx * 0.65), cy + ry - 2);
+      ctx.quadraticCurveTo(cx, cy + ry + 3, cx + dir * (rx * 0.72), cy + ry - 3);
+      ctx.stroke();
+
+      // 繊細な二重まぶたライン
+      ctx.strokeStyle = 'rgba(84, 48, 36, 0.36)';
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * (rx * 0.72), cy - ry - 8);
+      ctx.quadraticCurveTo(cx, cy - ry - 18, cx + dir * (rx * 0.76), cy - ry - 7);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawAnimeEye(160, 152, false);
+    drawAnimeEye(352, 152, true);
+
+    // 3. 頬の柔らかなチーク＆立体鼻に合わせた小さな鼻影
+    const drawCheek = (cx, cy) => {
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 38);
+      const a0 = expr === 'happy' ? 0.34 : 0.21;
+      cg.addColorStop(0.0, `rgba(242, 122, 110, ${a0})`);
+      cg.addColorStop(0.65, `rgba(236, 128, 112, ${(a0 * 0.42).toFixed(3)})`);
+      cg.addColorStop(1.0, 'rgba(236, 128, 112, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 38, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawCheek(104, 198);
+    drawCheek(408, 198);
+
+    // 立体鼻の底面に添える小さな柔らかい影（鼻筋のシャープさを補強）
+    ctx.fillStyle = 'rgba(92, 52, 36, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(256, 198, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. 口元（表情4種：下唇のわずかな立体影付き）
+    if (expr === 'happy') {
+      ctx.fillStyle = '#882026';
+      ctx.beginPath();
+      ctx.arc(256, 224, 46, 0, Math.PI, false);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(54, 56, 20, 3.8);
-    } else if (expr === 'intense') {
-      ctx.fillStyle = '#6b1c1c';
-      ctx.strokeStyle = 'rgba(42, 18, 14, 0.88)';
-      ctx.lineWidth = 2.4;
+      ctx.fillRect(216, 224, 80, 15);
+      ctx.fillStyle = '#d86670';
       ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(53, 56, 22, 8.5, 4) : ctx.rect(53, 56, 22, 8.5);
+      ctx.ellipse(256, 258, 24, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(58, 24, 20, 0.78)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(256, 224, 46, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (expr === 'intense') {
+      ctx.fillStyle = '#741e22';
+      ctx.strokeStyle = 'rgba(46, 18, 16, 0.86)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(212, 224, 88, 34, 14);
+      else ctx.rect(212, 224, 88, 34);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.fillRect(55.5, 57.5, 17, 2.8);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.fillRect(222, 230, 68, 11);
     } else if (expr === 'frustrated') {
-      ctx.strokeStyle = 'rgba(72, 34, 26, 0.88)';
-      ctx.lineWidth = 3.6;
+      ctx.strokeStyle = 'rgba(76, 36, 28, 0.88)';
+      ctx.lineWidth = 12;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(64, 67, 9.2, Math.PI * 1.18, Math.PI * 1.82, false);
+      ctx.arc(256, 266, 36, Math.PI * 1.18, Math.PI * 1.82, false);
       ctx.stroke();
     } else {
-      ctx.strokeStyle = 'rgba(72, 34, 26, 0.82)';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(82, 38, 30, 0.84)';
+      ctx.lineWidth = 11;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(64, 57, 8.5, Math.PI * 0.16, Math.PI * 0.84, false);
+      ctx.arc(256, 228, 34, Math.PI * 0.16, Math.PI * 0.84, false);
       ctx.stroke();
+      // 下唇の柔らかな影アクセント
+      ctx.fillStyle = 'rgba(130, 68, 56, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(256, 269, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // ヒゲ（avatar.js の facialHair 6種に連動）
+    // 5. ヒゲ（avatar.js の facialHair 6種に連動・512幅スケーリング）
     if (fh !== 'none') {
+      ctx.save();
+      ctx.scale(4, 4);
       ctx.fillStyle = hc;
       ctx.strokeStyle = hc;
       if (fh === 'stubble') {
-        ctx.globalAlpha = 0.26;
+        ctx.globalAlpha = 0.25;
         ctx.beginPath();
         ctx.arc(64, 56, 28, Math.PI * 0.08, Math.PI * 0.92, false);
         ctx.lineTo(42, 62);
@@ -1584,27 +2225,31 @@ const Stadium3DViewer = (() => {
         ctx.quadraticCurveTo(64, 60, 47, 57);
         ctx.fill();
       }
-      ctx.globalAlpha = 1.0;
+      ctx.restore();
     }
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = getSafeMaxAnisotropy();
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     else if ('encoding' in tex && THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
+    // 顔色が影で沈まない明るめシェーディング（ソフト環境光＋微弱暖色リフト）
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
       transparent: true,
       depthWrite: false,
       alphaTest: 0.04,
-      roughness: 0.72,
+      roughness: 0.56,
       metalness: 0.0,
-      envMapIntensity: 0.28,
+      envMapIntensity: 0.44,
+      emissive: new THREE.Color(0x201612),
+      emissiveIntensity: 0.16,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1
     });
     mat.userData = { isSharedMaterial: true };
-    if (cachedPlayerFaceMatMap.size > 160) {
+    if (cachedPlayerFaceMatMap.size > 240) {
       const oldestKey = cachedPlayerFaceMatMap.keys().next().value;
       if (oldestKey && oldestKey !== key) {
         const oldMat = cachedPlayerFaceMatMap.get(oldestKey);
@@ -1616,7 +2261,7 @@ const Stadium3DViewer = (() => {
       }
     }
     cachedPlayerFaceMatMap.set(key, mat);
-    if (fh === 'none' && !cachedPlayerFaceTexture) cachedPlayerFaceTexture = tex;
+    if (fh === 'none' && !blinkFlag && expr === 'normal' && !cachedPlayerFaceTexture) cachedPlayerFaceTexture = tex;
     return mat;
   }
 
@@ -1635,27 +2280,27 @@ const Stadium3DViewer = (() => {
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    // 頭頂が明るく生え際・襟足へ深く落ちる立体グラデーション（全髪色と乗算して自然な陰影＆毛流れを付与）
+    // 頭頂が明るく生え際・襟足へ自然な陰影が落ちるグラデーション（暗く沈まない明るめ設計）
     const grad = ctx.createLinearGradient(0, 0, 0, 128);
     grad.addColorStop(0.0, '#ffffff');
-    grad.addColorStop(0.28, '#f0f0f0');
-    grad.addColorStop(0.68, '#c8c8c8');
-    grad.addColorStop(1.0, '#969696');
+    grad.addColorStop(0.30, '#f6f6f6');
+    grad.addColorStop(0.70, '#dcdcdc');
+    grad.addColorStop(1.0, '#b8b8b8');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
-    // 繊細な縦の毛筋ライン（明暗交互で球ののっぺり感を解消）
+    // 繊細な縦の毛筋ライン（明暗交互で立体毛束感を強調）
     for (let x = 0; x < 128; x += 3) {
       const dark = ((x * 7) % 11) < 5;
-      ctx.fillStyle = dark ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.13)';
-      ctx.fillRect(x, 0, dark ? 1.6 : 1.2, 128);
+      ctx.fillStyle = dark ? 'rgba(0, 0, 0, 0.11)' : 'rgba(255, 255, 255, 0.18)';
+      ctx.fillRect(x, 0, dark ? 1.5 : 1.3, 128);
     }
     // 頭頂のやわらかな天使の輪ハイライト帯
-    const hl = ctx.createLinearGradient(0, 16, 0, 44);
+    const hl = ctx.createLinearGradient(0, 14, 0, 44);
     hl.addColorStop(0.0, 'rgba(255,255,255,0)');
-    hl.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+    hl.addColorStop(0.5, 'rgba(255,255,255,0.30)');
     hl.addColorStop(1.0, 'rgba(255,255,255,0)');
     ctx.fillStyle = hl;
-    ctx.fillRect(0, 16, 128, 28);
+    ctx.fillRect(0, 14, 128, 30);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
@@ -1743,22 +2388,38 @@ const Stadium3DViewer = (() => {
     gloveGeo.scale(0.95, 1.08, 1.22);
     gloveGeo.translate(0, -0.080, 0.006);
 
-    // 頭部を真球から自然な卵型（縦長＋顎先を緩やかに絞る）へ統一整形するヘルパー（顔デカール・髪シェルも同一変換で完全密着）
-    const shapeHeadGeo = (geo) => {
+    // 頭部を Blender GLB (generate_player_glb.py) と完全同一の数式で立体整形（頬・顎・立体鼻・目元フラット化）
+    const shapeHeadGeo = (geo, includeNose = false) => {
       const pos = geo && geo.attributes && geo.attributes.position;
       if (!pos) return geo;
       for (let vi = 0; vi < pos.count; vi++) {
         let vx = pos.getX(vi);
         let vy = pos.getY(vi);
         let vz = pos.getZ(vi);
-        const ny = Math.max(-1, Math.min(1, vy / 0.065));
-        // 下顎側(ny < 0)をわずかに絞り、側頭部をすっきり、後頭部に丸みをつける
-        const chinTaper = ny < 0 ? (1.0 - 0.16 * (-ny) * (-ny)) : (1.0 - 0.03 * ny);
-        const sideTaper = 0.94 * chinTaper;
-        const depthTaper = (vz < 0 ? 1.03 : 0.99) * chinTaper;
-        vx *= sideTaper;
-        vy *= (ny < 0 ? 1.09 : 1.05);
-        vz *= depthTaper;
+        const r0 = Math.max(0.0001, Math.hypot(vx, vy, vz));
+        const nx = vx / r0;
+        const ny = vy / r0;
+        const nz = vz / r0;
+
+        const chinTaper = ny < 0 ? (1.0 - 0.19 * (-ny) * (-ny)) : (1.0 - 0.025 * ny);
+        const sideTaper = 0.955 * chinTaper;
+        const depthTaper = (nz < 0 ? 1.03 : 0.985) * chinTaper;
+
+        const frontMask = Math.max(0, nz);
+        const cheekY = Math.exp(-Math.pow((ny + 0.24) / 0.34, 2));
+        const cheekX = Math.exp(-Math.pow((Math.abs(nx) - 0.56) / 0.32, 2));
+        const cheekBulge = 0.0030 * frontMask * cheekY * cheekX;
+
+        const chinTip = 0.0022 * Math.pow(frontMask, 1.5) * Math.exp(-Math.pow((ny + 0.78) / 0.22, 2)) * Math.exp(-Math.pow(nx / 0.36, 2));
+        const eyeFlat = 0.0014 * Math.pow(frontMask, 2.0) * Math.exp(-Math.pow((ny - 0.08) / 0.22, 2)) * Math.exp(-Math.pow(nx / 0.55, 2));
+        const noseProt = includeNose
+          ? 0.0046 * Math.pow(frontMask, 3.0) * Math.exp(-Math.pow((ny + 0.14) / 0.13, 2)) * Math.exp(-Math.pow(nx / 0.125, 2))
+          : 0;
+
+        const sxSign = nx >= 0 ? 1 : -1;
+        vx = vx * sideTaper + sxSign * cheekBulge * 0.65;
+        vy = vy * (ny < 0 ? 1.06 : 1.04) - chinTip * 0.35;
+        vz = vz * depthTaper + cheekBulge * 0.55 + chinTip * 0.85 - eyeFlat + noseProt;
         pos.setXYZ(vi, vx, vy, vz);
       }
       pos.needsUpdate = true;
@@ -1767,55 +2428,80 @@ const Stadium3DViewer = (() => {
     };
 
     const neckGeo = new THREE.CylinderGeometry(0.022, 0.026, 0.034, 10);
-    const headGeo = shapeHeadGeo(new THREE.SphereGeometry(0.062, 18, 14));
-    const earGeo = new THREE.SphereGeometry(0.0115, 8, 6);
-    earGeo.scale(0.58, 1.15, 0.78);
-    // 顔デカール球面パッチ（卵型頭部に完全密着するよう同一の shapeHeadGeo を適用）
-    const faceGeo = shapeHeadGeo(new THREE.SphereGeometry(0.0638, 16, 12, Math.PI * 0.22, Math.PI * 0.56, Math.PI * 0.30, Math.PI * 0.50));
+    const headGeo = shapeHeadGeo(new THREE.SphereGeometry(0.062, 22, 16), true);
+    const earGeo = new THREE.SphereGeometry(0.0112, 8, 6);
+    earGeo.scale(0.52, 1.16, 0.76);
+    // 顔デカール球面パッチ（立体輪郭＆小さな鼻に完全密着するよう同一の shapeHeadGeo(true) を適用）
+    const faceGeo = shapeHeadGeo(new THREE.SphereGeometry(0.0640, 20, 14, Math.PI * 0.22, Math.PI * 0.56, Math.PI * 0.29, Math.PI * 0.51), true);
     const faceMat = getPlayerFaceMaterial(THREE, 'none', '#1a1a1a', 'normal');
 
-    // 全15種の立体ヘアスタイル用共有ジオメトリ（卵型頭部へ密着＆球のブツブツ感を抑えた一体造形）
-    const capFull = shapeHeadGeo(new THREE.SphereGeometry(0.0656, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.57));
-    const capLow = shapeHeadGeo(new THREE.SphereGeometry(0.0638, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55));
-    const capHigh = shapeHeadGeo(new THREE.SphereGeometry(0.0654, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.41));
-    const backShell = shapeHeadGeo(new THREE.SphereGeometry(0.0654, 16, 10, Math.PI * 0.78, Math.PI * 1.44, Math.PI * 0.34, Math.PI * 0.38));
+    // 全15種の3D毛束シルエット・ヘアスタイル用共有ジオメトリ（前髪房・サイド毛束・襟足を含む立体造形）
+    const capFull = shapeHeadGeo(new THREE.SphereGeometry(0.0658, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), false);
+    const capLow = shapeHeadGeo(new THREE.SphereGeometry(0.0638, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), false);
+    const capHigh = shapeHeadGeo(new THREE.SphereGeometry(0.0656, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.40), false);
+    const backShell = shapeHeadGeo(new THREE.SphereGeometry(0.0658, 16, 10, Math.PI * 0.76, Math.PI * 1.48, Math.PI * 0.34, Math.PI * 0.40), false);
+
+    // 立体的な前髪房（緩やかに前面カーブして先細る毛束）
+    const createCurvedHairLock = (rTop, rBot, len, curveZ, scaleX = 1.0, segs = 7) => {
+      const geo = new THREE.CylinderGeometry(rTop, rBot, len, segs, 3);
+      const p = geo.attributes.position;
+      for (let vi = 0; vi < p.count; vi++) {
+        const lx = p.getX(vi);
+        const ly = p.getY(vi);
+        const lz = p.getZ(vi);
+        const t = (0.5 - ly / len); // 0=根元(上) .. 1=毛先(下)
+        const arch = Math.sin(t * Math.PI) * curveZ;
+        const tipTaper = 1.0 - 0.38 * t * t;
+        p.setXYZ(vi, lx * scaleX * tipTaper, ly, lz * 0.72 + arch);
+      }
+      p.needsUpdate = true;
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const bangLock = createCurvedHairLock(0.0115, 0.0022, 0.044, 0.0095, 1.35, 7);
+    const sideLock = createCurvedHairLock(0.0110, 0.0025, 0.052, 0.0055, 0.85, 7);
+    const napeLock = createCurvedHairLock(0.0125, 0.0030, 0.038, -0.0065, 1.40, 7);
+    const topSweep = createCurvedHairLock(0.0160, 0.0055, 0.064, 0.0115, 1.55, 8);
+    topSweep.rotateX(Math.PI * 0.5);
+
     const puffS = new THREE.SphereGeometry(0.025, 10, 8);
     const puffM = new THREE.SphereGeometry(0.032, 12, 10);
     const puffL = new THREE.SphereGeometry(0.044, 14, 10);
-    // アフロ：小玉の寄せ集めをやめ、有機的なソフトカール凹凸を持つ一体型シェルへ刷新
+    // アフロ：有機的なソフトカール凹凸を持つ一体型シェル
     const afroMain = new THREE.SphereGeometry(0.082, 18, 14);
     {
       const ap = afroMain.attributes && afroMain.attributes.position;
       if (ap) {
         for (let vi = 0; vi < ap.count; vi++) {
           const ax = ap.getX(vi), ay = ap.getY(vi), az = ap.getZ(vi);
-          const wave = 1.0 + 0.055 * Math.sin(ax * 62.0 + ay * 45.0) * Math.cos(az * 58.0 - ay * 34.0);
+          const wave = 1.0 + 0.058 * Math.sin(ax * 62.0 + ay * 45.0) * Math.cos(az * 58.0 - ay * 34.0);
           ap.setXYZ(vi, ax * 1.02 * wave, ay * 0.94 * wave, az * 1.01 * wave);
         }
         ap.needsUpdate = true;
         afroMain.computeVertexNormals();
       }
     }
-    const spikeCone = new THREE.ConeGeometry(0.0175, 0.034, 8);
+    const spikeCone = new THREE.ConeGeometry(0.0170, 0.038, 7);
     const mohawkPuff = new THREE.SphereGeometry(0.019, 10, 8);
     mohawkPuff.scale(0.58, 1.28, 1.18);
-    const dreadLock = new THREE.CylinderGeometry(0.0080, 0.0068, 0.076, 6);
+    const dreadLock = new THREE.CylinderGeometry(0.0080, 0.0066, 0.078, 6);
     const cornrowRidge = new THREE.CylinderGeometry(0.0082, 0.0082, 0.094, 7);
     cornrowRidge.rotateX(Math.PI / 2);
     const waveLock = new THREE.SphereGeometry(0.031, 12, 8);
     waveLock.scale(1.26, 0.56, 0.88);
-    const longBack = new THREE.CylinderGeometry(0.054, 0.062, 0.094, 14, 1, false, Math.PI * 0.38, Math.PI * 1.24);
+    const longBack = new THREE.CylinderGeometry(0.055, 0.064, 0.096, 14, 1, false, Math.PI * 0.38, Math.PI * 1.24);
     const sideCurtain = new THREE.SphereGeometry(0.024, 10, 8);
     sideCurtain.scale(0.68, 1.48, 0.86);
-    const ponytailTail = new THREE.ConeGeometry(0.021, 0.088, 10);
+    const ponytailTail = new THREE.ConeGeometry(0.022, 0.092, 10);
     ponytailTail.rotateX(-Math.PI * 0.82); // 根元が結び目側、先端が後ろ下(-Y,-Z)へ垂れる向き
     const hairTieGeo = new THREE.TorusGeometry(0.014, 0.0042, 6, 12);
-    // ヘアバンド：頭の形にピタッと沿う帯状オープンシリンダー（俯瞰でも潰れない視認幅 0.0155）
-    const headbandGeo = new THREE.CylinderGeometry(0.0604, 0.0622, 0.0155, 24, 1, true);
-    headbandGeo.scale(0.955, 1.0, 1.025);
+    // ヘアバンド：新立体ヘッド輪郭（sideTaper=0.955）に隙間・貫通なく密着するオープンシリンダー
+    const headbandGeo = new THREE.CylinderGeometry(0.0616, 0.0634, 0.0155, 24, 1, true);
+    headbandGeo.scale(0.968, 1.0, 1.028);
 
     const hairGeos = {
       capFull, capLow, capHigh, backShell,
+      bangLock, sideLock, napeLock, topSweep,
       puffS, puffM, puffL, afroMain,
       spikeCone, mohawkPuff, dreadLock, cornrowRidge,
       waveLock, longBack, sideCurtain, ponytailTail, hairTieGeo
@@ -1995,41 +2681,53 @@ const Stadium3DViewer = (() => {
         addM(hg.backShell, 0, -0.002, -0.001, 0, 0, 0, 0.985, 0.96, 0.985);
       } else if (st === 'fade') {
         addM(hg.capHigh, 0, 0.005, 0, 0, 0, 0, 0.98, 1.02, 0.99);
-        addM(hg.puffL, 0, 0.044, 0.005, 0, 0, 0, 1.18, 0.56, 1.24);
-        addM(hg.waveLock, 0, 0.046, 0.030, -0.18, 0, 0, 1.15, 0.65, 0.85);
+        addM(hg.topSweep, 0, 0.055, 0.008, -0.10, 0, 0, 1.38, 1.0, 1.12);
+        addM(hg.bangLock, -0.018, 0.046, 0.046, -0.28, -0.16, 0.24, 1.10, 0.82, 1.0);
+        addM(hg.bangLock, 0.002, 0.049, 0.050, -0.32, 0.0, 0.06, 1.16, 0.86, 1.0);
+        addM(hg.bangLock, 0.022, 0.046, 0.044, -0.26, 0.18, -0.24, 1.05, 0.80, 1.0);
       } else if (st === 'spiky') {
         addM(hg.capFull, 0, 0.002, 0);
         addM(hg.backShell, 0, -0.004, -0.002);
         const spikes = [
-          [0, 0.078, 0.018, 0.36, 0, 0, 1.18, 1.38, 1.18],
-          [-0.025, 0.072, 0.012, 0.28, 0, 0.38, 1.08, 1.24, 1.08],
-          [0.025, 0.072, 0.012, 0.28, 0, -0.38, 1.08, 1.24, 1.08],
-          [0, 0.076, -0.016, -0.24, 0, 0, 1.12, 1.26, 1.12],
-          [-0.032, 0.063, -0.012, -0.18, 0, 0.50, 1.02, 1.12, 1.02],
-          [0.032, 0.063, -0.012, -0.18, 0, -0.50, 1.02, 1.12, 1.02],
-          [0, 0.064, 0.046, 0.58, 0, 0, 1.22, 1.12, 1.04]
+          [0, 0.080, 0.018, 0.36, 0, 0, 1.22, 1.44, 1.18],
+          [-0.026, 0.074, 0.012, 0.28, 0, 0.42, 1.10, 1.28, 1.08],
+          [0.026, 0.074, 0.012, 0.28, 0, -0.42, 1.10, 1.28, 1.08],
+          [0, 0.078, -0.018, -0.26, 0, 0, 1.14, 1.30, 1.12],
+          [-0.034, 0.065, -0.014, -0.20, 0, 0.54, 1.04, 1.16, 1.02],
+          [0.034, 0.065, -0.014, -0.20, 0, -0.54, 1.04, 1.16, 1.02],
+          [0, 0.064, 0.048, 0.62, 0, 0, 1.24, 1.14, 1.04]
         ];
         for (const s of spikes) addM(hg.spikeCone, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
+        // サイド＆襟足のシャープな毛束
+        addM(hg.sideLock, -0.056, 0.014, 0.016, 0.06, -0.18, 0.14, 0.95, 0.85, 0.95);
+        addM(hg.sideLock, 0.056, 0.014, 0.016, 0.06, 0.18, -0.14, 0.95, 0.85, 0.95);
+        addM(hg.napeLock, -0.024, -0.024, -0.058, -0.24, 0, 0.16, 1.0, 0.92, 1.0);
+        addM(hg.napeLock, 0, -0.026, -0.062, -0.28, 0, 0, 1.1, 0.95, 1.0);
+        addM(hg.napeLock, 0.024, -0.024, -0.058, -0.24, 0, -0.16, 1.0, 0.92, 1.0);
       } else if (st === 'perm') {
         addM(hg.capFull, 0, 0.004, 0, 0, 0, 0, 1.03, 1.04, 1.03);
         addM(hg.backShell, 0, -0.003, -0.002, 0, 0, 0, 1.03, 1.02, 1.03);
-        addM(hg.puffL, 0, 0.046, 0.002, 0, 0, 0, 1.24, 0.68, 1.26);
-        addM(hg.waveLock, -0.024, 0.050, 0.030, 0.14, -0.22, 0.20, 1.02, 0.86, 0.94);
-        addM(hg.waveLock, 0.024, 0.050, 0.030, 0.14, 0.22, -0.20, 1.02, 0.86, 0.94);
-        addM(hg.waveLock, -0.034, 0.044, -0.014, -0.10, 0.15, 0.36, 0.92, 0.82, 1.06);
-        addM(hg.waveLock, 0.034, 0.044, -0.014, -0.10, -0.15, -0.36, 0.92, 0.82, 1.06);
+        addM(hg.puffL, 0, 0.047, 0.002, 0, 0, 0, 1.26, 0.70, 1.28);
+        addM(hg.waveLock, -0.026, 0.050, 0.032, 0.14, -0.22, 0.22, 1.04, 0.88, 0.96);
+        addM(hg.waveLock, 0.026, 0.050, 0.032, 0.14, 0.22, -0.22, 1.04, 0.88, 0.96);
+        addM(hg.bangLock, -0.022, 0.034, 0.052, 0.12, -0.18, 0.22, 1.15, 0.90, 1.05);
+        addM(hg.bangLock, 0.004, 0.036, 0.055, 0.14, 0.08, -0.10, 1.18, 0.92, 1.05);
+        addM(hg.bangLock, 0.028, 0.032, 0.048, 0.12, 0.24, -0.26, 1.10, 0.86, 1.05);
+        addM(hg.sideLock, -0.056, 0.008, 0.012, 0.04, -0.12, 0.14, 1.10, 0.92, 1.05);
+        addM(hg.sideLock, 0.056, 0.008, 0.012, 0.04, 0.12, -0.14, 1.10, 0.92, 1.05);
+        addM(hg.napeLock, 0, -0.026, -0.062, -0.20, 0, 0, 1.25, 0.95, 1.1);
       } else if (st === 'afro') {
         addM(hg.afroMain, 0, 0.030, -0.008, 0, 0, 0, 1.10, 1.10, 1.10);
         addM(hg.puffL, 0, 0.074, -0.004, 0, 0, 0, 1.44, 0.92, 1.36);
       } else if (st === 'dreads') {
         addM(hg.capFull, 0, 0.004, 0);
         const locks = [
-          [-0.054, 0.002, 0.018, 0.08, 0, 0.24], [0.054, 0.002, 0.018, 0.08, 0, -0.24],
-          [-0.060, -0.004, -0.008, -0.06, 0, 0.22], [0.060, -0.004, -0.008, -0.06, 0, -0.22],
-          [-0.046, -0.008, -0.038, -0.20, 0, 0.14], [0.046, -0.008, -0.038, -0.20, 0, -0.14],
-          [-0.022, -0.010, -0.056, -0.26, 0, 0.05], [0.022, -0.010, -0.056, -0.26, 0, -0.05],
-          [0, -0.012, -0.060, -0.28, 0, 0],
-          [-0.022, 0.048, 0.034, 0.45, 0, 0.28], [0.022, 0.048, 0.034, 0.45, 0, -0.28]
+          [-0.056, 0.002, 0.018, 0.08, 0, 0.24], [0.056, 0.002, 0.018, 0.08, 0, -0.24],
+          [-0.062, -0.004, -0.008, -0.06, 0, 0.22], [0.062, -0.004, -0.008, -0.06, 0, -0.22],
+          [-0.048, -0.008, -0.040, -0.20, 0, 0.14], [0.048, -0.008, -0.040, -0.20, 0, -0.14],
+          [-0.022, -0.010, -0.058, -0.26, 0, 0.05], [0.022, -0.010, -0.058, -0.26, 0, -0.05],
+          [0, -0.012, -0.062, -0.28, 0, 0],
+          [-0.024, 0.048, 0.036, 0.45, 0, 0.28], [0.024, 0.048, 0.036, 0.45, 0, -0.28]
         ];
         for (const lk of locks) addM(hg.dreadLock, lk[0], lk[1], lk[2], lk[3], lk[4], lk[5]);
       } else if (st === 'cornrows') {
@@ -2043,30 +2741,45 @@ const Stadium3DViewer = (() => {
       } else if (st === 'centerpart') {
         addM(hg.capFull, 0, 0.003, 0);
         addM(hg.backShell, 0, -0.005, -0.002);
-        addM(hg.waveLock, -0.028, 0.044, 0.036, 0.14, -0.28, 0.34, 0.96, 0.84, 0.92);
-        addM(hg.waveLock, 0.028, 0.044, 0.036, 0.14, 0.28, -0.34, 0.96, 0.84, 0.92);
-        addM(hg.puffM, -0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
-        addM(hg.puffM, 0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
+        // 中央分けの立体前髪アーチ房＋左右サイド毛束＋襟足
+        addM(hg.bangLock, -0.022, 0.036, 0.052, 0.08, -0.24, 0.34, 1.24, 1.05, 1.05);
+        addM(hg.bangLock, 0.022, 0.036, 0.052, 0.08, 0.24, -0.34, 1.24, 1.05, 1.05);
+        addM(hg.bangLock, -0.042, 0.026, 0.038, 0.06, -0.42, 0.24, 1.10, 1.02, 1.0);
+        addM(hg.bangLock, 0.042, 0.026, 0.038, 0.06, 0.42, -0.24, 1.10, 1.02, 1.0);
+        addM(hg.sideLock, -0.057, 0.006, 0.014, 0.02, -0.14, 0.12, 1.06, 1.04, 1.0);
+        addM(hg.sideLock, 0.057, 0.006, 0.014, 0.02, 0.14, -0.12, 1.06, 1.04, 1.0);
+        addM(hg.napeLock, -0.022, -0.026, -0.058, -0.22, 0, 0.12, 1.10, 0.98, 1.0);
+        addM(hg.napeLock, 0, -0.028, -0.062, -0.24, 0, 0, 1.18, 1.0, 1.0);
+        addM(hg.napeLock, 0.022, -0.026, -0.058, -0.22, 0, -0.12, 1.10, 0.98, 1.0);
       } else if (st === 'sidepart') {
         addM(hg.capFull, 0, 0.002, 0);
         addM(hg.backShell, 0, -0.004, -0.002);
-        addM(hg.waveLock, 0.012, 0.050, 0.028, 0.08, 0.20, -0.20, 1.32, 0.78, 1.02);
-        addM(hg.puffM, -0.010, 0.050, -0.006, 0, 0, 0, 1.35, 0.68, 1.20);
+        addM(hg.topSweep, 0.010, 0.054, 0.012, -0.08, 0.22, -0.14, 1.38, 1.0, 1.12);
+        addM(hg.bangLock, -0.014, 0.038, 0.052, 0.08, -0.16, -0.28, 1.24, 0.96, 1.05);
+        addM(hg.bangLock, 0.016, 0.039, 0.052, 0.06, 0.14, -0.34, 1.32, 1.00, 1.05);
+        addM(hg.bangLock, 0.042, 0.028, 0.038, 0.04, 0.36, -0.26, 1.12, 0.94, 1.0);
+        addM(hg.sideLock, -0.056, 0.010, 0.014, 0.02, -0.16, 0.12, 1.0, 0.92, 1.0);
+        addM(hg.sideLock, 0.057, 0.008, 0.016, 0.04, 0.16, -0.14, 1.08, 0.98, 1.0);
+        addM(hg.napeLock, 0, -0.025, -0.061, -0.22, 0, 0, 1.16, 0.92, 1.0);
       } else if (st === 'slickback') {
         addM(hg.capFull, 0, 0.003, -0.002);
         addM(hg.backShell, 0, -0.004, -0.004);
-        addM(hg.puffL, 0, 0.042, -0.010, -0.18, 0, 0, 1.15, 0.68, 1.38);
-        addM(hg.waveLock, 0, 0.052, 0.020, -0.28, 0, 0, 1.12, 0.62, 1.05);
+        addM(hg.topSweep, -0.018, 0.054, -0.002, -0.22, -0.08, 0.10, 1.15, 0.96, 1.26);
+        addM(hg.topSweep, 0, 0.058, 0.002, -0.24, 0, 0, 1.30, 1.02, 1.32);
+        addM(hg.topSweep, 0.018, 0.054, -0.002, -0.22, 0.08, -0.10, 1.15, 0.96, 1.26);
+        addM(hg.napeLock, -0.020, -0.024, -0.060, -0.26, 0, 0.10, 1.05, 0.94, 1.0);
+        addM(hg.napeLock, 0.020, -0.024, -0.060, -0.26, 0, -0.10, 1.05, 0.94, 1.0);
       } else if (st === 'long') {
         addM(hg.capFull, 0, 0.003, 0);
         addM(hg.longBack, 0, -0.026, -0.006);
-        addM(hg.puffM, -0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
-        addM(hg.puffM, 0, -0.056, -0.054, 0, 0, 0, 1.05, 0.92, 0.82);
-        addM(hg.puffM, 0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
-        addM(hg.sideCurtain, -0.052, -0.008, 0.008, 0, 0, 0.10);
-        addM(hg.sideCurtain, 0.052, -0.008, 0.008, 0, 0, -0.10);
-        addM(hg.waveLock, -0.024, 0.044, 0.036, 0.12, -0.22, 0.24, 0.90, 0.72, 0.85);
-        addM(hg.waveLock, 0.024, 0.044, 0.036, 0.12, 0.22, -0.24, 0.90, 0.72, 0.85);
+        addM(hg.napeLock, -0.042, -0.052, -0.044, -0.18, 0, 0.18, 1.25, 1.35, 1.12);
+        addM(hg.napeLock, -0.016, -0.058, -0.056, -0.20, 0, 0.06, 1.30, 1.42, 1.15);
+        addM(hg.napeLock, 0.016, -0.058, -0.056, -0.20, 0, -0.06, 1.30, 1.42, 1.15);
+        addM(hg.napeLock, 0.042, -0.052, -0.044, -0.18, 0, -0.18, 1.25, 1.35, 1.12);
+        addM(hg.sideCurtain, -0.054, -0.008, 0.010, 0, 0, 0.10);
+        addM(hg.sideCurtain, 0.054, -0.008, 0.010, 0, 0, -0.10);
+        addM(hg.bangLock, -0.026, 0.036, 0.050, 0.10, -0.24, 0.30, 1.18, 1.05, 1.0);
+        addM(hg.bangLock, 0.026, 0.036, 0.050, 0.10, 0.24, -0.30, 1.18, 1.05, 1.0);
       } else if (st === 'mohawk') {
         addM(hg.capLow, 0, 0.000, 0, 0, 0, 0, 0.985, 0.98, 0.985);
         const crest = [
@@ -2078,13 +2791,24 @@ const Stadium3DViewer = (() => {
       } else if (st === 'ponytail') {
         addM(hg.capFull, 0, 0.002, 0);
         addM(hg.backShell, 0, -0.004, -0.002);
-        addM(hg.hairTieGeo, 0, 0.014, -0.066, -0.28, 0, 0, 1.12, 1.12, 1.12, parts.hairTieMat);
-        addM(hg.ponytailTail, 0, -0.018, -0.088, 0, 0, 0, 1.22, 1.20, 1.22);
+        addM(hg.bangLock, -0.028, 0.036, 0.048, 0.06, -0.26, 0.28, 1.02, 0.88, 0.96);
+        addM(hg.bangLock, 0.028, 0.036, 0.048, 0.06, 0.26, -0.28, 1.02, 0.88, 0.96);
+        addM(hg.hairTieGeo, 0, 0.014, -0.067, -0.28, 0, 0, 1.14, 1.14, 1.14, parts.hairTieMat);
+        addM(hg.ponytailTail, 0, -0.018, -0.090, 0, 0, 0, 1.24, 1.24, 1.24);
       } else {
+        // short（定番スポーツ短髪）：立体的な前髪毛束房4本＋サイド毛束＋襟足シルエット
         addM(hg.capFull, 0, 0.002, 0);
         addM(hg.backShell, 0, -0.005, -0.002);
-        addM(hg.puffL, 0, 0.042, 0.006, 0, 0, 0, 1.18, 0.60, 1.24);
-        addM(hg.waveLock, 0.006, 0.044, 0.034, 0.10, 0.10, -0.08, 1.18, 0.66, 0.82);
+        addM(hg.topSweep, 0, 0.054, 0.006, -0.06, 0.06, 0, 1.42, 0.96, 1.16);
+        addM(hg.bangLock, -0.030, 0.036, 0.048, 0.12, -0.28, 0.26, 1.12, 0.90, 1.0);
+        addM(hg.bangLock, -0.008, 0.038, 0.054, 0.14, -0.08, 0.10, 1.20, 0.96, 1.04);
+        addM(hg.bangLock, 0.014, 0.039, 0.053, 0.14, 0.10, -0.14, 1.18, 0.92, 1.04);
+        addM(hg.bangLock, 0.034, 0.034, 0.045, 0.10, 0.30, -0.28, 1.06, 0.86, 1.0);
+        addM(hg.sideLock, -0.056, 0.010, 0.015, 0.04, -0.16, 0.12, 1.02, 0.90, 1.0);
+        addM(hg.sideLock, 0.056, 0.010, 0.015, 0.04, 0.16, -0.12, 1.02, 0.90, 1.0);
+        addM(hg.napeLock, -0.022, -0.024, -0.059, -0.22, 0, 0.14, 1.06, 0.90, 1.0);
+        addM(hg.napeLock, 0, -0.026, -0.062, -0.24, 0, 0, 1.14, 0.92, 1.0);
+        addM(hg.napeLock, 0.022, -0.024, -0.059, -0.22, 0, -0.14, 1.06, 0.90, 1.0);
       }
       cached = {
         mergedGeo: mergeStaticHairPieces3d(THREE, hairPieces),
@@ -2582,14 +3306,14 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を 3.2頭身GLB頭メッシュと完全同一形状(scale 1.18)で密着装着
+    // 頭部装飾（顔デカール・ヘッドバンド・全15種3D毛束髪型）を約2.95頭身GLB頭メッシュと完全同一形状(scale 1.32)で密着装着
     const headDecorGroup = new THREE.Group();
-    headDecorGroup.position.set(0, 0.0805, 0);
-    headDecorGroup.scale.setScalar(1.18);
+    headDecorGroup.position.set(0, 0.0860, 0);
+    headDecorGroup.scale.setScalar(1.32);
     if (bones.Head) {
       bones.Head.add(headDecorGroup);
     } else {
-      headDecorGroup.position.set(0, 0.4425, 0);
+      headDecorGroup.position.set(0, 0.4420, 0);
       bodyRoot.add(headDecorGroup);
     }
 
@@ -2598,14 +3322,14 @@ const Stadium3DViewer = (() => {
       const initFaceMat = opts.faceMat || parts.faceMat;
       if (initFaceMat) {
         faceMesh = new THREE.Mesh(parts.faceGeo, initFaceMat);
-        faceMesh.position.set(0, 0, 0.001);
+        faceMesh.position.set(0, 0, 0.0008);
         headDecorGroup.add(faceMesh);
       }
     }
 
     const headbandMesh = new THREE.Mesh(parts.headbandGeo, parts.headbandMat);
-    headbandMesh.position.set(0, 0.021, 0.001);
-    headbandMesh.rotation.x = -0.20;
+    headbandMesh.position.set(0, 0.022, 0.0012);
+    headbandMesh.rotation.x = -0.19;
     headbandMesh.visible = Boolean(opts.headband) || (opts.accessories === 'band');
     headDecorGroup.add(headbandMesh);
 
@@ -6531,21 +7255,33 @@ const Stadium3DViewer = (() => {
 
     const useGlbRigForMatch = Boolean(playerGlbTemplate && playerGlbTemplate.scene);
     const useGlbVc = Boolean(useGlbRigForMatch && playerGlbTemplate.hasVertexColors);
-    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'), { useVertexColors: useGlbVc, flipKitY: !useGlbRigForMatch });
-    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'), { useVertexColors: useGlbVc, flipKitY: !useGlbRigForMatch });
+    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'), {
+      useVertexColors: useGlbVc,
+      flipKitY: !useGlbRigForMatch,
+      emblem: opts && opts.homeEmblem
+    });
+    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'), {
+      useVertexColors: useGlbVc,
+      flipKitY: !useGlbRigForMatch,
+      emblem: opts && opts.awayEmblem
+    });
 
-    // 肌色・髪色マテリアルをキャッシュ共有（22人分の重複生成を削減）
+    // 肌色・髪色・スパイクマテリアルをキャッシュ共有（顔色が影で沈まない明るめ暖色バランス）
     const skinMatCache = new Map();
     const hairMatCache = new Map();
     const sharedHairTex = ensureHairStrandTexture(THREE);
     const getSharedSkinMat = (hex) => {
       const key = parseSafeColor(hex, '#d29462');
       if (!skinMatCache.has(key)) {
+        const baseCol = new THREE.Color(key);
+        const warmLift = baseCol.clone().lerp(new THREE.Color('#ffdec8'), 0.25);
         skinMatCache.set(key, new THREE.MeshStandardMaterial({
-          color: new THREE.Color(key),
-          roughness: 0.64,
-          metalness: 0.02,
-          envMapIntensity: 0.32,
+          color: baseCol,
+          roughness: 0.56,
+          metalness: 0.01,
+          envMapIntensity: 0.48,
+          emissive: warmLift,
+          emissiveIntensity: 0.14,
           vertexColors: useGlbVc
         }));
       }
@@ -6554,12 +7290,16 @@ const Stadium3DViewer = (() => {
     const getSharedHairMat = (hex) => {
       const key = parseSafeColor(hex, '#1a1a1a');
       if (!hairMatCache.has(key)) {
+        const baseCol = new THREE.Color(key);
+        const hairLift = baseCol.clone().lerp(new THREE.Color('#3b2f28'), 0.18);
         hairMatCache.set(key, new THREE.MeshStandardMaterial({
-          color: new THREE.Color(key),
+          color: baseCol,
           map: sharedHairTex || null,
-          roughness: 0.62,
-          metalness: 0.04,
-          envMapIntensity: 0.36
+          roughness: 0.54,
+          metalness: 0.03,
+          envMapIntensity: 0.48,
+          emissive: hairLift,
+          emissiveIntensity: 0.11
         }));
       }
       return hairMatCache.get(key);
@@ -6568,17 +7308,19 @@ const Stadium3DViewer = (() => {
     const getSharedBootMat = (hex) => {
       const key = parseSafeColor(hex, '#111827');
       if (!bootMatCache.has(key)) {
+        const bootTex = getBootDetailTexture3d(THREE, key, !useGlbRigForMatch);
         bootMatCache.set(key, new THREE.MeshStandardMaterial({
-          color: new THREE.Color(key),
+          color: bootTex ? 0xffffff : new THREE.Color(key),
+          map: bootTex || null,
           roughness: 0.30,
           metalness: 0.16,
-          envMapIntensity: 0.55,
+          envMapIntensity: 0.56,
           vertexColors: useGlbVc
         }));
       }
       return bootMatCache.get(key);
     };
-    const getSharedFaceMat = (facialHair, hairHex, browStyle, expression = 'normal') => getPlayerFaceMaterial(THREE, facialHair, hairHex, browStyle, expression);
+    const getSharedFaceMat = (facialHair, hairHex, browStyle, expression = 'normal', isBlink = false) => getPlayerFaceMaterial(THREE, facialHair, hairHex, browStyle, expression, isBlink);
 
     const isLightHex = isLightHexColor;
     const backNumTexCache = new Map();
@@ -9829,7 +10571,7 @@ const Stadium3DViewer = (() => {
             hopY = -0.014;
           }
 
-          // 表情テクスチャ動的切替（気合 / 笑顔 / 悔しがり / 通常・キャッシュ共有で負荷ゼロ）
+          // 表情テクスチャ動的切替＆自然なまばたき（気合 / 笑顔 / 悔しがり / 通常・キャッシュ共有で負荷ゼロ）
           if (n.faceMesh && match3d.getSharedFaceMat) {
             let desiredExpr = 'normal';
             if (isPrimaryScorer || isTeammateCelebrate) {
@@ -9845,13 +10587,26 @@ const Stadium3DViewer = (() => {
             ) {
               desiredExpr = 'intense';
             }
-            if (n._faceExpr !== desiredExpr) {
+            // 個体ごとにランダム周期（3.2〜6.8秒）で0.13秒の自然なまばたきを実行
+            if (!n._nextBlinkTs) {
+              n._nextBlinkTs = ts + 1400 + ((i * 733 + 419) % 3900);
+              n._blinkUntilTs = 0;
+            }
+            let isBlinking = false;
+            if (desiredExpr === 'normal' || desiredExpr === 'intense') {
+              if (ts >= n._nextBlinkTs) {
+                n._blinkUntilTs = ts + 130;
+                n._nextBlinkTs = ts + 3200 + ((Math.floor(ts * 0.37) + i * 977) % 3600);
+              }
+              isBlinking = ts < (n._blinkUntilTs || 0);
+            }
+            const fh = n.facialHair || 'none';
+            const bs = n.browStyle || 'normal';
+            const fKey = `${fh}|${n.hairHex || '#1a1a1a'}|${bs}|${desiredExpr}|${isBlinking ? 'b1' : 'b0'}`;
+            if (n._faceMatKey !== fKey) {
               n._faceExpr = desiredExpr;
-              const fh = n.facialHair || 'none';
-              const bs = n.browStyle || 'normal';
-              const fKey = `${fh}|${n.hairHex || '#1a1a1a'}|${bs}|${desiredExpr}`;
               n._faceMatKey = fKey;
-              const fMat = match3d.getSharedFaceMat(fh, n.hairHex || '#1a1a1a', bs, desiredExpr);
+              const fMat = match3d.getSharedFaceMat(fh, n.hairHex || '#1a1a1a', bs, desiredExpr, isBlinking);
               if (fMat) n.faceMesh.material = fMat;
             }
           }
@@ -13410,7 +14165,9 @@ const Stadium3DViewer = (() => {
     const cupColor = isSilverCup ? 0xdbe4ee : 0xeab308;
 
     // 試合観戦と完全同一の柄マテリアル・選手リグパーツを共有利用
-    const teamMats = buildTeamKitMaterials3d(THREE, homeKit, primaryHex, secondaryHex, gkHex, gkSecHex);
+    const teamMats = buildTeamKitMaterials3d(THREE, homeKit, primaryHex, secondaryHex, gkHex, gkSecHex, {
+      emblem: opts && opts.homeEmblem
+    });
     const playerParts = createMiniPlayerRigParts(THREE);
 
     const skinMatCache = new Map();
@@ -13419,14 +14176,33 @@ const Stadium3DViewer = (() => {
     const getSkinMat = (hex) => {
       const key = parseSafeColor(hex, '#d29462');
       if (!skinMatCache.has(key)) {
-        skinMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.85, metalness: 0.01 }));
+        const baseCol = new THREE.Color(key);
+        const warmLift = baseCol.clone().lerp(new THREE.Color('#ffdec8'), 0.25);
+        skinMatCache.set(key, new THREE.MeshStandardMaterial({
+          color: baseCol,
+          roughness: 0.58,
+          metalness: 0.01,
+          envMapIntensity: 0.48,
+          emissive: warmLift,
+          emissiveIntensity: 0.14
+        }));
       }
       return skinMatCache.get(key);
     };
     const getHairMat = (hex) => {
       const key = parseSafeColor(hex, '#1a1a1a');
       if (!hairMatCache.has(key)) {
-        hairMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), map: trophyHairTex || null, roughness: 0.86, metalness: 0.02 }));
+        const baseCol = new THREE.Color(key);
+        const hairLift = baseCol.clone().lerp(new THREE.Color('#3b2f28'), 0.18);
+        hairMatCache.set(key, new THREE.MeshStandardMaterial({
+          color: baseCol,
+          map: trophyHairTex || null,
+          roughness: 0.56,
+          metalness: 0.03,
+          envMapIntensity: 0.46,
+          emissive: hairLift,
+          emissiveIntensity: 0.11
+        }));
       }
       return hairMatCache.get(key);
     };
