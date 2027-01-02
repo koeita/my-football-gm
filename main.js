@@ -41130,6 +41130,10 @@ function openPastMatchSummaryModal(weekNum) {
         yellowCardEvents: rawMatch.yellowCardEvents || [],
         redCardEvents: rawMatch.redCardEvents || [],
         playerMatchStats: rawMatch.playerMatchStats || null,
+        homeLineup: Array.isArray(rawMatch.homeLineup) ? rawMatch.homeLineup : null,
+        awayLineup: Array.isArray(rawMatch.awayLineup) ? rawMatch.awayLineup : null,
+        homeFormation: rawMatch.homeFormation || (homeClub && homeClub.formation) || null,
+        awayFormation: rawMatch.awayFormation || (awayClub && awayClub.formation) || null,
         isPlayerHome: rawMatch.homeId === playerClub.id,
         homeScorers: rawMatch.homeScorers || [],
         awayScorers: rawMatch.awayScorers || [],
@@ -41166,6 +41170,7 @@ function openPastMatchSummaryModal(weekNum) {
   };
   const renderMatchData = {
     ...matchData,
+    _isPastSummary: true,
     homeClub: hydrateClubPlayersForSummary(matchData.homeClub),
     awayClub: hydrateClubPlayersForSummary(matchData.awayClub)
   };
@@ -41393,6 +41398,7 @@ function openPastCupMatchSummaryModal(dayIndex) {
   };
   const renderMatchData = {
     ...matchData,
+    _isPastSummary: true,
     homeClub: hydrateClubPlayersForSummary(matchData.homeClub),
     awayClub: hydrateClubPlayersForSummary(matchData.awayClub)
   };
