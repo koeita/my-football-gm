@@ -99,7 +99,7 @@ const OPTIONAL_CROWD_LAYERS = {
   amb_stadium_excite: {
     src: 'assets/audio/amb_stadium_excite.m4a',
     role: 'excite',
-    gain: 0.72
+    gain: 0.54
   },
   amb_stadium_chant: {
     src: 'assets/audio/amb_stadium_chant.m4a',
@@ -1446,7 +1446,7 @@ const SoundEngine = (() => {
         const t0 = startTime + 0.06;
         const limitSec = awayVarBuf ? Math.min(4.8, awayVarBuf.duration) : Math.min(2.4, Math.max(0.6, awaySrcBuf.duration - offsetSec));
         const g = ctx.createGain();
-        const peakG = clampNum(nodeGain * (awayVarBuf ? 0.82 : 0.46) * densityMul, 0.08, 1.35);
+        const peakG = clampNum(nodeGain * (awayVarBuf ? 0.58 : 0.46) * densityMul, 0.08, 1.15);
         g.gain.setValueAtTime(0.001, t0);
         g.gain.linearRampToValueAtTime(peakG, t0 + 0.09);
         g.gain.setValueAtTime(peakG * 0.86, t0 + Math.max(0.35, limitSec * 0.55));
@@ -1491,7 +1491,7 @@ const SoundEngine = (() => {
           gSrc.playbackRate.exponentialRampToValueAtTime(0.72, gStart + gDur * 0.85);
         }
         const gg = ctx.createGain();
-        const gPeak = clampNum(nodeGain * (groanVarBuf ? 0.56 : 0.34), 0.04, 0.9);
+        const gPeak = clampNum(nodeGain * (groanVarBuf ? 0.46 : 0.34), 0.04, 0.75);
         gg.gain.setValueAtTime(0.001, gStart);
         gg.gain.linearRampToValueAtTime(gPeak, gStart + 0.16);
         gg.gain.exponentialRampToValueAtTime(0.0008, gStart + gDur);
@@ -1534,7 +1534,9 @@ const SoundEngine = (() => {
     const eruptAt = startTime + 0.045;
 
     if (loopEntry && loopEntry.key === 'amb_stadium' && loopEntry.gainNode) {
-      const boostGain = clampNum(loopEntry.baseGain * (isDramatic ? 4.8 : 4.0), 0.35, 2.2);
+      const hasCustomGoal = Array.isArray(state.optionalVariantBuffers.sfx_goal_cheer) && state.optionalVariantBuffers.sfx_goal_cheer.length > 0;
+      const boostMul = hasCustomGoal ? (isDramatic ? 2.8 : 2.3) : (isDramatic ? 4.8 : 4.0);
+      const boostGain = clampNum(loopEntry.baseGain * boostMul, 0.35, 2.0);
       try {
         // 一瞬だけ吸い込む間（0.045s）を入れてから開放するダイナミクス
         loopEntry.gainNode.gain.setTargetAtTime(Math.max(0.06, loopEntry.baseGain * 0.72), startTime, 0.015);
@@ -1563,7 +1565,7 @@ const SoundEngine = (() => {
       src.buffer = customGoalBuf;
       const playSec = Math.min(isDramatic ? 6.5 : 5.6, Math.max(1.2, customGoalBuf.duration));
       const g = ctx.createGain();
-      const peakG = clampNum(nodeGain * 1.18 * dramaticMul * densityMul, 0.12, 2.2);
+      const peakG = clampNum(nodeGain * 0.72 * dramaticMul * densityMul, 0.12, 1.55);
       g.gain.setValueAtTime(0.001, eruptAt);
       g.gain.linearRampToValueAtTime(peakG, eruptAt + 0.05);
       g.gain.setValueAtTime(peakG * 0.92, eruptAt + Math.max(0.6, playSec - 1.4));
@@ -1737,7 +1739,7 @@ const SoundEngine = (() => {
           cSrc.buffer = customCrowdBuf;
           const durSec = Math.min(maxDurationMs ? maxDurationMs / 1000 : 3.2, Math.max(0.4, customCrowdBuf.duration));
           const cGain = ctx.createGain();
-          const cPeak = clampNum(nodeGain * clampNum(state.stadiumAcoustics.crowdDensity || 1.0, 0.55, 1.2), 0.04, 1.5);
+          const cPeak = clampNum(nodeGain * 0.72 * clampNum(state.stadiumAcoustics.crowdDensity || 1.0, 0.55, 1.2), 0.04, 1.15);
           cGain.gain.setValueAtTime(0.001, startTime);
           cGain.gain.linearRampToValueAtTime(cPeak, startTime + 0.06);
           cGain.gain.setValueAtTime(cPeak * 0.90, startTime + Math.max(0.15, durSec - 0.35));
