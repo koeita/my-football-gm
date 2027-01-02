@@ -197,13 +197,20 @@
   function resetKickoff(players, ball, kickSide) {
     const cx = PITCH_W / 2;
     const cy = PITCH_H / 2;
-    const safeCircleR = 10.2; // センターサークル半径(9.15m)の外側に全員整列させる
+    const safeCircleR = 10.2; // センターサークル半径(9.15m)の外側に整列させる
     const kicker = players.find(p => p.side === kickSide && !p.isGk && isRoleFw(p.role))
       || players.find(p => p.side === kickSide && !p.isGk && (isRoleAm(p.role) || p.idx === 9))
       || players.find(p => p.side === kickSide && !p.isGk);
     for (const p of players) {
       const isHome = p.side === 'home';
-      p.x = isHome ? Math.min(p.anchorX, PITCH_W * 0.46) : Math.max(p.anchorX, PITCH_W * 0.54);
+      const isKickingTeam = p.side === kickSide;
+      // 各フォーメーション固有のライン間距離（GK/DF/DM/CM/AM/FW）を自陣内へ等比圧縮して戦術形状を維持
+      const rawFrac = isHome ? (p.anchorX / PITCH_W) : ((PITCH_W - p.anchorX) / PITCH_W);
+      const maxOwnFrac = isKickingTeam ? 0.468 : 0.438;
+      const ownFrac = p.isGk
+        ? 0.04
+        : clamp(0.065 + (clamp(rawFrac, 0.10, 0.76) / 0.76) * (maxOwnFrac - 0.065), 0.10, maxOwnFrac);
+      p.x = isHome ? (ownFrac * PITCH_W) : ((1.0 - ownFrac) * PITCH_W);
       p.y = p.anchorY;
       // キッカー以外は全員センターサークル外（半径10.2m以遠）へ押し出す
       if (!kicker || p.id !== kicker.id) {
@@ -211,7 +218,7 @@
         const dy = p.y - cy;
         const dist = Math.hypot(dx, dy);
         if (dist < safeCircleR) {
-          const pushX = isHome ? -Math.max(Math.abs(dx), 0.35) : Math.max(Math.abs(dx), 0.35);
+          const pushX = isHome ? -Math.max(Math.abs(dx), 0.45) : Math.max(Math.abs(dx), 0.45);
           const pushLen = Math.hypot(pushX, dy) || 1;
           p.x = clamp(cx + (pushX / pushLen) * safeCircleR, 3, PITCH_W - 3);
           p.y = clamp(cy + (dy / pushLen) * safeCircleR, 4, PITCH_H - 4);
@@ -365,8 +372,10 @@
         reason
       };
     };
-    const initKicker = resetKickoff(allPlayers, ball, 'home');
-    startKickoffWait('home', initKicker, 1.0);
+    const firstHalfKickSide = rng() < 0.5 ? 'home' : 'away';
+    const secondHalfKickSide = firstHalfKickSide === 'home' ? 'away' : 'home';
+    const initKicker = resetKickoff(allPlayers, ball, firstHalfKickSide);
+    startKickoffWait(firstHalfKickSide, initKicker, 1.0);
 
     function movePlayerToward(p, tx, ty, speedRatio = 1.0, allowOut = false) {
       const dx = tx - p.x;
@@ -1185,8 +1194,8 @@
         goalSpot = null;
         outOfBoundsState = null;
         setPieceState = null;
-        const halfKicker = resetKickoff(allPlayers, ball, 'away');
-        startKickoffWait('away', halfKicker, 1.0);
+        const halfKicker = resetKickoff(allPlayers, ball, secondHalfKickSide);
+        startKickoffWait(secondHalfKickSide, halfKicker, 1.0);
       }
 
       // キックオフ待機（整列して間を置いてから、必ず味方へ短いパスでリスタート）
@@ -3126,6 +3135,7 @@
 
     const totalPoss = Math.max(1, stats.home.possTicks + stats.away.possTicks);
     return {
+      firstHalfKickSide,
       homeGoals: stats.home.goals,
       awayGoals: stats.away.goals,
       homeShots: stats.home.shots,

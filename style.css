@@ -56451,7 +56451,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 /* =====================================================================
- * 試合前シネマティック演出オーバーレイ（DESIGN.md準拠・ミニマル＆即スキップ）
+ * 試合前シネマティック演出＆大会別ブロードキャスト・スタメン紹介（DESIGN.md準拠）
  * ===================================================================== */
 #match-event-modal.is-prematch-intro:has(#match-phase-pitch:not(.hidden)) .match-modal-header,
 #match-event-modal.is-prematch-intro .match-live-scoreboard,
@@ -56469,17 +56469,19 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   z-index: 54;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
   padding:
-    calc(max(env(safe-area-inset-top, 0px), 12px) + 6px)
+    calc(max(env(safe-area-inset-top, 0px), 12px) + 8px)
     14px
     calc(max(env(safe-area-inset-bottom, 0px), 14px) + 6px);
   background: linear-gradient(
     180deg,
-    rgba(18, 20, 23, 0.42) 0%,
-    rgba(18, 20, 23, 0.0) 18%,
-    rgba(18, 20, 23, 0.0) 72%,
-    rgba(18, 20, 23, 0.68) 100%
+    rgba(14, 17, 21, 0.24) 0%,
+    rgba(14, 17, 21, 0.0) 18%,
+    rgba(14, 17, 21, 0.0) 70%,
+    rgba(14, 17, 21, 0.66) 100%
   );
   cursor: pointer;
   touch-action: manipulation;
@@ -56494,54 +56496,34 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   pointer-events: none !important;
 }
 
-.match-intro-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 100%;
-}
-
-.match-intro-skip-btn {
-  display: inline-flex;
-  align-items: center;
+.match-prematch-cinematic-hud.is-lineup-cut {
   justify-content: center;
-  min-height: 36px;
-  min-width: 84px;
-  padding: 0 16px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--text-main, #f0f3f6);
-  background: rgba(26, 29, 32, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--radius-control, 8px);
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  touch-action: manipulation;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 14, 18, 0.36) 0%,
+    rgba(10, 14, 18, 0.14) 35%,
+    rgba(10, 14, 18, 0.22) 72%,
+    rgba(10, 14, 18, 0.62) 100%
+  );
 }
 
-.match-intro-skip-btn:hover {
-  background: rgba(36, 40, 44, 0.92);
-  border-color: rgba(46, 204, 113, 0.55);
-}
-
-.match-intro-skip-btn:active {
-  transform: translateY(1px);
-  background: rgba(46, 204, 113, 0.18);
-  border-color: var(--accent-green, #2ecc71);
-}
-
+/* ---------- 下部テロップ（Cut 0 / Cut 1 / Cut 4・大会スコアバグ連動） ---------- */
 .match-intro-bottom-wrap {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  max-width: 560px;
+  max-width: 540px;
   pointer-events: none;
+}
+
+.match-prematch-cinematic-hud.is-lineup-cut .match-intro-bottom-wrap {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 6px);
+  max-width: 540px;
+  margin: 0 auto;
 }
 
 .match-intro-caption {
@@ -56549,15 +56531,41 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   flex-direction: column;
   gap: 3px;
   max-width: 100%;
-  padding: 8px 12px;
-  background: rgba(26, 29, 32, 0.78);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  padding: 9px 12px;
+  background: rgba(20, 24, 28, 0.84);
+  border-bottom: 2px solid var(--sb-comp-bg, #2ecc71);
   opacity: 1;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.2s ease;
 }
 
 .match-intro-caption.is-hidden-cut {
   opacity: 0;
+  visibility: hidden;
+}
+
+.match-intro-caption-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.match-intro-comp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: var(--sb-comp-bg, #2ecc71);
+  color: var(--sb-comp-text, #ffffff);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-intro-comp-pill:empty {
+  display: none;
 }
 
 .match-intro-title {
@@ -56566,6 +56574,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   line-height: 1.2;
   letter-spacing: 0.03em;
   color: var(--text-main, #f0f3f6);
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -56593,21 +56602,647 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .match-intro-progress-bar {
   width: 100%;
   height: 100%;
-  background: var(--accent-green, #2ecc71);
+  background: var(--sb-comp-accent, #2ecc71);
   transform-origin: left center;
   transform: scaleX(0);
 }
 
+/* ---------- 試合前スタメン紹介（フォーメーション陣形マップ＋ベンチ・監督） ---------- */
+.match-intro-lineup-stage {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: none;
+  margin-bottom: 14px;
+}
+
+.match-intro-lineup-stage.hidden {
+  display: none !important;
+}
+
+.lu-board {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: visible;
+  animation: luBoardFadeIn 0.24s ease-out both;
+}
+
+@keyframes luBoardFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lu-header-wrap {
+  display: flex;
+  flex-direction: column;
+  animation: luHeaderSlide 0.28s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
+@keyframes luHeaderSlide {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.lu-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px 6px 0;
+  background: rgba(20, 24, 28, 0.94);
+  overflow: hidden;
+}
+
+.lu-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lu-kit-bar {
+  width: 5px;
+  align-self: stretch;
+  background: var(--lu-team-pri, #2ecc71);
+  flex-shrink: 0;
+}
+
+.lu-comp-tag {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  align-self: stretch;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: var(--sb-comp-bg, #058fbd);
+  color: var(--sb-comp-text, #ffffff);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lu-emblem {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lu-emblem svg {
+  width: 26px;
+  height: 26px;
+}
+
+.lu-club-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.lu-club-name {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: #f4f7fa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lu-side-sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.lu-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lu-formation-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  background: var(--sb-comp-bg, #058fbd);
+  color: var(--sb-comp-text, #ffffff);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* GER / EURO 用の2段目サブプレート */
+.lu-header-subbar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  padding: 2px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: var(--sb-comp-bg, #058fbd);
+  color: var(--sb-comp-text, #ffffff);
+  white-space: nowrap;
+}
+
+/* 陣形ピッチエリア（背面3Dピッチを活かす透過仕様・顔アバター表示対応） */
+.lu-pitch-map {
+  position: relative;
+  width: 100%;
+  height: clamp(276px, 50dvh, 384px);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 18, 22, 0.42) 0%,
+    rgba(12, 18, 22, 0.24) 50%,
+    rgba(12, 18, 22, 0.48) 100%
+  );
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  overflow: hidden;
+}
+
+.lu-pitch-lines-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.26;
+}
+
+.lu-player-node {
+  position: absolute;
+  left: var(--lu-x, 50%);
+  top: var(--lu-y, 50%);
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  animation: luNodeReveal 0.36s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  animation-delay: var(--lu-delay, 0.22s);
+  will-change: transform, opacity;
+}
+
+@keyframes luNodeReveal {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 14px)) scale(0.90);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.lu-avatar-wrap {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lu-avatar-wrap .lu-avatar-canvas {
+  width: 38px !important;
+  height: 38px !important;
+  display: block;
+  background-color: transparent !important;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+
+.lu-num-badge {
+  position: absolute;
+  left: -5px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 15px;
+  padding: 0 3.5px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--lu-node-bg, #2ecc71);
+  color: var(--lu-node-fg, #ffffff);
+  border-bottom: 1.5px solid var(--lu-node-sec, rgba(255, 255, 255, 0.85));
+  white-space: nowrap;
+}
+
+.lu-cap-dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: #f59e0b;
+  color: #11161f;
+  line-height: 1;
+}
+
+.lu-player-name {
+  max-width: 76px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: #f4f7fa;
+  background: rgba(12, 16, 22, 0.84);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* フッター（ベンチメンバー＋監督名） */
+.lu-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: rgba(16, 20, 25, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  opacity: 0;
+  animation: luFooterReveal 0.30s ease-out forwards;
+  animation-delay: var(--lu-footer-delay, 1.50s);
+}
+
+@keyframes luFooterReveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lu-bench-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lu-footer-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.10em;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 46px;
+}
+
+.lu-bench-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lu-bench-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d7dfe8;
+  white-space: nowrap;
+}
+
+.lu-bench-num {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--sb-comp-accent, #52d4ff);
+  font-variant-numeric: tabular-nums;
+}
+
+.lu-mgr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.lu-mgr-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f0f3f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =====================================================================
+ * 全7大会スコアバグ連動テーマ（スタメン紹介ボード＋キャプション）
+ * ===================================================================== */
+
+/* 1) ENG（イングランド D1〜D4）：白地ヘッダー × 濃紺文字 × カテゴリ色スクエア箱 */
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-header {
+  background: #f3f5f8;
+  border-radius: 3px 3px 0 0;
+  padding: 0 0 0 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-header-left {
+  padding: 5px 8px 5px 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-kit-bar {
+  width: 5px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-club-name {
+  color: #11161f;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-side-sub {
+  color: #4b5563;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-formation-box {
+  align-self: stretch;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .lu-footer {
+  background: rgba(20, 25, 34, 0.94);
+  border-radius: 0 0 3px 3px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .match-intro-caption {
+  background: #f3f5f8;
+  border-bottom: 3px solid var(--sb-comp-bg, #058fbd);
+  border-radius: 3px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .match-intro-title {
+  color: #11161f;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="eng"] .match-intro-sub {
+  color: #4b5563;
+}
+
+/* 2) ESP（スペイン D1/D2）：チャコール地 × 左端カテゴリ色縦線 × チーム色ボトムライン */
+#match-prematch-cinematic-hud[data-broadcast-layout="esp"] .lu-header {
+  background: rgba(16, 19, 24, 0.95);
+  border-left: 4px solid var(--sb-comp-bg, #058fbd);
+  border-bottom: 2.5px solid var(--lu-team-pri, #2ecc71);
+  border-radius: 3px 3px 0 0;
+  padding-left: 10px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="esp"] .lu-kit-bar {
+  display: none;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="esp"] .lu-formation-box {
+  background: transparent;
+  color: var(--sb-comp-accent, #52d4ff);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0 4px 0 10px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="esp"] .lu-footer {
+  background: rgba(16, 19, 24, 0.94);
+  border-left: 4px solid var(--sb-comp-bg, #058fbd);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="esp"] .match-intro-caption {
+  background: rgba(16, 19, 24, 0.94);
+  border-left: 4px solid var(--sb-comp-bg, #058fbd);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 3px;
+}
+
+/* 3) GER（ドイツ D1/D2）：角丸なしソリッド漆黒 × 下付きカテゴリ色タグ（2段構造） */
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .lu-header {
+  background: rgba(11, 13, 17, 0.96);
+  border-radius: 0;
+  padding-right: 10px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .lu-formation-box {
+  background: transparent;
+  color: #ffffff;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0 2px 0 10px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .lu-header-subbar {
+  display: inline-flex;
+  align-self: flex-start;
+  border-radius: 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .lu-num-badge {
+  border-radius: 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .lu-footer {
+  background: rgba(11, 13, 17, 0.95);
+  border-radius: 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ger"] .match-intro-caption {
+  background: rgba(11, 13, 17, 0.95);
+  border-bottom: 3px solid var(--sb-comp-bg, #058fbd);
+  border-radius: 0;
+}
+
+/* 4) ITA（イタリア D1/D2）：濃ネイビー × 上端アクセント線 × 斜めカット */
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-header {
+  background: rgba(9, 21, 44, 0.95);
+  border-top: 2px solid var(--sb-comp-accent, #52d4ff);
+  border-radius: 2px 2px 0 0;
+  padding: 0 10px 0 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-comp-tag {
+  display: inline-flex;
+  padding: 0 13px 0 9px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-kit-bar {
+  width: 3.5px;
+  height: 22px;
+  align-self: center;
+  transform: skewX(-14deg);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-formation-box {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sb-comp-accent, #52d4ff);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  padding: 0 11px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-num-badge {
+  transform: skewX(-10deg);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .lu-footer {
+  background: rgba(9, 21, 44, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="ita"] .match-intro-caption {
+  background: rgba(9, 21, 44, 0.94);
+  border-top: 2px solid var(--sb-comp-accent, #52d4ff);
+  border-bottom: none;
+}
+
+/* 5) FRA（フランス D1/D2）：カプセル（丸ピル）型 × 丸ドット × ピルバッジ */
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-header {
+  background: rgba(11, 20, 42, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 5px 8px 5px 12px;
+  margin-bottom: 6px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-kit-bar {
+  width: 9px;
+  height: 9px;
+  align-self: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-formation-box {
+  border-radius: 999px;
+  padding: 0 11px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-pitch-map {
+  border-radius: 14px 14px 0 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-num-badge {
+  border-radius: 999px;
+  border-bottom: none;
+  box-shadow: inset 0 0 0 1.5px var(--lu-node-sec, rgba(255, 255, 255, 0.6));
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-player-name {
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .lu-footer {
+  background: rgba(11, 20, 42, 0.93);
+  border-radius: 0 0 14px 14px;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="fra"] .match-intro-caption {
+  background: rgba(11, 20, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+}
+
+/* 6) EURO（ECT / EPC / ECS）：ナイトマッチ左右対称・白抜きフォーメーション・中央台形プレート */
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .lu-header {
+  background: rgba(9, 17, 42, 0.95);
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5);
+  border-bottom: 1px solid var(--sb-comp-accent, #6c6ce5);
+  padding: 0 0 0 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .lu-header-left {
+  padding: 5px 8px 5px 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="epc"] .lu-header,
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="ecs"] .lu-header,
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="epc"] .lu-footer,
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="ecs"] .lu-footer,
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="epc"] .match-intro-caption,
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"][data-broadcast-tier="ecs"] .match-intro-caption {
+  background: rgba(14, 16, 21, 0.95);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .lu-formation-box {
+  align-self: stretch;
+  min-height: 44px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0b1430;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .lu-header-subbar {
+  display: inline-flex;
+  align-self: center;
+  padding: 2px 16px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .lu-footer {
+  background: rgba(9, 17, 42, 0.94);
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="euro"] .match-intro-caption {
+  background: rgba(9, 17, 42, 0.94);
+  border-top: 1px solid var(--sb-comp-accent, #6c6ce5);
+  border-bottom: 1px solid var(--sb-comp-accent, #6c6ce5);
+}
+
+/* 7) CUP（E-CUP / N-CUP / L-CUP / EFT / WCT / PO）：左端カテゴリ色大会タグ付きクラシックバー型 */
+#match-prematch-cinematic-hud[data-broadcast-layout="cup"] .lu-header {
+  background: rgba(18, 22, 28, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px 3px 0 0;
+  padding: 0 10px 0 0;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="cup"] .lu-comp-tag {
+  display: inline-flex;
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="cup"] .lu-formation-box {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--sb-comp-accent, #f1f5f9);
+}
+#match-prematch-cinematic-hud[data-broadcast-layout="cup"] .lu-footer {
+  background: rgba(18, 22, 28, 0.94);
+  border-radius: 0 0 3px 3px;
+}
+
 @media (max-width: 420px) {
   .match-prematch-cinematic-hud {
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .match-prematch-cinematic-hud.is-lineup-cut .match-intro-bottom-wrap {
+    left: 10px;
+    right: 10px;
   }
   .match-intro-title {
-    font-size: 15px;
+    font-size: 14.5px;
   }
   .match-intro-sub {
     font-size: 11px;
+  }
+  .lu-club-name {
+    font-size: 13.5px;
+  }
+  .lu-pitch-map {
+    height: clamp(266px, 49dvh, 344px);
+  }
+  .lu-avatar-wrap,
+  .lu-avatar-wrap .lu-avatar-canvas {
+    width: 33px !important;
+    height: 33px !important;
+  }
+  .lu-player-name {
+    max-width: 66px;
+    font-size: 9.5px;
+  }
+  .lu-num-badge {
+    min-width: 16px;
+    height: 14px;
+    font-size: 9.5px;
+  }
+  .lu-bench-item {
+    font-size: 10px;
   }
 }
 
