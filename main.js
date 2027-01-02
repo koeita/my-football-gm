@@ -41158,13 +41158,31 @@ function openPastMatchSummaryModal(weekNum) {
   }
 
   const hydrateClubPlayersForSummary = (clubObj) => {
-    if (!clubObj || (Array.isArray(clubObj.players) && clubObj.players.length > 0)) return clubObj;
+    if (!clubObj) return clubObj;
+    const hasFullSquad = Array.isArray(clubObj.players) && clubObj.players.length > 11;
+    if (hasFullSquad) return clubObj;
     let realClub = typeof getClubById === 'function' ? getClubById(clubObj.id) : null;
     if (!realClub && typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
       realClub = getEuropeanCompetitionClubsWithPlayers().find(c => c && c.id === clubObj.id) || null;
     }
-    if (realClub && Array.isArray(realClub.players)) {
+    if (realClub && Array.isArray(realClub.players) && realClub.players.length > (clubObj.players ? clubObj.players.length : 0)) {
       return { ...clubObj, players: realClub.players, formation: clubObj.formation || realClub.formation };
+    }
+    if (typeof gameState !== 'undefined' && Array.isArray(gameState.euroTransferList) && clubObj.id) {
+      const canonicalMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
+      const lookupId = canonicalMap[clubObj.id] || clubObj.id;
+      const euroPlayers = gameState.euroTransferList.filter(ep => ep && !ep.isRetired && (ep.euroClubId === lookupId || ep.clubId === lookupId));
+      if (euroPlayers.length > (clubObj.players ? clubObj.players.length : 0)) {
+        const merged = Array.isArray(clubObj.players) ? clubObj.players.slice() : [];
+        const seenIds = new Set(merged.filter(Boolean).map(p => p.id));
+        euroPlayers.forEach(ep => {
+          if (merged.length < 25 && !seenIds.has(ep.id)) {
+            merged.push(ep);
+            seenIds.add(ep.id);
+          }
+        });
+        return { ...clubObj, players: merged, formation: clubObj.formation || '4-3-3' };
+      }
     }
     return clubObj;
   };
@@ -41386,13 +41404,31 @@ function openPastCupMatchSummaryModal(dayIndex) {
   }
 
   const hydrateClubPlayersForSummary = (clubObj) => {
-    if (!clubObj || (Array.isArray(clubObj.players) && clubObj.players.length > 0)) return clubObj;
+    if (!clubObj) return clubObj;
+    const hasFullSquad = Array.isArray(clubObj.players) && clubObj.players.length > 11;
+    if (hasFullSquad) return clubObj;
     let realClub = typeof getClubById === 'function' ? getClubById(clubObj.id) : null;
     if (!realClub && typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
       realClub = getEuropeanCompetitionClubsWithPlayers().find(c => c && c.id === clubObj.id) || null;
     }
-    if (realClub && Array.isArray(realClub.players)) {
+    if (realClub && Array.isArray(realClub.players) && realClub.players.length > (clubObj.players ? clubObj.players.length : 0)) {
       return { ...clubObj, players: realClub.players, formation: clubObj.formation || realClub.formation };
+    }
+    if (typeof gameState !== 'undefined' && Array.isArray(gameState.euroTransferList) && clubObj.id) {
+      const canonicalMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
+      const lookupId = canonicalMap[clubObj.id] || clubObj.id;
+      const euroPlayers = gameState.euroTransferList.filter(ep => ep && !ep.isRetired && (ep.euroClubId === lookupId || ep.clubId === lookupId));
+      if (euroPlayers.length > (clubObj.players ? clubObj.players.length : 0)) {
+        const merged = Array.isArray(clubObj.players) ? clubObj.players.slice() : [];
+        const seenIds = new Set(merged.filter(Boolean).map(p => p.id));
+        euroPlayers.forEach(ep => {
+          if (merged.length < 25 && !seenIds.has(ep.id)) {
+            merged.push(ep);
+            seenIds.add(ep.id);
+          }
+        });
+        return { ...clubObj, players: merged, formation: clubObj.formation || '4-3-3' };
+      }
     }
     return clubObj;
   };

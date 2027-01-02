@@ -6913,6 +6913,140 @@ function ensureClubStartersForMatch(club) {
   if (!preIsForeignEuro && (!Array.isArray(targetClub.players) || targetClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
     ensurePlayableClubStructure(targetClub);
   }
+  const canonicalEuroIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
+  const euroLookupId = canonicalEuroIdMap[targetClub.id] || targetClub.id;
+  const benchLimitForClub = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(targetClub) : 9;
+
+  // 外国クラブの控え選手を euroTransferList または決定論的プレースホルダーから補完し、ベンチ9名(GK1+FP8)を整えるヘルパー
+  const ensureForeignBenchAndFlags = (clubObj, startersArr) => {
+    if (!clubObj || !Array.isArray(clubObj.players)) return;
+    const starterIdSet = new Set((startersArr || []).filter(Boolean).map(p => p.id));
+    const existingIdSet = new Set(clubObj.players.filter(Boolean).map(p => p.id));
+    const usedNames = new Set();
+    const usedNums = new Set();
+    clubObj.players.forEach(p => {
+      if (!p) return;
+      if (p.name) usedNames.add(p.name);
+      if (p.fullName) usedNames.add(p.fullName);
+      if (p.squadNumber) usedNums.add(p.squadNumber);
+    });
+
+    // 1. euroTransferList に所属する同クラブの残り選手をすべて合流（最大25名まで）
+    if (typeof gameState !== 'undefined' && Array.isArray(gameState.euroTransferList)) {
+      const affiliatedRest = gameState.euroTransferList.filter(ep =>
+        ep && !ep.isRetired && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId) && !existingIdSet.has(ep.id)
+      );
+      for (const ep of affiliatedRest) {
+        if (clubObj.players.length >= 25) break;
+        ep.isStarter = false;
+        clubObj.players.push(ep);
+        existingIdSet.add(ep.id);
+        if (ep.name) usedNames.add(ep.name);
+        if (ep.fullName) usedNames.add(ep.fullName);
+        if (ep.squadNumber) usedNums.add(ep.squadNumber);
+      }
+    }
+
+    // 2. euroTransferList 未登録の中小クラブ等で控えが不足している場合のみベンチ用プレースホルダーを補完
+    const nonStartersNow = clubObj.players.filter(p => p && !p.isRetired && !starterIdSet.has(p.id) && !(p.loanStatus && p.loanStatus.isLoanOut));
+    if (nonStartersNow.length < benchLimitForClub) {
+      const benchSlots = ['GK', 'CB', 'LB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
+      const benchDefaultNums = [13, 15, 16, 14, 18, 20, 17, 19, 21];
+      const calBase = typeof getCalibratedForeignClubPower === 'function'
+        ? getCalibratedForeignClubPower(clubObj)
+        : (clubObj.basePower || clubObj.ovr || 66);
+      const benchBaseP = clamp(Math.round(calBase + 2), 50, 82);
+      const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
+      const isForeignClub = Boolean(clubObj.country && clubObj.country !== 'ENG');
+      const needCount = benchLimitForClub - nonStartersNow.length;
+      const hasBenchGk = nonStartersNow.some(p => (p.primaryPosition || p.pos) === 'GK');
+      const candidatePositions = hasBenchGk ? benchSlots.slice(1).concat(['CB']) : benchSlots;
+      for (let bIdx = 0; bIdx < needCount; bIdx++) {
+        const pos = candidatePositions[bIdx % candidatePositions.length];
+        const phSeedIdx = 11 + bIdx;
+        const ident = generateDeterministicAlphabetPlayerIdentity(seedBase, phSeedIdx, homeNat, usedNames);
+        usedNames.add(ident.displayName);
+        const offset = ((seedBase + phSeedIdx * 7) % 7) - 3;
+        const age = 19 + ((seedBase + phSeedIdx * 5) % 12);
+        const preferredFoot = (pos === 'LB' || pos === 'LW') ? 'Left' : (((seedBase + phSeedIdx) % 5 === 0) ? 'Left' : 'Right');
+        const phAttrs = typeof generatePositionAttributes === 'function'
+          ? generatePositionAttributes(pos, clamp(Math.round(benchBaseP + offset), 44, 85), { spreadScale: 0.4 })
+          : { finishing: benchBaseP, dribbling: benchBaseP, passing: benchBaseP, pace: benchBaseP, defending: benchBaseP, stamina: clamp(Math.round(benchBaseP + 2), 58, 86) };
+        const phWage = typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, phAttrs, age) : Math.max(4, Math.round(benchBaseP * 0.5));
+        let sqNum = benchDefaultNums[bIdx] || (12 + bIdx);
+        while (usedNums.has(sqNum) && sqNum < 99) sqNum++;
+        usedNums.add(sqNum);
+        const benchPh = {
+          id: `${clubObj.id}_b${bIdx + 1}`,
+          name: ident.displayName,
+          fullName: ident.fullName,
+          nationality: ident.nationality,
+          age,
+          preferredFoot,
+          squadNumber: sqNum,
+          pos,
+          primaryPosition: pos,
+          secondaryPositions: [],
+          assignedPos: null,
+          attributes: phAttrs,
+          wage: phWage,
+          salary: phWage * 52,
+          contractYears: 2 + ((seedBase + phSeedIdx) % 3),
+          fatigue: 0,
+          injuryDays: 0,
+          injuryWeeks: 0,
+          isRetired: false,
+          isStarter: false,
+          isBench: true,
+          slotIndex: null,
+          appearances: 0,
+          ratedAppearances: 0,
+          goals: 0,
+          assists: 0,
+          totalRating: 0,
+          careerStats: { appearances: 0, goals: 0, assists: 0 },
+          lastMatchRating: 6.5,
+          _isMatchPlaceholder: true
+        };
+        if (isForeignClub && curW > 0 && typeof applyInitialEuropeanDomesticStats === 'function') {
+          applyInitialEuropeanDomesticStats(benchPh, curW);
+        }
+        clubObj.players.push(benchPh);
+        existingIdSet.add(benchPh.id);
+      }
+    }
+
+    // 3. 先発11名と控えの isStarter / isBench フラグを整合（GK1名＋高OVR順に最大benchLimit名をベンチ登録）
+    clubObj.players.forEach(p => {
+      if (!p) return;
+      if (starterIdSet.has(p.id)) {
+        p.isStarter = true;
+        p.isBench = false;
+      } else {
+        p.isStarter = false;
+      }
+    });
+    const nonStartersFinal = clubObj.players.filter(p => p && !p.isRetired && !starterIdSet.has(p.id) && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const sortedSubs = nonStartersFinal.slice().sort((a, b) => {
+      const aInj = ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0) ? 1 : 0;
+      const bInj = ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0) ? 1 : 0;
+      if (aInj !== bInj) return aInj - bInj;
+      const aOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65;
+      const bOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65;
+      return bOvr - aOvr;
+    });
+    const benchSelectedIds = new Set();
+    const bestSubGk = sortedSubs.find(p => (p.primaryPosition || p.pos) === 'GK');
+    if (bestSubGk) benchSelectedIds.add(bestSubGk.id);
+    for (const cand of sortedSubs) {
+      if (benchSelectedIds.size >= benchLimitForClub) break;
+      benchSelectedIds.add(cand.id);
+    }
+    nonStartersFinal.forEach(p => {
+      p.isBench = benchSelectedIds.has(p.id);
+    });
+  };
+
   if (targetClub.players && targetClub.players.length >= 11) {
     if (typeof ensureValidSquadAndStarters === 'function' && targetClub.isPlayer) {
       ensureValidSquadAndStarters(targetClub);
@@ -7006,6 +7140,14 @@ function ensureClubStartersForMatch(club) {
       }
     }
 
+    // 外国クラブで控えが未合流（11名のみ等）またはベンチ未整理の場合は自動補完
+    if (preIsForeignEuro && !targetClub.isPlayer) {
+      const hasBenchPlayers = targetClub.players.some(p => p && !p.isRetired && !resolvedStarters.some(s => s && s.id === p.id) && p.isBench === true);
+      if (targetClub.players.length <= 11 || !hasBenchPlayers) {
+        ensureForeignBenchAndFlags(targetClub, resolvedStarters);
+      }
+    }
+
     applyForeignEuroMatchFatigueBaseline(targetClub, resolvedStarters);
     return resolvedStarters;
   }
@@ -7021,11 +7163,18 @@ function ensureClubStartersForMatch(club) {
     const baseP = clamp(Math.round(calBase + 5), 55, 85);
     const positions = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
     const defaultSquadNumbers = [1, 3, 4, 5, 2, 6, 8, 10, 11, 9, 7];
-    const canonicalEuroIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
-    const euroLookupId = canonicalEuroIdMap[targetClub.id] || targetClub.id;
     const affiliatedEuro = Array.isArray(gameState.euroTransferList)
-      ? gameState.euroTransferList.filter(ep => ep && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId))
+      ? gameState.euroTransferList.filter(ep => ep && !ep.isRetired && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId))
       : [];
+    // OVRの高い順に先発候補を選べるようソート
+    affiliatedEuro.sort((a, b) => {
+      const aSt = a.isStarter ? 1 : 0;
+      const bSt = b.isStarter ? 1 : 0;
+      if (aSt !== bSt) return bSt - aSt;
+      const aOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65;
+      const bOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65;
+      return bOvr - aOvr;
+    });
     const usedEuroIds = new Set();
     const usedNames = new Set();
     affiliatedEuro.forEach(ep => {
@@ -7036,14 +7185,18 @@ function ensureClubStartersForMatch(club) {
     const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
     const isForeignClub = Boolean(targetClub.country && targetClub.country !== 'ENG');
 
-    targetClub.players = positions.map((pos, idx) => {
+    const starterPlayers = positions.map((pos, idx) => {
       const matchEp = affiliatedEuro.find(ep => !usedEuroIds.has(ep.id) && (ep.pos === pos || POS_ROLE_GROUP[ep.pos] === POS_ROLE_GROUP[pos]));
       if (matchEp) {
         usedEuroIds.add(matchEp.id);
+        matchEp.isStarter = true;
+        matchEp.isBench = false;
+        matchEp.slotIndex = idx;
         if (!matchEp.assignedPos) matchEp.assignedPos = pos;
         return matchEp;
       }
       const ident = generateDeterministicAlphabetPlayerIdentity(seedBase, idx, homeNat, usedNames);
+      usedNames.add(ident.displayName);
       const offset = ((seedBase + idx * 7) % 7) - 3;
       const age = 21 + ((seedBase + idx * 5) % 11);
       const preferredFoot = (pos === 'LB' || pos === 'LW') ? 'Left' : (((seedBase + idx) % 5 === 0) ? 'Left' : 'Right');
@@ -7072,6 +7225,7 @@ function ensureClubStartersForMatch(club) {
         injuryWeeks: 0,
         isRetired: false,
         isStarter: true,
+        isBench: false,
         slotIndex: idx,
         appearances: 0,
         ratedAppearances: 0,
@@ -7087,10 +7241,15 @@ function ensureClubStartersForMatch(club) {
       }
       return newPlayer;
     });
+
+    targetClub.players = starterPlayers.slice();
+    // 先発11名に加えて控え選手（euroTransferListの残り全員＋不足分はベンチ用プレースホルダー）を合流
+    ensureForeignBenchAndFlags(targetClub, starterPlayers);
   }
-  const generatedStarters = targetClub.players.slice(0, 11);
-  applyForeignEuroMatchFatigueBaseline(targetClub, generatedStarters);
-  return generatedStarters;
+  const generatedStarters = targetClub.players.filter(p => p && p.isStarter).slice(0, 11);
+  const finalStarters = generatedStarters.length === 11 ? generatedStarters : targetClub.players.slice(0, 11);
+  applyForeignEuroMatchFatigueBaseline(targetClub, finalStarters);
+  return finalStarters;
 }
 
 /**
