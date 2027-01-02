@@ -5728,6 +5728,7 @@ const Stadium3DViewer = (() => {
       match3d._celScorerZ = match3d._celScorerNode.curZ;
     }
     match3d._celStartTs = performance.now();
+    match3d._celGoalSeq = (match3d._celGoalSeq || 0) + 1;
     // 得点者のセレブレーション走行方向（ゴール中央・ピッチ内側へ自然な角度）を決定
     // 得点者・全選手のセレブレーション変位キャッシュを初期化
     const resetCelList = (arr) => {
@@ -6386,13 +6387,50 @@ const Stadium3DViewer = (() => {
     const celElapsedSec = match3d._celStartTs ? Math.max(0, (ts - match3d._celStartTs) * 0.001) : 0;
     const CEL_STYLES = ['knee_slide', 'airplane', 'jump_open', 'fist_pump', 'thank_sky'];
     const getNodeCelStyle = (nd) => {
-      const seed = `${nd.name || ''}_${nd.number || 0}`;
+      const seed = `${nd.name || ''}_${nd.number || 0}_${match3d._celGoalSeq || 0}`;
       if (nd._celStyle && nd._celSeed === seed) return nd._celStyle;
       let h = 0;
       for (let k = 0; k < seed.length; k++) h = (h * 31 + seed.charCodeAt(k)) | 0;
       nd._celSeed = seed;
       nd._celStyle = CEL_STYLES[Math.abs(h) % CEL_STYLES.length];
       return nd._celStyle;
+    };
+
+    // GLBボーンの長手方向(+Y)をキャラ空間(glbRoot基準: +X=左, +Y=上, +Z=前)の目標方向へ最短円弧slerpで向けるゼロGCヘルパー
+    const _aimChain = match3d._aimChain || (match3d._aimChain = []);
+    const _aimQParent = match3d._aimQParent || (match3d._aimQParent = new THREE.Quaternion());
+    const _aimQInv = match3d._aimQInv || (match3d._aimQInv = new THREE.Quaternion());
+    const _aimQDelta = match3d._aimQDelta || (match3d._aimQDelta = new THREE.Quaternion());
+    const _aimQTarget = match3d._aimQTarget || (match3d._aimQTarget = new THREE.Quaternion());
+    const _aimVCur = match3d._aimVCur || (match3d._aimVCur = new THREE.Vector3());
+    const _aimVTgt = match3d._aimVTgt || (match3d._aimVTgt = new THREE.Vector3());
+    const _aimFallbackAxis = match3d._aimFallbackAxis || (match3d._aimFallbackAxis = new THREE.Vector3(0, 0, 1));
+    const aimGlbBoneDir = (bone, rootObj, tx, ty, tz, weight = 1.0) => {
+      if (!bone || !rootObj || weight <= 0.001) return;
+      _aimChain.length = 0;
+      let curP = bone.parent;
+      while (curP && curP !== rootObj) {
+        _aimChain.push(curP);
+        curP = curP.parent;
+      }
+      _aimQParent.identity();
+      for (let ci = _aimChain.length - 1; ci >= 0; ci--) {
+        _aimQParent.multiply(_aimChain[ci].quaternion);
+      }
+      _aimVTgt.set(tx, ty, tz);
+      if (_aimVTgt.lengthSq() < 1e-6) return;
+      _aimVTgt.normalize();
+      _aimQInv.copy(_aimQParent).invert();
+      _aimVTgt.applyQuaternion(_aimQInv).normalize();
+      _aimVCur.set(0, 1, 0).applyQuaternion(bone.quaternion).normalize();
+      const dot = _aimVCur.dot(_aimVTgt);
+      if (dot < -0.999) {
+        _aimQDelta.setFromAxisAngle(_aimFallbackAxis, Math.PI);
+      } else {
+        _aimQDelta.setFromUnitVectors(_aimVCur, _aimVTgt);
+      }
+      _aimQTarget.copy(_aimQDelta).multiply(bone.quaternion).normalize();
+      bone.quaternion.slerp(_aimQTarget, Math.min(1, weight));
     };
 
     if (!match3d.pkActive) {
@@ -6711,32 +6749,33 @@ const Stadium3DViewer = (() => {
             let desiredOffZ = 0;
             if (style === 'knee_slide') {
               const tRun = Math.min(1, celElapsedSec / 0.42);
-              const tSlide = Math.max(0, Math.min(1, (celElapsedSec - 0.42) / 1.15));
-              const slideEase = 1 - Math.pow(1 - tSlide, 2.4);
-              const dist = tRun * 0.46 + slideEase * 1.05;
+              const tSlide = Math.max(0, Math.min(1, (celElapsedSec - 0.42) / 1.32));
+              const slideEase = 1 - Math.pow(1 - tSlide, 2.3);
+              const dist = tRun * 0.46 + slideEase * 1.18;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else if (style === 'airplane') {
-              // 1.35秒で滑らかに減速停止し、その後はその場で歓喜ポーズへ移行（永遠に振動し続けない）
-              const airT = Math.min(1, celElapsedSec / 1.35);
-              const airEase = 1 - Math.pow(1 - airT, 2.0);
-              const dist = airEase * 1.35;
-              const curve = Math.sin(airT * Math.PI) * 0.36;
+              // 1.70秒かけて翼を広げて優雅に曲線滑空し、その後減速停止して歓喜
+              const airT = Math.min(1, celElapsedSec / 1.70);
+              const airEase = 1 - Math.pow(1 - airT, 1.85);
+              const dist = airEase * 1.65;
+              const curve = Math.sin(airT * Math.PI) * 0.44;
               desiredOffX = cDx * dist - cDz * curve;
               desiredOffZ = cDz * dist + cDx * curve;
             } else if (style === 'jump_open') {
-              const jt = Math.min(1, celElapsedSec / 0.90);
-              const dist = (1 - Math.pow(1 - jt, 2.2)) * 0.65;
+              // 0.45秒短く助走→ジャンプして着地ドスン！で止まる
+              const jt = Math.min(1, celElapsedSec / 0.85);
+              const dist = (1 - Math.pow(1 - jt, 2.2)) * 0.68;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else if (style === 'fist_pump') {
-              const ft = Math.min(1, celElapsedSec / 0.85);
-              const dist = (1 - Math.pow(1 - ft, 2.2)) * 0.55;
+              const ft = Math.min(1, celElapsedSec / 0.55);
+              const dist = (1 - Math.pow(1 - ft, 2.2)) * 0.48;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else {
-              const tt = Math.min(1, celElapsedSec / 0.70);
-              const dist = (1 - Math.pow(1 - tt, 2.2)) * 0.38;
+              const tt = Math.min(1, celElapsedSec / 0.45);
+              const dist = (1 - Math.pow(1 - tt, 2.2)) * 0.34;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             }
@@ -7944,19 +7983,55 @@ const Stadium3DViewer = (() => {
                 // ホールド中に凍結した古い speedMps を使わず、実描画座標変位 celMoveSpeed のみで走行/歓喜を判定
                 const celSpdMps = celMoveSpeed * worldToMeters;
                 const celStyle = isPrimaryScorer ? getNodeCelStyle(n) : '';
-                if (isPrimaryScorer && celStyle === 'knee_slide' && celElapsedSec >= 0.42 && celElapsedSec < 1.55 && hasClip('slide_tackle')) {
-                  clipName = 'slide_tackle';
-                  clipSpeed = 0.85;
-                  loopOnce = true;
-                } else if (celSpdMps > 3.6) {
-                  clipName = 'sprint';
-                  clipSpeed = Math.max(0.95, Math.min(1.30, celSpdMps / 5.5));
-                } else if (celSpdMps > 1.35) {
-                  clipName = 'run';
-                  clipSpeed = Math.max(0.88, Math.min(1.28, celSpdMps / 3.8));
+                if (isPrimaryScorer) {
+                  if (celStyle === 'knee_slide') {
+                    if (celElapsedSec < 0.42) {
+                      clipName = 'sprint'; clipSpeed = 1.15;
+                    } else if (celElapsedSec < 1.75) {
+                      clipName = 'idle'; clipSpeed = 0.5;
+                    } else {
+                      clipName = 'celebrate'; clipSpeed = 1.12;
+                    }
+                  } else if (celStyle === 'airplane') {
+                    if (celElapsedSec < 1.70 && celSpdMps > 0.75) {
+                      clipName = 'run'; clipSpeed = Math.max(0.92, Math.min(1.30, celSpdMps / 3.8));
+                    } else {
+                      clipName = 'celebrate'; clipSpeed = 1.10;
+                    }
+                  } else if (celStyle === 'jump_open') {
+                    if (celElapsedSec < 0.45 && celSpdMps > 0.9) {
+                      clipName = 'run'; clipSpeed = 1.12;
+                    } else {
+                      clipName = 'idle'; clipSpeed = 0.6;
+                    }
+                  } else if (celStyle === 'fist_pump' || celStyle === 'thank_sky') {
+                    if (celSpdMps > 1.35) {
+                      clipName = 'run'; clipSpeed = 1.08;
+                    } else {
+                      clipName = 'idle'; clipSpeed = 0.65;
+                    }
+                  } else {
+                    clipName = celSpdMps > 1.35 ? 'run' : 'celebrate';
+                    clipSpeed = 1.12;
+                  }
                 } else {
-                  clipName = 'celebrate';
-                  clipSpeed = 1.12;
+                  // 味方・遠方チームメイト：駆け寄り時は走行、停止後は3パターン（両手celebrate／片手ガッツ／両手広げ）に分散
+                  if (celSpdMps > 3.6) {
+                    clipName = 'sprint';
+                    clipSpeed = Math.max(0.95, Math.min(1.30, celSpdMps / 5.5));
+                  } else if (celSpdMps > 1.35) {
+                    clipName = 'run';
+                    clipSpeed = Math.max(0.88, Math.min(1.28, celSpdMps / 3.8));
+                  } else {
+                    const mateVar = i % 3;
+                    if (mateVar === 0) {
+                      clipName = 'celebrate';
+                      clipSpeed = 1.02 + (i % 4) * 0.06;
+                    } else {
+                      clipName = 'idle';
+                      clipSpeed = 0.75;
+                    }
+                  }
                 }
               } else if (n.isGk && (act === 'dive_l' || act === 'dive_r' || act === 'dive')) {
                 const useLeftDiveG = typeof n._diveGlbLeft === 'boolean' ? n._diveGlbLeft : (act === 'dive_l');
@@ -7967,7 +8042,7 @@ const Stadium3DViewer = (() => {
                 clipName = 'defeat';
                 clipSpeed = 0.85;
               }
-              clipFade = 0.16;
+              clipFade = 0.14;
             } else if (act === '__pre_kick__') {
               // キック前タメ：本キックと同じクリップを先行再生し、ボール離脱瞬間にインパクトへ自然連結させる
               const pkTarget = n.preKickAct || 'kick';
@@ -8186,10 +8261,13 @@ const Stadium3DViewer = (() => {
               }
             }
 
-            // ルート向き＋急旋回時の自然なバンク（全身ボーンのHips回転と喧嘩しない軽微な傾き）
-            const glbBank = (isSpecialActName(act) || isGoalCelebration || match3d.fullTimeHold)
+            // ルート向き＋急旋回時の自然なバンク（飛行機セレブレーション時は左右に翼バンク）
+            let glbBank = (isSpecialActName(act) || isGoalCelebration || match3d.fullTimeHold)
               ? 0
               : Math.max(-0.15, Math.min(0.15, n.tiltZ * 0.55));
+            if (isGoalCelebration && isPrimaryScorer && getNodeCelStyle(n) === 'airplane' && celElapsedSec < 1.70 && (celMoveSpeed * worldToMeters) > 0.75) {
+              glbBank = Math.sin(celElapsedSec * 5.0) * 0.28;
+            }
             n.rig.rotation.set(0, n.yaw, glbBank);
             if (n.bodyRoot) {
               n.bodyRoot.rotation.set(0, 0, 0);
@@ -8203,10 +8281,133 @@ const Stadium3DViewer = (() => {
               n.bones.Head.rotation.y += Math.max(-0.42, Math.min(0.42, (n.headYaw || 0) * 0.65));
               n.bones.Head.rotation.x += Math.max(-0.22, Math.min(0.18, (n.headPitch || 0) * 0.55));
             }
-            // 飛行機セレブレーション時は駆け出し走行中のみ両腕を翼のように広げ、停止後の歓喜ポーズと干渉させない
-            if (isPrimaryScorer && getNodeCelStyle(n) === 'airplane' && (celMoveSpeed * worldToMeters) > 1.35 && n.bones && n.bones.UpperArm_L && n.bones.UpperArm_R) {
-              n.bones.UpperArm_L.rotation.z += 0.65;
-              n.bones.UpperArm_R.rotation.z -= 0.65;
+            // GLB選手 5種ゴールセレブレーション＋味方3種バリエーション（ボーン方向slerpで破綻なく差別化）
+            if (isGoalCelebration && n.bones && n.glbRoot && (isPrimaryScorer || isTeammateCelebrate || isGoalSide)) {
+              const bn = n.bones;
+              const rootG = n.glbRoot;
+              const celSpdNow = celMoveSpeed * worldToMeters;
+              if (isPrimaryScorer) {
+                const st = getNodeCelStyle(n);
+                if (st === 'knee_slide') {
+                  if (celElapsedSec < 0.42) {
+                    // 助走ダッシュ中：両腕を横に広げて勢いづけ
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.90, -0.25, -0.25, 0.65);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.92, -0.15, -0.25, 0.65);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.90, -0.25, -0.25, 0.65);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.92, -0.15, -0.25, 0.65);
+                  } else if (celElapsedSec < 1.75) {
+                    // 本格膝スライディング：両膝を芝につけて反り、両腕を大きく左右へ広げる
+                    const wIn = Math.min(1, (celElapsedSec - 0.42) / 0.14);
+                    const wOut = Math.min(1, (1.75 - celElapsedSec) / 0.18);
+                    const kw = Math.min(wIn, wOut);
+                    if (bn.Hips) {
+                      bn.Hips.position.y = bn.Hips.position.y * (1 - kw) + 0.120 * kw;
+                    }
+                    aimGlbBoneDir(bn.Spine, rootG, 0, 0.94, -0.34, kw * 0.85);
+                    aimGlbBoneDir(bn.Chest, rootG, 0, 0.90, -0.44, kw * 0.90);
+                    aimGlbBoneDir(bn.Head, rootG, 0, 0.86, -0.50, kw * 0.75);
+                    aimGlbBoneDir(bn.Thigh_L, rootG, 0.18, -0.50, 0.84, kw * 0.96);
+                    aimGlbBoneDir(bn.Shin_L, rootG, 0.14, -0.12, -0.98, kw * 0.96);
+                    aimGlbBoneDir(bn.Thigh_R, rootG, -0.18, -0.50, 0.84, kw * 0.96);
+                    aimGlbBoneDir(bn.Shin_R, rootG, -0.14, -0.12, -0.98, kw * 0.96);
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.94, 0.28, -0.20, kw * 0.95);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.90, 0.40, -0.12, kw * 0.95);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.94, 0.28, -0.20, kw * 0.95);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.90, 0.40, -0.12, kw * 0.95);
+                  }
+                } else if (st === 'airplane') {
+                  if (celElapsedSec < 1.70 && celSpdNow > 0.75) {
+                    // 飛行機走り：両腕を真横水平にピンッと広げて滑空
+                    const aw = Math.min(1, celElapsedSec / 0.16) * Math.min(1, (1.70 - celElapsedSec) / 0.22);
+                    aimGlbBoneDir(bn.Chest, rootG, 0, 0.95, 0.30, aw * 0.55);
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.99, 0.10, -0.10, aw * 0.96);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.99, 0.12, -0.12, aw * 0.96);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.99, 0.10, -0.10, aw * 0.96);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.99, 0.12, -0.12, aw * 0.96);
+                  }
+                } else if (st === 'jump_open') {
+                  if (celElapsedSec >= 0.45 && celElapsedSec < 1.00) {
+                    // ジャンプ上昇〜頂点：大きく跳び上がり胸前で両腕を溜める
+                    const jp = (celElapsedSec - 0.45) / 0.55;
+                    glbExtraHopY = Math.max(glbExtraHopY, Math.sin(jp * Math.PI) * 0.20);
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.45, 0.25, 0.85, 0.88);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, -0.35, 0.45, 0.82, 0.88);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.45, 0.25, 0.85, 0.88);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, 0.35, 0.45, 0.82, 0.88);
+                    aimGlbBoneDir(bn.Thigh_L, rootG, 0.22, -0.82, 0.52, 0.65);
+                    aimGlbBoneDir(bn.Thigh_R, rootG, -0.22, -0.82, 0.52, 0.65);
+                  } else if (celElapsedSec >= 1.00) {
+                    // SIUUU着地決めポーズ：両脚を開いて踏ん張り、両腕を斜め下横へバッと開く
+                    const sw = Math.min(1, (celElapsedSec - 1.00) / 0.14);
+                    aimGlbBoneDir(bn.Chest, rootG, 0, 0.94, -0.34, sw * 0.85);
+                    aimGlbBoneDir(bn.Head, rootG, 0, 0.92, -0.38, sw * 0.65);
+                    aimGlbBoneDir(bn.Thigh_L, rootG, 0.34, -0.92, 0.18, sw * 0.88);
+                    aimGlbBoneDir(bn.Shin_L, rootG, 0.28, -0.95, -0.10, sw * 0.88);
+                    aimGlbBoneDir(bn.Thigh_R, rootG, -0.34, -0.92, 0.18, sw * 0.88);
+                    aimGlbBoneDir(bn.Shin_R, rootG, -0.28, -0.95, -0.10, sw * 0.88);
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.88, -0.42, -0.22, sw * 0.96);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.84, -0.50, -0.22, sw * 0.96);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.88, -0.42, -0.22, sw * 0.96);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.84, -0.50, -0.22, sw * 0.96);
+                  }
+                } else if (st === 'fist_pump' && celSpdNow <= 1.35) {
+                  // 片手突き上げガッツポーズ：右腕を天へ高々パンピング＋左腕を肘曲げ引き下ろし＋小ジャンプ
+                  const ph = (ts * 0.011) + i;
+                  const pump = Math.sin(ph);
+                  glbExtraHopY = Math.max(glbExtraHopY, Math.abs(Math.sin(ph * 0.7)) * 0.065);
+                  aimGlbBoneDir(bn.Chest, rootG, 0.08, 0.96, -0.24, 0.75);
+                  aimGlbBoneDir(bn.UpperArm_R, rootG, -0.22, 0.94 + pump * 0.05, 0.16 + pump * 0.18, 0.95);
+                  aimGlbBoneDir(bn.ForeArm_R, rootG, -0.15, 0.97, 0.14 + pump * 0.22, 0.95);
+                  aimGlbBoneDir(bn.UpperArm_L, rootG, 0.52, -0.72 + pump * 0.18, 0.38, 0.90);
+                  aimGlbBoneDir(bn.ForeArm_L, rootG, 0.18, 0.42 - pump * 0.25, 0.88, 0.90);
+                } else if (st === 'thank_sky' && celSpdNow <= 1.35) {
+                  // 天を仰ぐ感謝ポーズ：顔を空へ仰ぎ、両腕をV字に真っ直ぐ高く掲げる
+                  const sway = Math.sin(ts * 0.004) * 0.08;
+                  aimGlbBoneDir(bn.Chest, rootG, sway, 0.93, -0.36, 0.85);
+                  aimGlbBoneDir(bn.Head, rootG, 0, 0.80, -0.60, 0.90);
+                  aimGlbBoneDir(bn.UpperArm_L, rootG, 0.42, 0.89, 0.16, 0.95);
+                  aimGlbBoneDir(bn.ForeArm_L, rootG, 0.36, 0.92, 0.14, 0.95);
+                  aimGlbBoneDir(bn.UpperArm_R, rootG, -0.42, 0.89, 0.16, 0.95);
+                  aimGlbBoneDir(bn.ForeArm_R, rootG, -0.36, 0.92, 0.14, 0.95);
+                }
+              } else if (celSpdNow > 1.35) {
+                // 味方が駆け寄り中：片腕を高く挙げながら走る
+                if ((i % 2) === 0) {
+                  aimGlbBoneDir(bn.UpperArm_R, rootG, -0.32, 0.92, 0.20, 0.85);
+                  aimGlbBoneDir(bn.ForeArm_R, rootG, -0.24, 0.95, 0.18, 0.85);
+                } else {
+                  aimGlbBoneDir(bn.UpperArm_L, rootG, 0.32, 0.92, 0.20, 0.85);
+                  aimGlbBoneDir(bn.ForeArm_L, rootG, 0.24, 0.95, 0.18, 0.85);
+                }
+              } else {
+                // 味方停止後：i % 3 === 0 はモキャップ celebrate、1 は片手ガッツポーズ、2 は両腕広げジャンプ歓喜
+                const mateVar = i % 3;
+                const mph = ts * 0.010 + i * 1.4;
+                if (mateVar === 1) {
+                  const mp = Math.sin(mph);
+                  glbExtraHopY = Math.max(glbExtraHopY, Math.abs(Math.sin(mph * 0.65)) * 0.05);
+                  const useLeftUp = (i % 2) === 1;
+                  if (useLeftUp) {
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.26, 0.94, 0.18 + mp * 0.18, 0.92);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.18, 0.96, 0.16 + mp * 0.20, 0.92);
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.48, -0.78, 0.34, 0.85);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.18, 0.32, 0.92, 0.85);
+                  } else {
+                    aimGlbBoneDir(bn.UpperArm_R, rootG, -0.26, 0.94, 0.18 + mp * 0.18, 0.92);
+                    aimGlbBoneDir(bn.ForeArm_R, rootG, -0.18, 0.96, 0.16 + mp * 0.20, 0.92);
+                    aimGlbBoneDir(bn.UpperArm_L, rootG, 0.48, -0.78, 0.34, 0.85);
+                    aimGlbBoneDir(bn.ForeArm_L, rootG, 0.18, 0.32, 0.92, 0.85);
+                  }
+                } else if (mateVar === 2) {
+                  const mw = Math.sin(mph * 0.85) * 0.14;
+                  glbExtraHopY = Math.max(glbExtraHopY, Math.abs(Math.sin(mph * 0.7)) * 0.055);
+                  aimGlbBoneDir(bn.Chest, rootG, 0, 0.95, -0.28, 0.75);
+                  aimGlbBoneDir(bn.UpperArm_L, rootG, 0.84, 0.48 + mw, -0.12, 0.92);
+                  aimGlbBoneDir(bn.ForeArm_L, rootG, 0.78, 0.58 + mw, -0.08, 0.92);
+                  aimGlbBoneDir(bn.UpperArm_R, rootG, -0.84, 0.48 + mw, -0.12, 0.92);
+                  aimGlbBoneDir(bn.ForeArm_R, rootG, -0.78, 0.58 + mw, -0.08, 0.92);
+                }
+              }
             }
             n.curLatOff = 0;
             n.curHopY = glbExtraHopY;
