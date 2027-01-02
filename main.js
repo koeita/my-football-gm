@@ -37406,7 +37406,8 @@ function initGame() {
       const clubIdentityOverlayTop = document.getElementById('club-identity-modal');
       const globalClubEditorTop = document.getElementById('global-club-editor-modal');
       if (playerEditorOverlayTop && !playerEditorOverlayTop.classList.contains('hidden')) {
-        if (typeof closePlayerEditorModal === 'function') closePlayerEditorModal();
+        if (typeof requestClosePlayerEditorModal === 'function') requestClosePlayerEditorModal();
+        else if (typeof closePlayerEditorModal === 'function') closePlayerEditorModal();
         return;
       }
       if (shopOverlayTop && !shopOverlayTop.classList.contains('hidden')) {
@@ -37416,7 +37417,8 @@ function initGame() {
         return;
       }
       if (clubIdentityOverlayTop && !clubIdentityOverlayTop.classList.contains('hidden')) {
-        if (typeof closeClubIdentityModal === 'function') closeClubIdentityModal();
+        if (typeof requestCloseClubIdentityModal === 'function') requestCloseClubIdentityModal();
+        else if (typeof closeClubIdentityModal === 'function') closeClubIdentityModal();
         return;
       }
       if (globalClubEditorTop && !globalClubEditorTop.classList.contains('hidden')) {
@@ -64612,15 +64614,62 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
   return true;
 }
 
+let _clubIdentityInitialSnapshot = '';
+let _clubIdentityCloseConfirming = false;
+
+function serializeClubIdentityDraft(draft) {
+  if (!draft) return '';
+  return JSON.stringify({
+    clubName: String(draft.clubName || ''),
+    displayShortName: String(draft.displayShortName || ''),
+    emblem: draft.emblem || {},
+    kit: draft.kit || {}
+  });
+}
+
+function isClubIdentityDirty() {
+  if (!_clubIdentityDraft || typeof isClubIdentityEditablePeriod !== 'function') return false;
+  if (!isClubIdentityEditablePeriod()) return false;
+  return serializeClubIdentityDraft(_clubIdentityDraft) !== _clubIdentityInitialSnapshot;
+}
+
+async function requestCloseClubIdentityModal() {
+  const modal = document.getElementById('club-identity-modal');
+  if (!modal || modal.classList.contains('hidden')) return true;
+  if (isClubIdentityDirty()) {
+    if (_clubIdentityCloseConfirming) return false;
+    _clubIdentityCloseConfirming = true;
+    try {
+      const ok = (typeof showAppConfirm === 'function')
+        ? await showAppConfirm('変更内容が保存されていません。破棄して閉じますか？', {
+            okText: '破棄して閉じる',
+            cancelText: '編集を続ける',
+            danger: true
+          })
+        : true;
+      if (!ok) return false;
+    } finally {
+      _clubIdentityCloseConfirming = false;
+    }
+  }
+  closeClubIdentityModal();
+  return true;
+}
+
 function closeClubIdentityModal() {
   const modal = document.getElementById('club-identity-modal');
   if (!modal) return;
   const wasOpen = !modal.classList.contains('hidden');
   const fromGlobalEditor = modal.dataset.openedFromGlobalEditor === '1';
   modal.classList.add('hidden');
-  modal.classList.remove('is-modal-stacked-top');
+  modal.classList.remove('is-modal-stacked-top', 'is-push-dragging', 'is-push-closing', 'is-push-settling');
   delete modal.dataset.openedFromGlobalEditor;
   _clubIdentityMode = 'save';
+  _clubIdentityInitialSnapshot = '';
+  const card = modal.querySelector('.modal-card');
+  if (card) { card.style.transform = ''; card.style.transition = ''; }
+  modal.style.backgroundColor = '';
+  modal.style.transition = '';
 
   if (fromGlobalEditor) {
     const gceModal = document.getElementById('global-club-editor-modal');
@@ -64918,11 +64967,19 @@ function renderClubIdentityModal() {
     saveBtn.classList.toggle('hidden', !editable);
   }
   const clearGlobalBtn = modal.querySelector('#btn-identity-clear-global-override');
+  const hasGlobalOv = _clubIdentityMode === 'global'
+    && typeof getGlobalClubOverride === 'function'
+    && Boolean(getGlobalClubOverride(club.id));
   if (clearGlobalBtn) {
-    const hasGlobalOv = _clubIdentityMode === 'global'
-      && typeof getGlobalClubOverride === 'function'
-      && Boolean(getGlobalClubOverride(club.id));
     clearGlobalBtn.classList.toggle('hidden', !hasGlobalOv);
+  }
+  const footerEl = modal.querySelector('.club-identity-modal-footer');
+  if (footerEl) {
+    footerEl.classList.toggle('hidden', !editable && !hasGlobalOv);
+  }
+  const cancelBtn = modal.querySelector('#btn-cancel-club-identity');
+  if (cancelBtn) {
+    cancelBtn.classList.toggle('hidden', !editable);
   }
   const footHint = modal.querySelector('#club-identity-footer-hint');
   if (footHint) {
@@ -64949,11 +65006,11 @@ function bindClubIdentityModalEvents() {
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) {
-      closeClubIdentityModal();
+      requestCloseClubIdentityModal();
       return;
     }
-    if (e.target.closest('#btn-close-club-identity-modal')) {
-      closeClubIdentityModal();
+    if (e.target.closest('#btn-close-club-identity-modal') || e.target.closest('#btn-cancel-club-identity')) {
+      requestCloseClubIdentityModal();
       return;
     }
     const previewTap = e.target.closest('#club-identity-preview-main');
@@ -65223,7 +65280,9 @@ function bindClubIdentityModalEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-      closeClubIdentityModal();
+      const appDialog = document.getElementById('app-dialog-modal');
+      if (appDialog && !appDialog.classList.contains('hidden')) return;
+      requestCloseClubIdentityModal();
     }
   });
 }
@@ -65249,8 +65308,9 @@ function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = nu
 
   bindClubIdentityModalEvents();
   _clubIdentityDraft = createClubIdentityDraft(club, initialSubtab);
+  _clubIdentityInitialSnapshot = serializeClubIdentityDraft(_clubIdentityDraft);
   renderClubIdentityModal();
-  modal.classList.remove('hidden');
+  modal.classList.remove('hidden', 'is-modal-nav-silent');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
@@ -69411,10 +69471,60 @@ function maybeTriggerRandomGmEvent() {
 // ==========================================================================
 // オーナーズ拡張パック：自クラブ＆ユース選手の名前・顔編集モーダル ＆ ストア設定連携
 // ==========================================================================
+let _playerEditorInitialSnapshot = '';
+let _playerEditorCurrentDraft = null;
+let _playerEditorCloseConfirming = false;
+
+function serializePlayerEditorDraft(draft) {
+  if (!draft) return '';
+  return JSON.stringify({
+    name: String(draft.name || '').trim(),
+    fullName: String(draft.fullName || '').trim(),
+    avatarData: draft.avatarData || {}
+  });
+}
+
+function isPlayerEditorDirty() {
+  if (!_playerEditorCurrentDraft) return false;
+  return serializePlayerEditorDraft(_playerEditorCurrentDraft) !== _playerEditorInitialSnapshot;
+}
+
+async function requestClosePlayerEditorModal() {
+  const modal = document.getElementById('player-editor-modal');
+  if (!modal || modal.classList.contains('hidden')) return true;
+  if (isPlayerEditorDirty()) {
+    if (_playerEditorCloseConfirming) return false;
+    _playerEditorCloseConfirming = true;
+    try {
+      const ok = (typeof showAppConfirm === 'function')
+        ? await showAppConfirm('変更内容が保存されていません。破棄して閉じますか？', {
+            okText: '破棄して閉じる',
+            cancelText: '編集を続ける',
+            danger: true
+          })
+        : true;
+      if (!ok) return false;
+    } finally {
+      _playerEditorCloseConfirming = false;
+    }
+  }
+  closePlayerEditorModal();
+  return true;
+}
+
 function closePlayerEditorModal() {
   const modal = document.getElementById('player-editor-modal');
   const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
-  if (modal) modal.classList.add('hidden');
+  _playerEditorCurrentDraft = null;
+  _playerEditorInitialSnapshot = '';
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('is-push-dragging', 'is-push-closing', 'is-push-settling');
+    const card = modal.querySelector('.modal-card');
+    if (card) { card.style.transform = ''; card.style.transition = ''; }
+    modal.style.backgroundColor = '';
+    modal.style.transition = '';
+  }
   if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
@@ -69440,6 +69550,8 @@ function openPlayerEditorModal(playerId) {
     fullName: target.fullName || target.name || '',
     avatarData: Object.assign({}, target.avatarData || {})
   };
+  _playerEditorCurrentDraft = draft;
+  _playerEditorInitialSnapshot = serializePlayerEditorDraft(draft);
 
   let modal = document.getElementById('player-editor-modal');
   if (!modal) {
@@ -69460,14 +69572,17 @@ function openPlayerEditorModal(playerId) {
         <div class="club-identity-hero-wrap player-editor-hero-wrap" id="player-editor-hero-wrap"></div>
         <div class="player-editor-body" id="player-editor-body"></div>
         <div class="player-editor-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-player-editor">キャンセル</button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-player-editor-save">確定して保存</button>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
-    modal.querySelector('#btn-close-player-editor').addEventListener('click', closePlayerEditorModal);
+    modal.querySelector('#btn-close-player-editor').addEventListener('click', () => requestClosePlayerEditorModal());
+    const cancelBtn = modal.querySelector('#btn-cancel-player-editor');
+    if (cancelBtn) cancelBtn.addEventListener('click', () => requestClosePlayerEditorModal());
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) closePlayerEditorModal();
+      if (e.target === modal) requestClosePlayerEditorModal();
     });
   }
 
@@ -70211,8 +70326,254 @@ if (typeof window !== 'undefined') {
   window.enhanceUiSelectPickers = enhanceUiSelectPickers;
 }
 
+// ==========================================================================
+// 全画面プッシュ遷移モーダル（左端エッジ / ヘッダー右スワイプで閉じる）
+// ==========================================================================
+const MOBILE_PUSH_FULLSCREEN_MODAL_IDS = new Set([
+  'club-identity-modal',
+  'player-editor-modal',
+  'global-club-editor-modal',
+  'trophy-room-modal',
+  'records-modal-overlay',
+]);
+
+const PUSH_FULLSCREEN_HEADER_SELECTOR = [
+  '.info-popup-header',
+  '.profile-modal-header',
+  '.club-identity-modal-header',
+  '.global-club-editor-header',
+].join(', ');
+
+function clearPushFullscreenInlineState(overlay, card) {
+  if (overlay) {
+    overlay.classList.remove('is-push-dragging', 'is-push-closing', 'is-push-settling');
+    overlay.style.backgroundColor = '';
+    overlay.style.transition = '';
+    if (overlay._pushCloseTimer) {
+      clearTimeout(overlay._pushCloseTimer);
+      overlay._pushCloseTimer = null;
+    }
+  }
+  if (card) {
+    card.style.transform = '';
+    card.style.transition = '';
+  }
+}
+
+function isPushFullscreenDirty(overlay) {
+  if (!overlay) return false;
+  if (overlay.id === 'club-identity-modal') return typeof isClubIdentityDirty === 'function' && isClubIdentityDirty();
+  if (overlay.id === 'player-editor-modal') return typeof isPlayerEditorDirty === 'function' && isPlayerEditorDirty();
+  return false;
+}
+
+function performDirectPushFullscreenClose(overlay) {
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  if (overlay.id === 'club-identity-modal') {
+    closeClubIdentityModal();
+    return;
+  }
+  if (overlay.id === 'player-editor-modal') {
+    closePlayerEditorModal();
+    return;
+  }
+  if (overlay.id === 'global-club-editor-modal' && typeof closeGlobalClubEditorModal === 'function') {
+    closeGlobalClubEditorModal();
+    return;
+  }
+  const closeBtn = overlay.querySelector('.btn-modal-close:not(.hidden):not(:disabled)');
+  if (closeBtn) {
+    closeBtn.click();
+    return;
+  }
+  overlay.classList.add('hidden');
+  if (typeof setBodyModalLock === 'function') {
+    const remaining = document.querySelectorAll('.modal-overlay:not(.hidden)');
+    if (remaining.length === 0) setBodyModalLock(false);
+  }
+}
+
+function animatePushFullscreenClose(overlay, card) {
+  if (!overlay || !card) return;
+  overlay.classList.remove('is-push-dragging', 'is-push-settling');
+  overlay.classList.add('is-push-closing');
+  card.style.transition = 'transform 0.19s cubic-bezier(0.22, 1, 0.36, 1)';
+  card.style.transform = 'translateX(100%)';
+  overlay.style.transition = 'background-color 0.19s ease-out';
+  overlay.style.backgroundColor = 'rgba(20, 23, 27, 0)';
+  if (overlay._pushCloseTimer) clearTimeout(overlay._pushCloseTimer);
+  overlay._pushCloseTimer = setTimeout(() => {
+    overlay._pushCloseTimer = null;
+    clearPushFullscreenInlineState(overlay, card);
+    performDirectPushFullscreenClose(overlay);
+  }, 195);
+}
+
+function initMobilePushFullscreenGestures() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (typeof document.addEventListener !== 'function') return;
+  if (window._mobilePushFullscreenGesturesBound) return;
+  window._mobilePushFullscreenGesturesBound = true;
+
+  let activeOverlay = null;
+  let activeCard = null;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let lastDx = 0;
+  let isTracking = false;
+  let isDragging = false;
+  let ignoreClickUntil = 0;
+
+  function findTopPushOverlay() {
+    if (window.innerWidth > 768) return null;
+    const appDialog = document.getElementById('app-dialog-modal');
+    if (appDialog && !appDialog.classList.contains('hidden')) return null;
+    const pickerSheet = document.querySelector('.ui-select-sheet-overlay:not(.hidden)');
+    if (pickerSheet) return null;
+
+    let best = null;
+    let bestZ = -1;
+    MOBILE_PUSH_FULLSCREEN_MODAL_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.classList.contains('hidden') || el.classList.contains('is-modal-behind') || el.classList.contains('is-push-closing')) return;
+      const z = parseInt(window.getComputedStyle(el).zIndex, 10) || 0;
+      if (z >= bestZ) {
+        bestZ = z;
+        best = el;
+      }
+    });
+    return best;
+  }
+
+  function resetTracking() {
+    isTracking = false;
+    isDragging = false;
+    activeOverlay = null;
+    activeCard = null;
+    lastDx = 0;
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    const overlay = findTopPushOverlay();
+    if (!overlay) return;
+    const card = overlay.querySelector(':scope > .modal-card');
+    if (!card) return;
+
+    const t = e.touches[0];
+    const inLeftEdge = t.clientX <= 42;
+    const inHeader = Boolean(e.target && e.target.closest && e.target.closest(PUSH_FULLSCREEN_HEADER_SELECTOR));
+    if (!inLeftEdge && !inHeader) return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+
+    activeOverlay = overlay;
+    activeCard = card;
+    startX = t.clientX;
+    startY = t.clientY;
+    startTime = Date.now();
+    lastDx = 0;
+    isTracking = true;
+    isDragging = false;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isTracking || !activeOverlay || !activeCard || !e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+
+    if (!isDragging) {
+      if (dx < -8 || Math.abs(dy) > Math.max(14, Math.abs(dx) * 0.85)) {
+        resetTracking();
+        return;
+      }
+      if (dx > 10 && dx > Math.abs(dy) * 1.25) {
+        isDragging = true;
+        activeOverlay.classList.remove('is-push-settling');
+        activeOverlay.classList.add('is-push-dragging');
+        activeCard.style.transition = 'none';
+        activeOverlay.style.transition = 'none';
+      } else {
+        return;
+      }
+    }
+
+    const clampedDx = Math.max(0, dx);
+    lastDx = clampedDx;
+    const vw = Math.max(window.innerWidth || 375, 1);
+    const ratio = Math.min(1, clampedDx / vw);
+    activeCard.style.transform = `translateX(${clampedDx}px)`;
+    activeOverlay.style.backgroundColor = `rgba(20, 23, 27, ${(1 - ratio * 0.72).toFixed(3)})`;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  const handleTouchEnd = () => {
+    if (!isTracking) return;
+    const overlay = activeOverlay;
+    const card = activeCard;
+    const wasDragging = isDragging;
+    const dx = lastDx;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = dx / elapsed;
+    resetTracking();
+
+    if (!wasDragging || !overlay || !card) return;
+    ignoreClickUntil = Date.now() + 260;
+
+    const cardWidth = card.getBoundingClientRect().width || window.innerWidth || 375;
+    const shouldClose = dx >= cardWidth * 0.28 || (dx >= 48 && velocity >= 0.45);
+
+    const springBack = () => {
+      overlay.classList.remove('is-push-dragging');
+      overlay.classList.add('is-push-settling');
+      card.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+      card.style.transform = 'translateX(0)';
+      overlay.style.transition = 'background-color 0.2s ease';
+      overlay.style.backgroundColor = '';
+      setTimeout(() => {
+        clearPushFullscreenInlineState(overlay, card);
+      }, 210);
+    };
+
+    if (!shouldClose) {
+      springBack();
+      return;
+    }
+
+    if (isPushFullscreenDirty(overlay)) {
+      springBack();
+      (async () => {
+        const ok = (typeof showAppConfirm === 'function')
+          ? await showAppConfirm('変更内容が保存されていません。破棄して閉じますか？', {
+              okText: '破棄して閉じる',
+              cancelText: '編集を続ける',
+              danger: true
+            })
+          : true;
+        if (ok && !overlay.classList.contains('hidden')) {
+          animatePushFullscreenClose(overlay, card);
+        }
+      })();
+      return;
+    }
+
+    animatePushFullscreenClose(overlay, card);
+  };
+
+  document.addEventListener('touchend', handleTouchEnd, { passive: true });
+  document.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+  document.addEventListener('click', (e) => {
+    if (Date.now() < ignoreClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+}
+
 if (typeof document !== 'undefined') {
   initUiSegDelegation();
+  initMobilePushFullscreenGestures();
   if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', () => {
       enhanceUiSelectPickers(document);

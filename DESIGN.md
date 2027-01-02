@@ -114,7 +114,7 @@
    | :--- | :--- | :--- | :--- |
    | **ボトムシート**（下端 `20px 20px 0 0`） | 一覧や通常画面の文脈を保ったままサッと覗く・選ぶ補助シート | あり（`MOBILE_BOTTOM_SHEET_MODAL_IDS`） | 選手プロフィール、クラブ詳細、過去試合サマリー、対戦プレビュー、日付スキップ、期間レポート、移籍／契約交渉、買取・逆提示オファー、GM起用提案、監督・コーチ・秘書選任、スポンサー・興行設定、背番号変更、一括契約更新、GM求人市場、情報ポップアップ、ストア |
    | **中央モーダル**（中央フロート `18px` ＋背面ブラー） | 進行を一時停止して操作する・誤スワイプを防ぎたい確認／決断／ポーズ | なし | **メニュー（`#settings-modal-overlay`、ホーム・試合中共通／試合中はポーズメニュー化・固定高さ）**、初期スタッフ選任（`#initial-staff-setup-modal`）、確認ダイアログ（`#app-dialog-modal` / `#skip-confirm-modal`）、解任・再就職（`#board-crisis-modal`）、GM移籍オファー（`#gm-job-offer-modal`）、トロフィー単体詳細（`#trophy-detail-modal`）、会話・報告モーダル（`#gm-modal-overlay`） |
-   | **全画面**（`fixed inset: 0` 密着 / 角丸なし / 上部 `safe-area-inset-top` 確保） | 背面の文脈が不要な別モード・重い編集作業・集中閲覧 | なし | 試合観戦＆試合後サマリー（`#match-event-modal`）、作戦最終確認（`#match-precheck-modal`）、全クラブ編集・クラブ意匠編集・選手編集（`#global-club-editor-modal` / `#club-identity-modal` / `#player-editor-modal`）、シーズン総括ハブ（`#season-summary-hub-modal`）、トロフィールーム（`#trophy-room-modal`）、クラブ殿堂・実績（`#records-modal-overlay`）、記者会見・シネマティック系 |
+   | **全画面**（`fixed inset: 0` 密着 / 角丸なし / 上部 `safe-area-inset-top` 確保） | 背面の文脈が不要な別モード・重い編集作業・集中閲覧 | 編集・閲覧5画面のみ**右スライドイン＋左端/ヘッダー右スワイプ閉じ**（`MOBILE_PUSH_FULLSCREEN_MODAL_IDS`、未保存変更時は確認表示）。進行フロー3画面は誤閉じ防止のためなし | 右スワイプ対応：全クラブ編集・クラブ意匠編集・選手編集・トロフィールーム・クラブ殿堂実績（`#global-club-editor-modal` / `#club-identity-modal` / `#player-editor-modal` / `#trophy-room-modal` / `#records-modal-overlay`）／スワイプなし：試合観戦＆サマリー（`#match-event-modal`）、作戦最終確認（`#match-precheck-modal`）、シーズン総括ハブ（`#season-summary-hub-modal`）、記者会見・シネマティック系 |
 
 ---
 

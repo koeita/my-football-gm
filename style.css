@@ -58018,3 +58018,64 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   font-weight: 800 !important;
   border: none !important;
 }
+
+/* ==========================================================================
+   全画面プッシュ遷移（右スライドイン ＋ 左端/ヘッダー右スワイプ閉じ）
+   対象: #club-identity-modal / #player-editor-modal / #global-club-editor-modal /
+         #trophy-room-modal / #records-modal-overlay
+   ========================================================================== */
+@keyframes fullscreenPushIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* 編集フッターの左端キャンセルボタン整列 */
+.club-identity-modal-footer #btn-cancel-club-identity,
+.player-editor-footer #btn-cancel-player-editor {
+  margin-right: auto;
+}
+
+.club-identity-modal-footer.hidden {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  body #global-club-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
+  body #club-identity-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
+  body #player-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
+  body #trophy-room-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
+  body #records-modal-overlay.modal-overlay:not(.is-modal-nav-silent) > .modal-card {
+    animation: fullscreenPushIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform;
+  }
+
+  body #global-club-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #club-identity-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #player-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #trophy-room-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #records-modal-overlay.modal-overlay.is-modal-nav-silent > .modal-card,
+  body .modal-overlay.is-push-dragging > .modal-card,
+  body .modal-overlay.is-push-closing > .modal-card,
+  body .modal-overlay.is-push-settling > .modal-card {
+    animation: none !important;
+  }
+
+  body .modal-overlay.is-push-dragging > .modal-card,
+  body .modal-overlay.is-push-closing > .modal-card {
+    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.48) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body #global-club-editor-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay > .modal-card,
+  body #player-editor-modal.modal-overlay > .modal-card,
+  body #trophy-room-modal.modal-overlay > .modal-card,
+  body #records-modal-overlay.modal-overlay > .modal-card {
+    animation: none !important;
+  }
+}
