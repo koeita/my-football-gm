@@ -913,6 +913,27 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'club_identity_confirmed': {
+        const clubName = ctx.clubName || '当クラブ';
+        const shortCode = ctx.shortCode || 'FC';
+        const seasonText = ctx.seasonText || '今季';
+        const jsonHit = tryPickJsonPages('club_identity_confirmed', { clubName, shortCode, seasonText }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、${seasonText}の${clubName}のエンブレムとユニフォームが決まりましたね！すごくカッコいい仕上がりです！なお、リーグ開幕まではいつでも変更できますので、気分を変えたくなったらまた調整しましょうね！`
+            ],
+            calm: [
+              `${seasonText}の${clubName}のエンブレムおよびユニフォームを登録しました。なお、リーグ開幕戦の前日までは再変更が可能です。調整が必要な場合は開幕前にお済ませください。`
+            ],
+            polite: [
+              `GM、${seasonText}の${clubName}のエンブレムおよびユニフォームをご確定いただきありがとうございます。なお、リーグ開幕戦の前日まではいつでもデザインを変更いただけますので、気になる点があればお気軽に調整くださいませ。`
+            ]
+          })
+        };
+      }
+
  case 'manager_contract_expired': {
  const mgrName = ctx.mgrName || '現監督';
  const formation = ctx.formation || '4-3-3';

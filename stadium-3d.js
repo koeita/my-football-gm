@@ -8926,7 +8926,7 @@ const Stadium3DViewer = (() => {
         }
       }
       match3d.ballIsGoalShot = Boolean(b.isGoal);
-      match3d.ballTargetYOffset = b.isGoal ? 0.30 : 0.095;
+      match3d.ballTargetYOffset = b.isGoal ? 0.30 : (immediate ? 0.044 : 0.095);
       const fromW = (typeof b.fromX === 'number' && typeof b.fromY === 'number')
         ? pitchPctToWorld(b.fromX, b.fromY)
         : { x: match3d.ballCurX, z: match3d.ballCurZ };
@@ -12104,6 +12104,13 @@ const Stadium3DViewer = (() => {
     const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.044;
     let baseYOff = 0.044 + (endYOff - 0.044) * easeT;
     let arcY = Math.sin(t * Math.PI) * (match3d.ballIsGoalShot ? Math.min(match3d.ballArcHeight, 0.38) : match3d.ballArcHeight);
+    if (match3d.prematchIntro && match3d.prematchIntro.active) {
+      // 試合前演出中はボールをセンタースポットの芝上へぴったり接地固定する
+      bx = 0;
+      bz = 0;
+      baseYOff = 0.044;
+      arcY = 0;
+    }
 
     const rotAxisNs = match3d._ballRotAxis || (match3d._ballRotAxis = new THREE.Vector3());
     const rotQuatNs = match3d._ballRotQuat || (match3d._ballRotQuat = new THREE.Quaternion());

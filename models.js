@@ -8889,7 +8889,7 @@ function advanceScoutingProgressDaily() {
             },
             {
               label: '閉じる',
-              className: 'btn btn-secondary',
+              className: 'btn btn-ghost',
               onClick: () => { if (typeof renderAll === 'function') renderAll(); }
             }
           ]
@@ -8904,7 +8904,7 @@ function advanceScoutingProgressDaily() {
             },
             {
               label: '閉じる',
-              className: 'btn btn-secondary',
+              className: 'btn btn-ghost',
               onClick: () => { if (typeof renderAll === 'function') renderAll(); }
             }
           ]
@@ -9512,7 +9512,7 @@ function advanceYouthScoutingDaily() {
               },
               {
                 label: '後で確認する',
-                className: 'btn btn-secondary',
+                className: 'btn btn-ghost',
                 onClick: () => { if (typeof renderAll === 'function') renderAll(); }
               }
             ]
