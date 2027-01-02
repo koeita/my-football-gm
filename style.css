@@ -60138,7 +60138,11 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   opacity: 0.7;
 }
 
-/* 単体ボタン（例：「監督・指導陣を招聘する」「確認して閉じる」）は中央揃えで締まり良く */
+/* 主CTAボタンおよび単体ボタンは中央揃えで締まり良く */
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-primary,
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-accent,
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-primary,
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-accent,
 .gm-secretary-modal-card .modal-actions:not(.is-single-prompt) button:only-of-type:not(.gm-vn-next-prompt-btn),
 .gm-vn-sticky-footer.is-card-attached .modal-actions button:only-of-type:not(.gm-vn-next-prompt-btn) {
   justify-content: center !important;
@@ -60147,12 +60151,51 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 /* 会話ボタンの押下フィードバック（ホバー位置ズレなし、タップ時のみ心地よく沈む） */
-.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) button:not(.gm-vn-next-prompt-btn):active:not(:disabled),
-.gm-vn-sticky-footer.is-card-attached .modal-actions button:not(.gm-vn-next-prompt-btn):active:not(:disabled) {
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) button:not(.gm-vn-next-prompt-btn):not(.btn-ghost):active:not(:disabled),
+.gm-vn-sticky-footer.is-card-attached .modal-actions button:not(.gm-vn-next-prompt-btn):not(.btn-ghost):active:not(:disabled) {
   transform: translateY(1px) scale(0.992) !important;
   box-shadow:
     inset 0 2px 3px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+/* 保留・閉じる・キャンセル（.btn-ghost）：囲いなし・左バーなし・シェブロンなしの中央揃えテキスト */
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-ghost,
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-ghost {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+  min-height: 40px !important;
+  padding: 9px 16px !important;
+  justify-content: center !important;
+  text-align: center !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+}
+
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-ghost::before,
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-ghost::before,
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-ghost::after,
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-ghost::after {
+  content: none !important;
+  display: none !important;
+}
+
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-ghost:hover:not(:disabled),
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e2e8f0 !important;
+}
+
+.gm-secretary-modal-card .modal-actions:not(.is-single-prompt) .btn-ghost:active:not(:disabled),
+.gm-vn-sticky-footer.is-card-attached .modal-actions .btn-ghost:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #f0f3f6 !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

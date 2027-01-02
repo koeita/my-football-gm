@@ -84,7 +84,7 @@ function checkAndShowManagerTrustCrisis() {
       },
       {
         label: `双方合意で契約解除（違約金${getCurrencySymbol()}0で退任）`,
-        className: 'btn btn-secondary',
+        className: 'btn btn-danger',
         onClick: () => {
           const oldName = mgr.name;
           if (Array.isArray(gameState.freeManagers)) {
@@ -1770,7 +1770,7 @@ function openManagerRenewalDecisionModal(opts = {}) {
       },
       {
         label: `新監督へ交代する（違約金${getCurrencySymbol()}0）`,
-        className: 'btn btn-secondary',
+        className: 'btn btn-danger',
         onClick: () => {
           if (typeof openManagerHireModal === 'function') openManagerHireModal();
         }
@@ -1883,14 +1883,14 @@ function openCoachRenewalDecisionModal(opts = {}) {
       },
       {
         label: '更新せず退任させる',
-        className: 'btn btn-secondary',
+        className: 'btn btn-danger',
         onClick: () => {
           releaseExpiredCoach(target.category, target.slotIndex, { chainNextExpired: true });
         }
       },
       {
         label: `新コーチと交代する（違約金${getCurrencySymbol()}0）`,
-        className: 'btn btn-secondary',
+        className: 'btn btn-danger',
         onClick: () => {
           if (typeof openCoachHireModal === 'function') openCoachHireModal(target.category, target.slotIndex);
         }
@@ -1958,11 +1958,12 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     const hasSponsor = items.some(it => it.key === 'sponsor');
     const hasCommercial = items.some(it => it.key === 'commercial');
     const hasIdentity = items.some(it => it.key === 'identity');
+    const reqBtnCls = items.length === 1 ? 'btn btn-primary' : 'btn btn-secondary';
     const actions = [];
     if (hasSponsor) {
       actions.push({
         label: 'スポンサー契約を設定する',
-        className: 'btn btn-primary',
+        className: reqBtnCls,
         onClick: () => {
           if (pClub && typeof openSponsorSelectionModal === 'function') {
             openSponsorSelectionModal(pClub);
@@ -1973,7 +1974,7 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     if (hasCommercial) {
       actions.push({
         label: '興行計画を設定する',
-        className: hasSponsor ? 'btn btn-secondary' : 'btn btn-primary',
+        className: reqBtnCls,
         onClick: () => {
           if (typeof openCommercialSetupModal === 'function') {
             openCommercialSetupModal();
@@ -1987,7 +1988,7 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     if (hasIdentity) {
       actions.push({
         label: 'エンブレム・ユニフォームを設定する',
-        className: (hasSponsor || hasCommercial) ? 'btn btn-secondary' : 'btn btn-primary',
+        className: reqBtnCls,
         onClick: () => {
           if (typeof openClubIdentityModal === 'function') {
             openClubIdentityModal('emblem');
@@ -4934,21 +4935,21 @@ function openMegaOfferModal() {
     actions: [
       {
         label: `承諾して売却 (+${formatMoney(offer.offerAmount)})`,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           acceptPendingMegaOffer({ showReply: true });
         }
       },
       {
         label: '拒否して残留させる',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           rejectPendingMegaOffer({ showReply: true });
         }
       },
       {
         label: '保留して閉じる',
-        className: 'btn btn-secondary',
+        className: 'btn btn-ghost',
         onClick: () => {
           renderAll();
         }
@@ -10399,7 +10400,7 @@ function openRecallLoanOutModal(playerId, opts = {}) {
         },
         {
           label: 'キャンセル',
-          className: 'btn btn-secondary',
+          className: 'btn btn-ghost',
           onClick: () => {
             if (typeof opts.onDone === 'function') opts.onDone(false);
           }
@@ -10551,10 +10552,11 @@ function openExerciseLoanBuyOptionModal(playerId, opts = {}) {
   `;
 
   const actions = [];
+  const hasTwoBuyOptActions = Boolean(check.canAfford);
   if (check.canAfford) {
     actions.push({
       label: `買取OPを行使する（${formatMoney(fee)}）`,
-      className: 'btn btn-primary',
+      className: opts.isSeasonEnd ? 'btn btn-secondary' : 'btn btn-primary',
       onClick: () => {
         const ok = applyLoanBuyOptionExercise(player, club, { isSeasonEnd: Boolean(opts.isSeasonEnd) });
         if (typeof opts.onDone === 'function') opts.onDone(ok ? 'exercised' : 'cancelled');
@@ -10563,7 +10565,7 @@ function openExerciseLoanBuyOptionModal(playerId, opts = {}) {
   }
   actions.push({
     label: opts.isSeasonEnd ? '行使せず所属元へ返却する' : 'あとで判断する',
-    className: opts.isSeasonEnd ? 'btn btn-primary' : 'btn btn-secondary',
+    className: hasTwoBuyOptActions ? (opts.isSeasonEnd ? 'btn btn-secondary' : 'btn btn-ghost') : 'btn btn-primary',
     onClick: () => {
       if (opts.isSeasonEnd) {
         player._buyOptionDeclinedSeason = gameState.season || 1;
@@ -13433,7 +13435,7 @@ function showOutgoingOffersSecretarySummaryModal(respondedItems) {
       },
       {
         label: '承知した',
-        className: 'btn btn-secondary',
+        className: 'btn btn-ghost',
         onClick: () => { if (typeof renderAll === 'function') renderAll(); }
       }
     ]
@@ -14880,7 +14882,7 @@ function showCombinedOffersSecretarySummaryModal(incomingEvents, outgoingItems) 
     actions: [
       {
         label: '受信オファーを確認',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           if (typeof switchTab === 'function') switchTab('market');
           if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
@@ -14890,7 +14892,7 @@ function showCombinedOffersSecretarySummaryModal(incomingEvents, outgoingItems) 
       },
       {
         label: '送信オファーを確認',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           if (typeof switchTab === 'function') switchTab('market');
           if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
@@ -14900,7 +14902,7 @@ function showCombinedOffersSecretarySummaryModal(incomingEvents, outgoingItems) 
       },
       {
         label: '承知した',
-        className: 'btn btn-secondary',
+        className: 'btn btn-ghost',
         onClick: () => { if (typeof renderAll === 'function') renderAll(); }
       }
     ]
@@ -14927,7 +14929,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
   };
   const ackAction = {
     label: '承知した',
-    className: 'btn btn-secondary',
+    className: 'btn btn-ghost',
     onClick: () => { if (typeof renderAll === 'function') renderAll(); }
   };
 
@@ -16828,7 +16830,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
     },
     {
       label: declineLabel,
-      className: 'btn btn-secondary',
+      className: isGraduation ? 'btn btn-danger' : 'btn btn-secondary',
       onClick: () => {
         if (isGraduation) {
           releaseYouthToFreeMarket(playerClub, youth, { reason: 'ユース卒業退団' });
@@ -47586,22 +47588,22 @@ function openLineupConsultationModal(consultation) {
         actions: [
           {
             label: consultation.acceptLabel || `${club.manager.name}監督を支持`,
-            className: 'btn btn-primary',
+            className: 'btn btn-secondary',
             onClick: () => resolveLineupConsultationDecision(consultation, 'accept')
           },
           {
             label: consultation.coachAcceptLabel || `${coachObj.name}コーチ案を採用`,
-            className: 'btn btn-primary',
+            className: 'btn btn-secondary',
             onClick: () => resolveLineupConsultationDecision(consultation, 'coach')
           },
           {
             label: consultation.mediateLabel || '折衷案で仲裁する',
-            className: 'btn btn-primary',
+            className: 'btn btn-secondary',
             onClick: () => resolveLineupConsultationDecision(consultation, 'mediate')
           },
           {
             label: 'あとで判断',
-            className: 'btn btn-secondary',
+            className: 'btn btn-ghost',
             onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
           }
         ]
@@ -47655,12 +47657,12 @@ function openLineupConsultationModal(consultation) {
     ].filter(Boolean).join('');
     const dramaActions = consultation.choices.map(ch => ({
       label: ch.label,
-      className: 'btn btn-primary',
+      className: ch.className || 'btn btn-secondary',
       onClick: () => resolveLineupConsultationDecision(consultation, ch.key)
     }));
     dramaActions.push({
       label: 'あとで判断',
-      className: 'btn btn-secondary',
+      className: 'btn btn-ghost',
       onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
     });
     showSecretaryModal({
@@ -47772,17 +47774,17 @@ function openLineupConsultationModal(consultation) {
     actions: [
       {
         label: consultation.acceptLabel || '要望・提案を受け入れる',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'accept')
       },
       {
         label: declineLabel,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
         label: 'あとで判断',
-        className: 'btn btn-secondary',
+        className: 'btn btn-ghost',
         onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
       }
     ]
@@ -49520,7 +49522,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
         },
         {
           label: 'GM権限で次戦の変更を指示する（信頼 -10）',
-          className: 'btn btn-secondary',
+          className: 'btn btn-danger',
           onClick: () => {
             mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
             applyGmTacticalPlan(club, nextForm, nextTac, { isTrial: true, forced: true, matchesRemaining: 1 });
@@ -49916,7 +49918,7 @@ function submitGmRotationProposal(intensityOverride = null) {
           },
           {
             label: `GM権限で全${swaps.length}名入替を指示（信頼 -8）`,
-            className: 'btn btn-secondary',
+            className: 'btn btn-danger',
             onClick: () => {
               mgr.trust = Math.max(10, (mgr.trust ?? 75) - 8);
               const cnt = applyRotationSwapPlan(club, swaps);
@@ -49949,7 +49951,7 @@ function submitGmRotationProposal(intensityOverride = null) {
         },
         {
           label: `GM権限で${swaps.length}名入替を指示（信頼 -10）`,
-          className: 'btn btn-secondary',
+          className: 'btn btn-danger',
           onClick: () => {
             mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
             const cnt = applyRotationSwapPlan(club, swaps);
@@ -50033,7 +50035,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
           { label: '監督の起用方針を尊重する', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
           {
             label: 'GM権限で先発起用を指示する（信頼低下）',
-            className: 'btn btn-secondary',
+            className: 'btn btn-danger',
             onClick: () => {
               mgr.trust = Math.max(10, (mgr.trust ?? 75) - 8);
               swapStarterWithCandidate(club, outP, inP);
@@ -50069,7 +50071,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
         },
         {
           label: 'GM権限で起用を押し通す（信頼 -10）',
-          className: 'btn btn-secondary',
+          className: 'btn btn-danger',
           onClick: () => {
             mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
             swapStarterWithCandidate(club, outP, inP);
@@ -60271,9 +60273,9 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
         ['直近状態', lossStreak >= 2 ? `${lossStreak}連敗中（立て直し局面）` : '次戦に向けた結束確認']
       ],
       choices: [
-        { key: 'choiceA', label: '戦術を信じて継続支援する', className: 'btn btn-primary' },
+        { key: 'choiceA', label: '戦術を信じて継続支援する', className: 'btn btn-secondary' },
         { key: 'choiceB', label: '選手を鼓舞して空気を変える', className: 'btn btn-secondary' },
-        { key: 'choiceC', label: '次戦の結果を厳命する', className: 'btn btn-secondary' }
+        { key: 'choiceC', label: '次戦の結果を厳命する', className: 'btn btn-danger' }
       ]
     };
   }
@@ -60297,7 +60299,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
         ['現在士気', `${captain.morale || 75}`]
       ],
       choices: [
-        { key: 'choiceA', label: '結束を称えチーム士気を高める', className: 'btn btn-primary' },
+        { key: 'choiceA', label: '結束を称えチーム士気を高める', className: 'btn btn-secondary' },
         { key: 'choiceB', label: '慢心を戒め規律を引き締める', className: 'btn btn-secondary' },
         { key: 'choiceC', label: (captain.age || 25) >= 25 ? '若手への牽引役を託す' : 'チーム全体の牽引役を託す', className: 'btn btn-secondary' }
       ]
@@ -60323,7 +60325,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
         ['OVR', `${getPlayerOverallRating(starTarget)}`]
       ],
       choices: [
-        { key: 'choiceA', label: 'タイトル獲得への野心と補強を約束', className: 'btn btn-primary' },
+        { key: 'choiceA', label: 'タイトル獲得への野心と補強を約束', className: 'btn btn-secondary' },
         { key: 'choiceB', label: 'クラブの顔として全力慰留する', className: 'btn btn-secondary' },
         { key: 'choiceC', label: 'プロとしてピッチで示すよう求める', className: 'btn btn-secondary' }
       ]
@@ -60349,7 +60351,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
         ['希望事項', '公式戦での出場機会（2試合以内）']
       ],
       choices: [
-        { key: 'choiceA', label: '2試合以内の出場を約束する', className: 'btn btn-primary' },
+        { key: 'choiceA', label: '2試合以内の出場を約束する', className: 'btn btn-secondary' },
         { key: 'choiceB', label: '練習での継続アピールを求める', className: 'btn btn-secondary' },
         { key: 'choiceC', label: '激しい競争を勝ち抜くよう伝える', className: 'btn btn-secondary' }
       ]
@@ -62933,22 +62935,22 @@ function openRetirementConsultationModal(playerId) {
     actions: [
       {
         label: '現役続行を説得する',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => resolveRetirementConsultationDecision(p.id, 'persuade')
       },
       {
         label: '引退を受け入れて花道を用意する',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => resolveRetirementConsultationDecision(p.id, 'accept')
       },
       {
         label: '売却放出リストへ登録する',
-        className: 'btn btn-primary',
+        className: 'btn btn-danger',
         onClick: () => resolveRetirementConsultationDecision(p.id, 'sell')
       },
       {
         label: 'あとで判断',
-        className: 'btn btn-secondary',
+        className: 'btn btn-ghost',
         onClick: () => resolveRetirementConsultationDecision(p.id, 'defer')
       }
     ]
@@ -69824,7 +69826,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: `出資を受諾（+${formatMoney(investAmt)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + investAmt;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -69844,7 +69846,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '現行体制を維持する',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
             finishAndRecord(4, `【現行体制維持】外部コンソーシアムからの資本提携案を丁重に辞退しました（理事会評価+4）。`, {
@@ -69886,7 +69888,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: `昇給して慰留（+${formatWage(raiseWeekly)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             mgr.salary = (mgr.salary || 30) + raiseWeekly;
             mgr.trust = clamp((mgr.trust ?? 70) + 10, 0, 100);
@@ -69906,7 +69908,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: `違約金を受領し放出（+${formatMoney(compFee)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-danger',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + compFee;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -69953,7 +69955,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: '厳正処分（罰金・規律優先）',
-          className: 'btn btn-primary',
+          className: 'btn btn-danger',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + fineAmt;
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
@@ -69973,7 +69975,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '1on1面談で和解を図る',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             star.morale = clamp((star.morale ?? 70) + 8, 10, 99);
             if (typeof calculateClubChemistryAndFamiliarity === 'function') calculateClubChemistryAndFamiliarity(playerClub);
@@ -69988,7 +69990,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '放出リストに登録する',
-          className: 'btn btn-primary',
+          className: 'btn btn-danger',
           onClick: () => {
             star.isTransferListed = true;
             star.morale = clamp((star.morale ?? 70) + 4, 10, 99);
@@ -70033,7 +70035,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: '主将に仲裁を託す',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 4, 10, 99); });
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 4, 0, 100);
@@ -70051,7 +70053,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '全体ミーティングを開催',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 2, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
@@ -70069,7 +70071,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '監督の裁量に一任する',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             if (mgr) mgr.trust = clamp((mgr.trust ?? 70) + 6, 0, 100);
             finishAndRecord(3, `【現場一任】ロッカールームの立て直しを監督陣へ一任しました（監督信頼UP）。`, {
@@ -70112,7 +70114,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: '強気に応戦して士気を高める',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 6, 10, 99); });
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 350);
@@ -70130,7 +70132,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '冷静に受け流し集中を保つ',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
@@ -70174,7 +70176,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: `契約を受諾（+${formatMoney(bonusAmt)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + bonusAmt;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -70189,7 +70191,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: 'ブランド価値を優先し辞退',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 450);
             playerClub.reputation = Math.min(9999, (playerClub.reputation || 5000) + 60);
@@ -70234,7 +70236,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: '厳正処分（罰金・理事会信頼UP）',
-          className: 'btn btn-primary',
+          className: 'btn btn-danger',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 5, 0, 100);
             targetPl.morale = clamp((targetPl.morale ?? 75) - 8, 10, 99);
@@ -70252,7 +70254,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: 'クラブ内厳重注意に留める',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, -250);
             targetPl.morale = clamp((targetPl.morale ?? 75) + 3, 10, 99);
@@ -70296,7 +70298,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: `緊急補修を実施（${formatMoney(repairCost)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) - repairCost;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -70315,7 +70317,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '練習負荷を軽減して凌ぐ（費用なし）',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 4); });
             finishAndRecord(3, `【負荷軽減対応】練習強度を一時的に落とし、予算を抑えながらコンディション維持を図りました。`, {
@@ -70355,7 +70357,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
       actions: [
         {
           label: `大規模開催（${formatMoney(eventCost)}）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) - eventCost;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
@@ -70376,7 +70378,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
         },
         {
           label: '通常規模で開催（費用なし）',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 200);
             finishAndRecord(2, `【地域交流実施】通常規模で地元の子どもたち向けサッカー教室を開催しました。`, {
