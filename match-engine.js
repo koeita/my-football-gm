@@ -10449,8 +10449,6 @@ function presentMatchGoalSequence(ev) {
   const compGoalRaw = Number(ev.compGoalNumber);
   const hasCompGoalNum = Number.isFinite(compGoalRaw) && compGoalRaw >= 1;
   const compGoalNum = hasCompGoalNum ? Math.floor(compGoalRaw) : 0;
-  const dramaTagEsc = escapeGoalHtml(ev.dramaTag || '');
-  const dramaSubEsc = escapeGoalHtml(ev.dramaSub || '');
   const goalTypeLabelMap = {
     penalty: 'PK',
     pk: 'PK',
@@ -10471,7 +10469,6 @@ function presentMatchGoalSequence(ev) {
   };
   const goalTypeTagText = goalTypeLabelMap[ev.goalType] || (ev.curved ? 'CURVE' : '');
   const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-cutin-tag mono">${goalTypeTagText}</span>` : '';
-  const dramaInlineHtml = dramaTagEsc ? `<span class="goal-cutin-drama mono">${dramaTagEsc}</span>` : '';
   const assistName = (ev.assister && ev.assister.name) ? `${ev.assister.squadNumber ? `#${ev.assister.squadNumber} ` : ''}${ev.assister.name}` : '';
 
   const tickerEl = document.getElementById('match-score-goal-ticker');
@@ -10507,7 +10504,7 @@ function presentMatchGoalSequence(ev) {
   targetContainer.classList.add('is-top-cutin');
   targetContainer.classList.toggle('is-home', isHomeGoal);
   targetContainer.classList.toggle('is-away', !isHomeGoal);
-  targetContainer.classList.toggle('is-dramatic', isFullscreen || Boolean(dramaTagEsc));
+  targetContainer.classList.toggle('is-dramatic', isFullscreen);
 
   const cutinAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
     ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-cutin-avatar', 52)
@@ -10537,9 +10534,6 @@ function presentMatchGoalSequence(ev) {
   if (hasCompGoalNum) {
     subParts.push(`<span class="goal-cutin-meta-item"><span class="goal-cutin-meta-label mono">${compLabelEsc}</span>今季 ${compGoalNum}点目</span>`);
   }
-  if (isFullscreen && dramaSubEsc) {
-    subParts.push(`<span class="goal-cutin-meta-item goal-cutin-drama-sub">${dramaSubEsc}</span>`);
-  }
   const subRowHtml = subParts.length > 0
     ? `<div class="goal-cutin-sub">${subParts.join('')}</div>`
     : '';
@@ -10559,7 +10553,6 @@ function presentMatchGoalSequence(ev) {
         <div class="goal-cutin-kicker">
           <span class="goal-cutin-club">${clubLabelHtml}</span>
           ${goalTypeInlineHtml}
-          ${dramaInlineHtml}
         </div>
         <div class="goal-cutin-scorer">${scorerDisplayHtml}</div>
         ${subRowHtml}
@@ -15447,10 +15440,10 @@ function playSimPitchMatchOn3d(options = {}) {
           const gIsHome = gSide === 'home';
           const gIsPlayer = Boolean(gClub && gClub.isPlayer);
           const gMin = lastGoalEv ? Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1)) : 1;
-          const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
+          const isDramaticGoal = prevTotalG === 0 || hG === aG || gMin >= 85;
           const curSpd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.speed : 2;
           const goalHoldMs = typeof computeGoalPresentationDurationMs === 'function'
-            ? computeGoalPresentationDurationMs(curSpd, Boolean(dTag), gIsHome, gIsPlayer)
+            ? computeGoalPresentationDurationMs(curSpd, isDramaticGoal, gIsHome, gIsPlayer)
             : 4000;
           // 最初の0.45秒はネットイン＆GK着地を流し、その後セレブレーション余韻ホールドへ移行
           const preRollSec = 0.45;
@@ -15485,7 +15478,6 @@ function playSimPitchMatchOn3d(options = {}) {
               curved: Boolean(lastGoalEv.curved),
               afterHomeScore: hG,
               afterAwayScore: aG,
-              dramaTag: dTag,
               durationMs: totalGoalMs,
               isDramaticFullscreen: false
             });

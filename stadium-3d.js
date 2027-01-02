@@ -6669,27 +6669,65 @@ const Stadium3DViewer = (() => {
           const gkToBallX = match3d.ballCurX - n.curX;
           const gkToBallZ = match3d.ballCurZ - n.curZ;
           const gkBallDistW = Math.hypot(gkToBallX, gkToBallZ);
+          const gkUpfieldYaw = (n.curX < 0) ? (Math.PI / 2) : (-Math.PI / 2);
+          const isGkSaveFreeze = Boolean(
+            n.isGk && (
+              act === 'dive_l' || act === 'dive_r' || act === 'dive'
+              || act === 'jump_save' || act === 'gk_1v1_spread'
+              || (n._diveRecoverSec > 0)
+            )
+          );
+          const isGkDistributeAction = Boolean(
+            n.isGk && isDirectionalAction && act !== 'trap' && act !== 'gk_1v1_spread'
+          );
+          const isGkCatchHold = Boolean(
+            n.isGk && !isGoalCelebration && !isGkSaveFreeze && !isGkDistributeAction
+            && (showAsHolder || act === 'trap')
+          );
           const isGkFaceBall = Boolean(
-            n.isGk && !showAsHolder && !isGoalCelebration && !isDirectionalAction
-            && act !== 'dive_l' && act !== 'dive_r' && act !== 'dive' && act !== 'jump_save' && act !== 'gk_1v1_spread'
-            && !(n._diveRecoverSec > 0)
+            n.isGk && !showAsHolder && !isGoalCelebration && !isDirectionalAction && !isGkSaveFreeze
             && (speedMps < 6.8 || (gkBallDistW * worldToMeters) < 30.0)
           );
 
-          let desiredYaw = typeof n.yaw === 'number' ? n.yaw : (n.side === 'home' ? Math.PI / 2 : -Math.PI / 2);
+          let desiredYaw = typeof n.yaw === 'number' ? n.yaw : gkUpfieldYaw;
           let snapYaw = false;
-          if (isDirectionalAction && typeof n.faceX === 'number' && typeof n.faceZ === 'number' && Math.hypot(n.faceX, n.faceZ) > 0.001) {
+          if (isGkSaveFreeze) {
+            // ダイブ・ジャンプセーブ・1対1ブロック・起き上がり中は体軸を固定（手元ボール追従による足軸1回転を完全防止）
+            desiredYaw = typeof n.yaw === 'number' ? n.yaw : gkUpfieldYaw;
+          } else if (isGkCatchHold) {
+            // GKキャッチ・保持中は自分の手元ボールを追いかけず、落ち着いた速度でピッチ前方へ向き直す
+            if (act === 'trap') {
+              let backDiff = gkUpfieldYaw - desiredYaw;
+              while (backDiff > Math.PI) backDiff -= Math.PI * 2;
+              while (backDiff < -Math.PI) backDiff += Math.PI * 2;
+              if (Math.abs(backDiff) > Math.PI * 0.52) {
+                desiredYaw = gkUpfieldYaw;
+              }
+            } else if (speed > 0.28 && ((n.curX < 0 ? stepX : -stepX) > 0.01)) {
+              desiredYaw = Math.atan2(stepX, stepZ);
+            } else {
+              desiredYaw = gkUpfieldYaw;
+            }
+          } else if (isDirectionalAction && typeof n.faceX === 'number' && typeof n.faceZ === 'number' && Math.hypot(n.faceX, n.faceZ) > 0.001) {
             desiredYaw = Math.atan2(n.faceX, n.faceZ);
             snapYaw = true;
           } else if (isDirectionalAction) {
-            if (gkBallDistW > 0.06) {
+            if (n.isGk) {
+              desiredYaw = gkUpfieldYaw;
+            } else if (gkBallDistW > 0.06) {
               desiredYaw = Math.atan2(gkToBallX, gkToBallZ);
               snapYaw = true;
             }
           } else if (isGkFaceBall) {
-            // GKは後退・横移動中もボールへ背中を向けず常に正対し続ける
-            if (gkBallDistW > 0.06) {
-              desiredYaw = Math.atan2(gkToBallX, gkToBallZ);
+            // GKは後退・横移動中もボールへ正対しつつ、至近通過時の背面反転（180〜360度回転）を防ぐ
+            if (gkBallDistW > 0.22) {
+              const rawBallYaw = Math.atan2(gkToBallX, gkToBallZ);
+              let relUp = rawBallYaw - gkUpfieldYaw;
+              while (relUp > Math.PI) relUp -= Math.PI * 2;
+              while (relUp < -Math.PI) relUp += Math.PI * 2;
+              const maxAng = gkBallDistW < 0.75 ? (Math.PI * 0.52) : (Math.PI * 0.68);
+              const clampedRel = Math.max(-maxAng, Math.min(maxAng, relUp));
+              desiredYaw = gkUpfieldYaw + clampedRel;
             }
           } else if (isDefJockey) {
             // 守備ジョッキー中はボール保持者へ正対し続ける
@@ -6697,7 +6735,7 @@ const Stadium3DViewer = (() => {
           } else if (speed > 0.14) {
             desiredYaw = Math.atan2(stepX, stepZ);
           } else {
-            if (gkBallDistW > 0.2) {
+            if (!n.isGk && gkBallDistW > 0.2) {
               desiredYaw = Math.atan2(gkToBallX, gkToBallZ);
             }
           }
@@ -6705,7 +6743,7 @@ const Stadium3DViewer = (() => {
           while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
           while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
           n._yawDiff = yawDiff;
-          const yawSpeed = snapYaw ? 28.0 : (isGkFaceBall ? 18.0 : 10.5);
+          const yawSpeed = isGkSaveFreeze ? 0 : (isGkCatchHold ? 6.0 : (snapYaw ? 28.0 : (isGkFaceBall ? 14.0 : 10.5)));
           n.yaw = (typeof n.yaw === 'number' ? n.yaw : 0) + yawDiff * Math.min(1, safeDt * yawSpeed);
           const isGoalSide = Boolean(isGoalCelebration && match3d.goalScoringSide === n.side);
           const curWX = n.curX + (n._celOffX || 0);
