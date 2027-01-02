@@ -6491,7 +6491,7 @@ function clearMatchLiveTimers() {
     const bcEl = document.getElementById('match-pitch-goal-broadcast');
     if (bcEl) {
       bcEl.classList.add('hidden');
-      bcEl.classList.remove('is-leaving');
+      bcEl.classList.remove('is-leaving', 'is-top-cutin', 'is-home', 'is-away', 'is-dramatic');
       bcEl.removeAttribute('data-venue-side');
       bcEl.removeAttribute('data-player-goal');
       bcEl.onclick = null;
@@ -10326,7 +10326,7 @@ function finishMatchGoalPresentation() {
     const bcEl = document.getElementById('match-pitch-goal-broadcast');
     if (bcEl) {
       bcEl.classList.add('hidden');
-      bcEl.classList.remove('is-leaving');
+      bcEl.classList.remove('is-leaving', 'is-top-cutin', 'is-home', 'is-away', 'is-dramatic');
       bcEl.removeAttribute('data-venue-side');
       bcEl.removeAttribute('data-player-goal');
       bcEl.onclick = null;
@@ -10449,82 +10449,100 @@ function presentMatchGoalSequence(ev) {
   const compGoalRaw = Number(ev.compGoalNumber);
   const hasCompGoalNum = Number.isFinite(compGoalRaw) && compGoalRaw >= 1;
   const compGoalNum = hasCompGoalNum ? Math.floor(compGoalRaw) : 0;
-  const dramaTagEsc = escapeGoalHtml(ev.dramaTag || '');
-  const dramaSubEsc = escapeGoalHtml(ev.dramaSub || '');
-  const goalTypeLabelMap = {
-    penalty: 'PK',
-    freeKick: 'FREE KICK',
-    counter: 'COUNTER',
-    crossHeader: 'HEADER',
-    corner: 'CORNER',
-    longShot: 'LONG SHOT'
-  };
-  const goalTypeTagText = goalTypeLabelMap[ev.goalType] || '';
-  const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-ticker-tag mono">${goalTypeTagText}</span>` : '';
-  const dramaInlineHtml = dramaTagEsc ? `<span class="goal-ticker-drama mono">${dramaTagEsc}</span>` : '';
   const assistName = (ev.assister && ev.assister.name) ? `${ev.assister.squadNumber ? `#${ev.assister.squadNumber} ` : ''}${ev.assister.name}` : '';
 
   const tickerEl = document.getElementById('match-score-goal-ticker');
   const bcEl = document.getElementById('match-pitch-goal-broadcast');
   const fsEl = document.getElementById('match-goal-fullscreen');
-  if (bcEl) { bcEl.classList.add('hidden'); bcEl.innerHTML = ''; bcEl.onclick = null; }
+  if (tickerEl) { tickerEl.classList.add('hidden'); tickerEl.innerHTML = ''; tickerEl.onclick = null; }
   if (fsEl) { fsEl.classList.add('hidden'); fsEl.innerHTML = ''; fsEl.onclick = null; }
 
-  const targetContainer = tickerEl;
+  const targetContainer = bcEl || tickerEl;
   if (!targetContainer) return;
 
+  const isLightHexCol = (hex) => {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16) || 0;
+    const g = parseInt(clean.slice(2, 4), 16) || 0;
+    const b = parseInt(clean.slice(4, 6), 16) || 0;
+    return (0.299 * r + 0.587 * g + 0.114 * b) >= 165;
+  };
+  const goalPrimaryHex = targetTheme.primaryHex || '#2ecc71';
+  const goalAccentHex = targetTheme.accentColor || (isLightHexCol(goalPrimaryHex) ? '#f0f3f6' : goalPrimaryHex);
+  const goalBandTextHex = isLightHexCol(goalPrimaryHex) ? '#121417' : '#ffffff';
+
   matchLiveState.goalFreezeActive = true;
-  targetContainer.style.setProperty('--goal-primary', targetTheme.primaryHex || '#2ecc71');
-  targetContainer.style.setProperty('--goal-accent', targetTheme.accentColor || '#2ecc71');
+  targetContainer.style.setProperty('--goal-primary', goalPrimaryHex);
+  targetContainer.style.setProperty('--goal-accent', goalAccentHex);
+  targetContainer.style.setProperty('--goal-band-text', goalBandTextHex);
   targetContainer.style.setProperty('--goal-border', targetTheme.tintBorder || 'rgba(46, 204, 113, 0.55)');
   targetContainer.style.setProperty('--goal-bg', targetTheme.tintBg || 'rgba(46, 204, 113, 0.14)');
+  targetContainer.style.setProperty('--goal-dur', `${Math.max(1200, Math.round(durationMs))}ms`);
   targetContainer.setAttribute('data-venue-side', venueSide);
   targetContainer.setAttribute('data-player-goal', isPlayerGoal ? '1' : '0');
+  targetContainer.classList.add('is-top-cutin');
   targetContainer.classList.toggle('is-home', isHomeGoal);
   targetContainer.classList.toggle('is-away', !isHomeGoal);
   targetContainer.classList.toggle('is-dramatic', isFullscreen);
 
-  const tickerAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
-    ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-ticker-avatar', 28)
+  const cutinAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
+    ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-cutin-avatar', 52)
     : '';
-  const tickerEmblemHtml = (targetClub && typeof getClubEmblemSvg === 'function')
-    ? getClubEmblemSvg(targetClub, 16, 'goal-ticker-emblem')
+  const cutinEmblemHtml = (targetClub && typeof getClubEmblemSvg === 'function')
+    ? getClubEmblemSvg(targetClub, 20, 'goal-cutin-emblem')
     : '';
   const clubCode = escapeGoalHtml(typeof getClubShortCode === 'function' ? getClubShortCode(targetClub) : ((targetClub && targetClub.shortCode) || clubNameEsc));
+  const clubLabelHtml = clubNameEsc || clubCode;
+
+  const hasScorePair = (ev.afterHomeScore != null && ev.afterAwayScore != null)
+    || (matchLiveState && matchLiveState.liveHomeScore != null && matchLiveState.liveAwayScore != null);
+  const scoreH = ev.afterHomeScore != null ? ev.afterHomeScore : (matchLiveState ? matchLiveState.liveHomeScore : 0);
+  const scoreA = ev.afterAwayScore != null ? ev.afterAwayScore : (matchLiveState ? matchLiveState.liveAwayScore : 0);
+  const scoreBlockHtml = hasScorePair ? `
+    <div class="goal-cutin-score mono" aria-label="スコア">
+      <span class="goal-cutin-score-num${isHomeGoal ? ' is-scorer-side' : ''}">${scoreH}</span>
+      <span class="goal-cutin-score-sep">-</span>
+      <span class="goal-cutin-score-num${!isHomeGoal ? ' is-scorer-side' : ''}">${scoreA}</span>
+    </div>
+  ` : '';
 
   const subParts = [];
   if (assistName) {
-    subParts.push(`<span class="goal-ticker-meta-item"><span class="goal-ticker-meta-label">A</span>${escapeGoalHtml(assistName)}</span>`);
+    subParts.push(`<span class="goal-cutin-meta-item"><span class="goal-cutin-meta-label mono">A</span>${escapeGoalHtml(assistName)}</span>`);
   }
   if (hasCompGoalNum) {
-    subParts.push(`<span class="goal-ticker-meta-item"><span class="goal-ticker-meta-label mono">${compLabelEsc}</span>今季 ${compGoalNum}点目</span>`);
-  }
-  if (isFullscreen && dramaSubEsc) {
-    subParts.push(`<span class="goal-ticker-meta-item goal-ticker-drama-sub">${dramaSubEsc}</span>`);
+    subParts.push(`<span class="goal-cutin-meta-item"><span class="goal-cutin-meta-label mono">${compLabelEsc}</span>今季 ${compGoalNum}点目</span>`);
   }
   const subRowHtml = subParts.length > 0
-    ? `<div class="goal-ticker-sub">${subParts.join('')}</div>`
+    ? `<div class="goal-cutin-sub">${subParts.join('')}</div>`
     : '';
 
   targetContainer.innerHTML = `
-    <div class="goal-ticker-media">
-      ${tickerAvatarHtml ? `<div class="goal-ticker-avatar-wrap">${tickerAvatarHtml}</div>` : ''}
-      ${tickerEmblemHtml ? `<div class="goal-ticker-emblem-wrap">${tickerEmblemHtml}</div>` : ''}
-    </div>
-    <div class="goal-ticker-body">
-      <div class="goal-ticker-main">
-        <span class="goal-ticker-badge mono">GOAL</span>
-        <span class="goal-ticker-minute mono">${minuteStr}</span>
-        <span class="goal-ticker-club mono">${clubCode}</span>
-        <span class="goal-ticker-scorer">${scorerDisplayHtml}</span>
-        ${goalTypeInlineHtml}
-        ${dramaInlineHtml}
+    <div class="goal-cutin-bar ${isHomeGoal ? 'is-home' : 'is-away'}">
+      <div class="goal-cutin-sweep" aria-hidden="true"></div>
+      <div class="goal-cutin-lead">
+        <span class="goal-cutin-word mono">GOAL</span>
+        <span class="goal-cutin-min mono">${minuteStr}</span>
       </div>
-      ${subRowHtml}
+      <div class="goal-cutin-media">
+        ${cutinAvatarHtml ? `<div class="goal-cutin-avatar-wrap">${cutinAvatarHtml}</div>` : ''}
+        ${cutinEmblemHtml ? `<div class="goal-cutin-emblem-wrap">${cutinEmblemHtml}</div>` : ''}
+      </div>
+      <div class="goal-cutin-body">
+        <div class="goal-cutin-kicker">
+          <span class="goal-cutin-club">${clubLabelHtml}</span>
+        </div>
+        <div class="goal-cutin-scorer">${scorerDisplayHtml}</div>
+        ${subRowHtml}
+      </div>
+      ${scoreBlockHtml}
+      <div class="goal-cutin-timer" aria-hidden="true"></div>
     </div>
   `;
 
   targetContainer.classList.remove('hidden', 'is-leaving');
+  void targetContainer.offsetWidth;
   if (typeof renderAvatarCanvases === 'function') {
     renderAvatarCanvases(targetContainer);
   }
@@ -15401,10 +15419,10 @@ function playSimPitchMatchOn3d(options = {}) {
           const gIsHome = gSide === 'home';
           const gIsPlayer = Boolean(gClub && gClub.isPlayer);
           const gMin = lastGoalEv ? Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1)) : 1;
-          const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
+          const isDramaticGoal = prevTotalG === 0 || hG === aG || gMin >= 85;
           const curSpd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.speed : 2;
           const goalHoldMs = typeof computeGoalPresentationDurationMs === 'function'
-            ? computeGoalPresentationDurationMs(curSpd, Boolean(dTag), gIsHome, gIsPlayer)
+            ? computeGoalPresentationDurationMs(curSpd, isDramaticGoal, gIsHome, gIsPlayer)
             : 4000;
           // 最初の0.45秒はネットイン＆GK着地を流し、その後セレブレーション余韻ホールドへ移行
           const preRollSec = 0.45;
@@ -15435,9 +15453,10 @@ function playSimPitchMatchOn3d(options = {}) {
               minute: gMin,
               club: gClub,
               actor: gActorPlayer || { name: gActorName },
+              goalType: lastGoalEv.shotKind || '',
+              curved: Boolean(lastGoalEv.curved),
               afterHomeScore: hG,
               afterAwayScore: aG,
-              dramaTag: dTag,
               durationMs: totalGoalMs,
               isDramaticFullscreen: false
             });
