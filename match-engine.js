@@ -9542,6 +9542,99 @@ function getMatchPlayerSide() {
 }
 
 /**
+ * 試合の大会・節・カード種別・季節に応じて 3D スタジアムの時間帯（day / evening / night）を自動決定する
+ */
+function resolveMatchTimePreset(matchData) {
+  const md = matchData || {};
+  const meta = typeof resolveMatchCompetitionMeta === 'function'
+    ? resolveMatchCompetitionMeta(md)
+    : { compKey: String(md.compKey || 'd1'), compLabel: '' };
+  const compKey = String(meta.compKey || md.compKey || 'd1');
+  const title = String(md.compTitle || md.title || '');
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const roundKey = String(md.roundKey || (curDay && curDay.cupRoundKey) || '').toUpperCase();
+  const month = Number((curDay && curDay.month) || md.month || 9);
+  const dayOfWeek = (curDay && typeof curDay.dayOfWeek === 'number') ? curDay.dayOfWeek : 6; // 0:日, 6:土
+  const weekNum = Number(md.week || (typeof gameState !== 'undefined' && gameState && gameState.currentWeek) || 1) || 1;
+  const seasonNum = Number((typeof gameState !== 'undefined' && gameState && gameState.season) || 1) || 1;
+
+  // 試合ごとの決定論的ハッシュ（0..99）
+  const homeId = String((md.homeClub && md.homeClub.id) || md.homeId || '');
+  const awayId = String((md.awayClub && md.awayClub.id) || md.awayId || '');
+  const seedStr = `${seasonNum}|${compKey}|${weekNum}|${roundKey}|${homeId}|${awayId}`;
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const roll = (h >>> 0) % 100;
+
+  // 1. 欧州大会（ECT / EPC / ECS）：ナイター中心、一部夕暮れ
+  const isEuroComp = compKey === 'championsCup' || compKey === 'europaCup' || compKey === 'conferenceCup';
+  if (isEuroComp) {
+    const isLateEuro = roundKey === 'QF' || roundKey === 'SF' || roundKey === 'FINAL'
+      || /(?:準々決勝|準決勝|決勝)/.test(title);
+    if (isLateEuro) return 'night';
+    return roll < 76 ? 'night' : 'evening';
+  }
+
+  // 2. プレシーズン（WCT）：夏のデーゲーム中心、決勝のみ夕暮れ
+  if (compKey === 'preseasonCup' || md.isPreseason) {
+    if (roundKey === 'FINAL' || /決勝/.test(title)) return 'evening';
+    return roll < 68 ? 'day' : 'evening';
+  }
+
+  // 3. 国内カップ戦（E-CUP / L-CUP / EFT）：終盤は夕暮れ〜ナイター
+  const isDomesticCup = compKey === 'nationalCup' || compKey === 'leagueCup' || compKey === 'leagueTrophy';
+  if (isDomesticCup) {
+    const isFinalOrSf = roundKey === 'FINAL' || roundKey === 'SF'
+      || (/(?:準決勝|決勝)/.test(title) && !/準々決勝/.test(title));
+    if (isFinalOrSf) {
+      // 決勝・準決勝は格別のナイターまたは夕暮れ
+      return (roundKey === 'FINAL' || roll < 72) ? 'night' : 'evening';
+    }
+    const isQf = roundKey === 'QF' || /準々決勝/.test(title);
+    if (isQf) {
+      return roll < 58 ? 'night' : 'evening';
+    }
+    const isMidweek = dayOfWeek >= 2 && dayOfWeek <= 4;
+    if (isMidweek) {
+      return roll < 65 ? 'night' : 'evening';
+    }
+    return roll < 52 ? 'day' : 'evening';
+  }
+
+  // 4. リーグ戦（昇格プレーオフ・ダービー・ビッグマッチ判定）
+  const isPlayoff = Boolean(md.isPlayoff) || /プレーオフ/.test(title);
+  if (isPlayoff) {
+    return (roundKey === 'FINAL' || /決勝/.test(title) || roll < 60) ? 'night' : 'evening';
+  }
+
+  const spKind = md.specialContext && md.specialContext.kind ? String(md.specialContext.kind) : '';
+  const isBigMatch = Boolean(
+    md.isDerby
+    || md.isBigMatch
+    || spKind === 'derby'
+    || spKind === 'top_clash'
+    || spKind === 'title_decider'
+    || spKind === 'relegation_six_pointer'
+  );
+  if (isBigMatch) {
+    // ダービー・首位決戦・優勝決定戦などは夕暮れまたはナイターで特別感を演出
+    return roll < 56 ? 'night' : 'evening';
+  }
+
+  // 5. 通常リーグ戦：平日・冬場は夕暮れが多め、週末の春夏秋はデーゲーム中心
+  const isMidweek = dayOfWeek >= 2 && dayOfWeek <= 4;
+  const isWinter = month === 11 || month === 12 || month === 1 || month === 2;
+  if (isMidweek) {
+    return isWinter ? (roll < 55 ? 'evening' : 'night') : (roll < 72 ? 'evening' : 'day');
+  }
+  const dayThreshold = isWinter ? 56 : 70;
+  return roll < dayThreshold ? 'day' : 'evening';
+}
+
+/**
  * ライブ試合の 2D / 3D ピッチ表示モードを切り替え・マウントする（ロード完了Promise返却）
  */
 function syncMatchPitchViewMode() {
@@ -9568,12 +9661,14 @@ function syncMatchPitchViewMode() {
     const cap = Math.max(1000, Number((stadiumInfo && stadiumInfo.capacity) || 32000));
     const rawAtt = Number((md && (md.attendance || md.matchAttendance)) || 0);
     const attendanceRatio = rawAtt > 0 ? clamp(rawAtt / cap, 0.22, 1.0) : 0.86;
+    const timePreset = resolveMatchTimePreset(md);
 
     setMatch3dLoadingState(true, pitchEl);
     Stadium3DViewer.setViewMode('3d');
     const mountPromise = Stadium3DViewer.mount(pitchEl, {
       mode: 'match',
       stadiumId,
+      timePreset,
       primaryColor,
       secondaryColor,
       kits,
