@@ -127,7 +127,7 @@
    - 対象：`.roster-subnav-bar`（大会・編成・移籍・経営の4サブナビ）、`.office-comm-tabs`、`.profile-subnav-bar`（選手プロフィール・クラブ詳細）、`.summary-subnav-bar`、`.season-hub-tabs`、`.commercial-subnav`、`.gm-prop-mode-tabs`、`.sponsor-slot-tabs`、`.glossary-cat-tabs`、`#negotiation-modal .btn-dealtype` 等。
    - 仕様：透明背景・角丸 `0`・土台の全幅横線なし・非選択 `--text-muted`・選択中のみ `--accent-green` 太字＋`border-bottom: 2px solid var(--accent-green)`。
 2. **系統2：凹トレイ・セグメント（`.ui-seg-group` / `.ui-seg-btn`）**（フォーム値の選択・表示モード切替・第3階層切替）
-   - 対象：交渉の延長年数／契約年数／買取OP／逆提示プリセット／約束序列／契約解除金／支払方法／次回移籍分配、設定モーダルの全セグメント、財務内タブ、編成列プリセット、受信/送信オファー、カレンダー/リスト、個人/チーム、合計/90、特徴AND/OR、トロフィールーム範囲切替。
+   - 対象：交渉の延長年数／契約年数／買取OP／逆提示プリセット／約束序列／契約解除金／支払方法／次回移籍分配、設定モーダルの全セグメント、財務内タブ、編成列プリセット、受信/送信オファー、カレンダー/リスト、個人/チーム、合計/90、特徴AND/OR、トロフィールーム範囲切替、ユーススカウト派遣（派遣地域 `.ys-region-strip`・ターゲットポジション `.ys-role-grid`・派遣期間 `.ys-duration-seg`）。
    - 仕様：`--ctrl-bg-inset`（`#161a1e`）＋ `--ctrl-border-subtle`＋ `--ctrl-radius`（`8px`）の1枚の凹トレイ内に並べ、選択中のみ `--ctrl-bg-hover`（`#313842`、枠線なし）＋ `--accent-green` 太字で浮かせる。
 
 ```html
