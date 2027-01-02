@@ -5729,10 +5729,22 @@ const Stadium3DViewer = (() => {
     }
     match3d._celStartTs = performance.now();
     // 得点者のセレブレーション走行方向（ゴール中央・ピッチ内側へ自然な角度）を決定
+    // 得点者・全選手のセレブレーション変位キャッシュを初期化
+    const resetCelList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (let ci = 0; ci < arr.length; ci++) {
+        const cn = arr[ci];
+        if (!cn) continue;
+        cn._celOffX = 0;
+        cn._celOffZ = 0;
+        cn._prevCelWX = cn.curX;
+        cn._prevCelWZ = cn.curZ;
+      }
+    };
+    resetCelList(match3d.homeNodes);
+    resetCelList(match3d.awayNodes);
     if (match3d._celScorerNode) {
       const sn = match3d._celScorerNode;
-      sn._celOffX = 0;
-      sn._celOffZ = 0;
       const goalSideSign = sn.curX >= 0 ? -1 : 1;
       const zToEdge = sn.curZ >= 0 ? 1 : -1;
       const rawDx = goalSideSign * 0.72;
@@ -6677,11 +6689,13 @@ const Stadium3DViewer = (() => {
             && act !== 'dive' && act !== 'dive_l' && act !== 'dive_r' && act !== 'jump_save' && act !== 'gk_1v1_spread'
             && (n.isGk || Math.hypot(curWX - match3d.ballCurX, curWZ - match3d.ballCurZ) < 6.8);
 
-          // セレブレーション専用オフセット更新（applyMatchScriptFrame中でも静止させず滑らかに動かす）
+          // セレブレーション専用オフセット更新（短い駆け出し後にしっかり立ち止まって歓喜モーションへ移行）
           let celMoveSpeed = 0;
           let celMoveDx = 0;
           let celMoveDz = 0;
           if (!isGoalCelebration) {
+            n._prevCelWX = n.curX;
+            n._prevCelWZ = n.curZ;
             if (n._celOffX || n._celOffZ) {
               const decay = Math.max(0, 1 - safeDt * 5.0);
               n._celOffX = (n._celOffX || 0) * decay;
@@ -6696,27 +6710,33 @@ const Stadium3DViewer = (() => {
             let desiredOffX = 0;
             let desiredOffZ = 0;
             if (style === 'knee_slide') {
-              const tRun = Math.min(1, celElapsedSec / 0.45);
-              const tSlide = Math.max(0, Math.min(1, (celElapsedSec - 0.45) / 1.45));
-              const slideEase = 1 - Math.pow(1 - tSlide, 2.2);
-              const dist = tRun * 0.48 + slideEase * 1.15;
+              const tRun = Math.min(1, celElapsedSec / 0.42);
+              const tSlide = Math.max(0, Math.min(1, (celElapsedSec - 0.42) / 1.15));
+              const slideEase = 1 - Math.pow(1 - tSlide, 2.4);
+              const dist = tRun * 0.46 + slideEase * 1.05;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else if (style === 'airplane') {
-              const dist = Math.min(1.85, celElapsedSec * 0.92);
-              const curve = Math.sin(celElapsedSec * 1.65) * 0.48;
+              // 1.35秒で滑らかに減速停止し、その後はその場で歓喜ポーズへ移行（永遠に振動し続けない）
+              const airT = Math.min(1, celElapsedSec / 1.35);
+              const airEase = 1 - Math.pow(1 - airT, 2.0);
+              const dist = airEase * 1.35;
+              const curve = Math.sin(airT * Math.PI) * 0.36;
               desiredOffX = cDx * dist - cDz * curve;
               desiredOffZ = cDz * dist + cDx * curve;
             } else if (style === 'jump_open') {
-              const dist = Math.min(0.85, celElapsedSec * 0.55);
+              const jt = Math.min(1, celElapsedSec / 0.90);
+              const dist = (1 - Math.pow(1 - jt, 2.2)) * 0.65;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else if (style === 'fist_pump') {
-              const dist = Math.min(0.70, celElapsedSec * 0.45);
+              const ft = Math.min(1, celElapsedSec / 0.85);
+              const dist = (1 - Math.pow(1 - ft, 2.2)) * 0.55;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             } else {
-              const dist = Math.min(0.45, celElapsedSec * 0.30);
+              const tt = Math.min(1, celElapsedSec / 0.70);
+              const dist = (1 - Math.pow(1 - tt, 2.2)) * 0.38;
               desiredOffX = cDx * dist;
               desiredOffZ = cDz * dist;
             }
@@ -6726,26 +6746,48 @@ const Stadium3DViewer = (() => {
             const nextOffZ = clampedZ - n.curZ;
             celMoveDx = nextOffX - (n._celOffX || 0);
             celMoveDz = nextOffZ - (n._celOffZ || 0);
-            celMoveSpeed = Math.hypot(celMoveDx, celMoveDz) / safeDt;
             n._celOffX = nextOffX;
             n._celOffZ = nextOffZ;
           } else if (isTeammateCelebrate && typeof match3d._celScorerX === 'number') {
-            // 味方：得点者の周り（選手ごとの半径・角度）へ実際に走って駆け寄る
+            // 味方：得点者の周りへ駆け寄り、到着後（または1.45秒経過後）はピタッと止まって一緒に歓喜する
             const ringAng = (i * 1.73) % (Math.PI * 2);
-            const ringRad = 0.85 + (i % 3) * 0.24;
+            const ringRad = 0.78 + (i % 3) * 0.22;
             const goalX = Math.max(b.minX + 0.55, Math.min(b.maxX - 0.55, match3d._celScorerX + Math.cos(ringAng) * ringRad));
             const goalZ = Math.max(b.minZ + 0.55, Math.min(b.maxZ - 0.55, match3d._celScorerZ + Math.sin(ringAng) * ringRad));
             const toX = goalX - curWX;
             const toZ = goalZ - curWZ;
             const dist = Math.hypot(toX, toZ);
-            if (dist > 0.14) {
+            if (dist > 0.18 && celElapsedSec < 1.55) {
               const runSpd = Math.min(dist / safeDt, 2.25);
               celMoveDx = (toX / dist) * runSpd * safeDt;
               celMoveDz = (toZ / dist) * runSpd * safeDt;
-              celMoveSpeed = runSpd;
               n._celOffX = (n._celOffX || 0) + celMoveDx;
               n._celOffZ = (n._celOffZ || 0) + celMoveDz;
+            } else if (dist > 0.05) {
+              // 停止後は得点者の方を向いてガッツポーズ
+              const faceScYaw = Math.atan2(match3d._celScorerX - curWX, match3d._celScorerZ - curWZ);
+              let fyDiff = faceScYaw - n.yaw;
+              while (fyDiff > Math.PI) fyDiff -= Math.PI * 2;
+              while (fyDiff < -Math.PI) fyDiff += Math.PI * 2;
+              n.yaw += fyDiff * Math.min(1, safeDt * 8.0);
             }
+          }
+          // ホールド中に凍結した古い n.vx/n.vz に引きずられないよう、実際の1フレーム描画座標変位からセレブレーション速度を算出
+          if (isGoalCelebration) {
+            const newCelWX = n.curX + (n._celOffX || 0);
+            const newCelWZ = n.curZ + (n._celOffZ || 0);
+            const prevCelWX = typeof n._prevCelWX === 'number' ? n._prevCelWX : newCelWX;
+            const prevCelWZ = typeof n._prevCelWZ === 'number' ? n._prevCelWZ : newCelWZ;
+            const realDx = newCelWX - prevCelWX;
+            const realDz = newCelWZ - prevCelWZ;
+            const realSpdW = Math.hypot(realDx, realDz) / safeDt;
+            celMoveSpeed = realSpdW;
+            if (realSpdW > 0.18) {
+              celMoveDx = realDx;
+              celMoveDz = realDz;
+            }
+            n._prevCelWX = newCelWX;
+            n._prevCelWZ = newCelWZ;
           }
           if (celMoveSpeed > 0.18) {
             const celYaw = Math.atan2(celMoveDx, celMoveDz);
@@ -7898,23 +7940,29 @@ const Stadium3DViewer = (() => {
               clipSpeed = wSideFt === n.side ? 0.85 : 0.75;
               clipFade = 0.25;
             } else if (isGoalCelebration) {
-              if (isPrimaryScorer || isTeammateCelebrate) {
-                const celSpdMps = Math.max(speedMps, celMoveSpeed * worldToMeters);
+              if (isPrimaryScorer || isTeammateCelebrate || isGoalSide) {
+                // ホールド中に凍結した古い speedMps を使わず、実描画座標変位 celMoveSpeed のみで走行/歓喜を判定
+                const celSpdMps = celMoveSpeed * worldToMeters;
                 const celStyle = isPrimaryScorer ? getNodeCelStyle(n) : '';
-                if (isPrimaryScorer && celStyle === 'knee_slide' && celElapsedSec >= 0.42 && celElapsedSec < 1.95 && hasClip('slide_tackle')) {
+                if (isPrimaryScorer && celStyle === 'knee_slide' && celElapsedSec >= 0.42 && celElapsedSec < 1.55 && hasClip('slide_tackle')) {
                   clipName = 'slide_tackle';
                   clipSpeed = 0.85;
                   loopOnce = true;
-                } else if (celSpdMps > 3.2) {
+                } else if (celSpdMps > 3.6) {
                   clipName = 'sprint';
                   clipSpeed = Math.max(0.95, Math.min(1.30, celSpdMps / 5.5));
-                } else if (celSpdMps > 1.25) {
+                } else if (celSpdMps > 1.35) {
                   clipName = 'run';
                   clipSpeed = Math.max(0.88, Math.min(1.28, celSpdMps / 3.8));
                 } else {
                   clipName = 'celebrate';
-                  clipSpeed = 1.15;
+                  clipSpeed = 1.12;
                 }
+              } else if (n.isGk && (act === 'dive_l' || act === 'dive_r' || act === 'dive')) {
+                const useLeftDiveG = typeof n._diveGlbLeft === 'boolean' ? n._diveGlbLeft : (act === 'dive_l');
+                clipName = useLeftDiveG ? 'gk_dive_l' : 'gk_dive_r';
+                clipSpeed = 1.15;
+                loopOnce = true;
               } else {
                 clipName = 'defeat';
                 clipSpeed = 0.85;
@@ -8155,8 +8203,8 @@ const Stadium3DViewer = (() => {
               n.bones.Head.rotation.y += Math.max(-0.42, Math.min(0.42, (n.headYaw || 0) * 0.65));
               n.bones.Head.rotation.x += Math.max(-0.22, Math.min(0.18, (n.headPitch || 0) * 0.55));
             }
-            // 飛行機セレブレーション時は走行クリップ中でも両腕を翼のように広げる
-            if (isPrimaryScorer && getNodeCelStyle(n) === 'airplane' && n.bones && n.bones.UpperArm_L && n.bones.UpperArm_R) {
+            // 飛行機セレブレーション時は駆け出し走行中のみ両腕を翼のように広げ、停止後の歓喜ポーズと干渉させない
+            if (isPrimaryScorer && getNodeCelStyle(n) === 'airplane' && (celMoveSpeed * worldToMeters) > 1.35 && n.bones && n.bones.UpperArm_L && n.bones.UpperArm_R) {
               n.bones.UpperArm_L.rotation.z += 0.65;
               n.bones.UpperArm_R.rotation.z -= 0.65;
             }
