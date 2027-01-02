@@ -215,6 +215,9 @@ const Stadium3DViewer = (() => {
   let cachedSkyGradientTexture = null;
   const skyDomeTextureCache = { day: null, evening: null, night: null };
   let cachedGroundTexture = null;
+  let cachedRoadTexture = null;
+  let cachedParkingTexture = null;
+  let cachedTrainingPitchTexture = null;
   const cityFacadeTextureCache = {};
   let activeSkyDome = null;
   let activeCrowdFlagMeshes = [];
@@ -650,6 +653,18 @@ const Stadium3DViewer = (() => {
       cachedGroundTexture.dispose();
     }
     cachedGroundTexture = null;
+    if (cachedRoadTexture && typeof cachedRoadTexture.dispose === 'function') {
+      cachedRoadTexture.dispose();
+    }
+    cachedRoadTexture = null;
+    if (cachedParkingTexture && typeof cachedParkingTexture.dispose === 'function') {
+      cachedParkingTexture.dispose();
+    }
+    cachedParkingTexture = null;
+    if (cachedTrainingPitchTexture && typeof cachedTrainingPitchTexture.dispose === 'function') {
+      cachedTrainingPitchTexture.dispose();
+    }
+    cachedTrainingPitchTexture = null;
     Object.keys(cityFacadeTextureCache).forEach((k) => {
       const entry = cityFacadeTextureCache[k];
       if (entry) {
@@ -689,17 +704,17 @@ const Stadium3DViewer = (() => {
     let groundHex = 0x20303d;
 
     if (preset === 'day') {
-      bgHex = 0x9ac6ee;
-      topHex = 0xf4f9ff;
-      warmHex = 0xfff5db;
-      coolHex = 0x8ec2f5;
-      groundHex = 0x6f8470;
+      bgHex = 0x6ba2d6;
+      topHex = 0xb8d8f5;
+      warmHex = 0xfff0cc;
+      coolHex = 0x6ea6df;
+      groundHex = 0x3b4f3e;
     } else if (preset === 'evening') {
-      bgHex = 0x534c6b;
-      topHex = 0x7d8ec2;
-      warmHex = 0xffb86c;
-      coolHex = 0x5373b0;
-      groundHex = 0x4c4854;
+      bgHex = 0x4b4462;
+      topHex = 0x7384b6;
+      warmHex = 0xf5ab62;
+      coolHex = 0x4866a2;
+      groundHex = 0x3d3b46;
     }
 
     envScene.background = new THREE.Color(bgHex);
@@ -3051,55 +3066,55 @@ const Stadium3DViewer = (() => {
     const isSeatMap = activeMode === 'seatmap';
     const isPreviewLike = !isMatch && !isSeatMap;
 
-    // 時間帯ごとの明るめベースカラー・フォグ・露出・ライト設計
+    // 時間帯ごとのベースカラー・フォグ・露出・ライト設計（白飛びせず立体感と発色が出る調整）
     let bgHex = 0x162336;
     let fogHex = 0x1b2c44;
-    let fogDensity = isMatch ? 0.0038 : 0.0046;
-    let exposure = isSeatMap ? 1.15 : (isMatch ? 1.12 : 1.08);
-    let hemiSky = 0x9ec0e8;
-    let hemiGround = 0x2e4050;
-    let hemiInt = isSeatMap ? 0.78 : (isMatch ? 0.88 : 0.72);
+    let fogDensity = isMatch ? 0.0024 : 0.0028;
+    let exposure = isSeatMap ? 1.12 : (isMatch ? 1.08 : 1.04);
+    let hemiSky = 0x94b8e2;
+    let hemiGround = 0x283846;
+    let hemiInt = isSeatMap ? 0.74 : (isMatch ? 0.84 : 0.68);
     let keyColor = 0xfff4de;
-    let keyInt = isSeatMap ? 1.36 : (isMatch ? 1.42 : 1.38);
+    let keyInt = isSeatMap ? 1.32 : (isMatch ? 1.38 : 1.34);
     let keyPos = [isMatch ? 14 : 22, isMatch ? 48 : 34, isMatch ? 12 : 18];
-    let rimColor = 0x76a9ee;
-    let rimInt = isMatch ? 0.82 : 0.72;
+    let rimColor = 0x6ea0e6;
+    let rimInt = isMatch ? 0.74 : 0.64;
     let rimPos = [-22, 18, -20];
     let pitchLightColor = 0xfff3d8;
-    let pitchLightInt = isSeatMap ? 1.22 : (isMatch ? 1.06 : 1.02);
+    let pitchLightInt = isSeatMap ? 1.18 : (isMatch ? 1.02 : 0.96);
 
     if (preset === 'day') {
-      bgHex = 0xc8e0f4;
-      fogHex = 0xcde2f2;
-      fogDensity = isMatch ? 0.0034 : 0.0042;
-      exposure = isSeatMap ? 1.12 : (isMatch ? 1.10 : 1.07);
-      hemiSky = 0xe2f2ff;
-      hemiGround = 0x6f8572;
-      hemiInt = isSeatMap ? 1.08 : (isMatch ? 1.16 : 1.06);
-      keyColor = 0xfff8ea;
-      keyInt = isSeatMap ? 1.56 : (isMatch ? 1.66 : 1.60);
-      keyPos = [28, 44, 22];
-      rimColor = 0xa2ccff;
-      rimInt = isMatch ? 0.64 : 0.58;
+      bgHex = 0x8abce6;
+      fogHex = 0x9ec6e6;
+      fogDensity = isMatch ? 0.0016 : 0.0019;
+      exposure = isSeatMap ? 1.00 : (isMatch ? 0.98 : 0.94);
+      hemiSky = 0xc6e2ff;
+      hemiGround = 0x394d3d;
+      hemiInt = isSeatMap ? 0.74 : (isMatch ? 0.82 : 0.66);
+      keyColor = 0xfff5e0;
+      keyInt = isSeatMap ? 1.20 : (isMatch ? 1.28 : 1.18);
+      keyPos = [28, 42, 22];
+      rimColor = 0x7cb0ef;
+      rimInt = isMatch ? 0.42 : 0.36;
       rimPos = [-24, 22, -20];
-      pitchLightColor = 0xfffdf5;
-      pitchLightInt = isSeatMap ? 0.34 : 0.24;
+      pitchLightColor = 0xfffcf2;
+      pitchLightInt = isSeatMap ? 0.18 : 0.12;
     } else if (preset === 'evening') {
-      bgHex = 0xd68f6a;
-      fogHex = 0xc98a74;
-      fogDensity = isMatch ? 0.0038 : 0.0047;
-      exposure = isSeatMap ? 1.12 : (isMatch ? 1.10 : 1.07);
-      hemiSky = 0xdfafc8;
-      hemiGround = 0x524a59;
-      hemiInt = isSeatMap ? 0.92 : (isMatch ? 0.98 : 0.88);
-      keyColor = 0xffcfa0;
-      keyInt = isSeatMap ? 1.44 : (isMatch ? 1.52 : 1.46);
-      keyPos = [32, 24, 18];
-      rimColor = 0x809eea;
-      rimInt = isMatch ? 0.82 : 0.74;
+      bgHex = 0xc88464;
+      fogHex = 0xb97e6a;
+      fogDensity = isMatch ? 0.0022 : 0.0026;
+      exposure = isSeatMap ? 1.04 : (isMatch ? 1.02 : 0.99);
+      hemiSky = 0xd6a6c0;
+      hemiGround = 0x423d4a;
+      hemiInt = isSeatMap ? 0.82 : (isMatch ? 0.88 : 0.76);
+      keyColor = 0xffca96;
+      keyInt = isSeatMap ? 1.32 : (isMatch ? 1.40 : 1.34);
+      keyPos = [32, 23, 18];
+      rimColor = 0x7392e0;
+      rimInt = isMatch ? 0.72 : 0.62;
       rimPos = [-24, 20, -20];
       pitchLightColor = 0xfff0d0;
-      pitchLightInt = isSeatMap ? 0.88 : 0.78;
+      pitchLightInt = isSeatMap ? 0.80 : 0.70;
     }
 
     scene.background = new THREE.Color(bgHex);
@@ -3858,7 +3873,7 @@ const Stadium3DViewer = (() => {
   }
 
   // --------------------------------------------------------------------------
-  // 無限地面・外周道路・全スタジアム共通の街並みスカイライン (InstancedMesh)
+  // 無限地面・直結道路網・主要スタジアム周辺4区画・都市スカイライン (InstancedMesh)
   // --------------------------------------------------------------------------
   function ensureSurroundingGroundTexture(THREE) {
     if (cachedGroundTexture) return cachedGroundTexture;
@@ -3871,57 +3886,55 @@ const Stadium3DViewer = (() => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    // ベース：落ち着いた都市舗装・土台のグレー（昼は爽やか、夕・夜はライティングで自然に沈む）
-    ctx.fillStyle = '#5c666d';
+    // ベース：白飛びしない落ち着いた欧州の草地・都市緑地グリーン
+    ctx.fillStyle = '#3b5639';
     ctx.fillRect(0, 0, S, S);
 
-    // 街区グリッド（舗装・公園芝・区画歩道の控えめなバリエーション）
-    const cell = 64;
     let seed = 48271;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    for (let gy = 0; gy < S; gy += cell) {
-      for (let gx = 0; gx < S; gx += cell) {
-        const r = rnd();
-        if (r < 0.28) {
-          // 都市公園・芝地ブロック
-          ctx.fillStyle = r < 0.14 ? '#4d6b4f' : '#567454';
-          ctx.fillRect(gx + 5, gy + 5, cell - 10, cell - 10);
-          ctx.strokeStyle = 'rgba(220, 228, 232, 0.14)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(gx + 5.5, gy + 5.5, cell - 11, cell - 11);
-        } else {
-          // 街区舗装ブロック
-          const tone = 92 + Math.floor(rnd() * 20);
-          ctx.fillStyle = `rgb(${tone}, ${tone + 4}, ${tone + 9})`;
-          ctx.fillRect(gx + 4, gy + 4, cell - 8, cell - 8);
+    // 有機的な草地パッチと落ち着いた石畳・舗装区画（単調な白格子を廃止）
+    for (let i = 0; i < 42; i++) {
+      const px = rnd() * S;
+      const py = rnd() * S;
+      const pr = 26 + rnd() * 68;
+      const isWarmGrass = rnd() < 0.65;
+      const col = isWarmGrass
+        ? (rnd() < 0.5 ? 'rgba(72, 102, 65, 0.36)' : 'rgba(48, 72, 46, 0.36)')
+        : 'rgba(72, 79, 86, 0.28)';
+      const offsets = [-S, 0, S];
+      for (let ox = 0; ox < 3; ox++) {
+        for (let oy = 0; oy < 3; oy++) {
+          const cx = px + offsets[ox];
+          const cy = py + offsets[oy];
+          if (cx + pr < 0 || cx - pr > S || cy + pr < 0 || cy - pr > S) continue;
+          const g = ctx.createRadialGradient(cx, cy, pr * 0.1, cx, cy, pr);
+          g.addColorStop(0.0, col);
+          g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }
 
-    // 街区間の細街路（落ち着いたアスファルト）
-    ctx.fillStyle = '#434b53';
-    for (let p = 0; p < S; p += cell) {
-      ctx.fillRect(p - 3, 0, 6, S);
-      ctx.fillRect(0, p - 3, S, 6);
-    }
-
-    // 微妙な地面ノイズ粒子でタイル感を低減
-    for (let i = 0; i < 650; i++) {
+    // 微細な芝・土・舗装の粒状テクスチャ
+    for (let i = 0; i < 1400; i++) {
       const nx = rnd() * S;
       const ny = rnd() * S;
-      const nw = 2 + rnd() * 5;
-      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+      const nw = 1.5 + rnd() * 3.5;
+      ctx.fillStyle = rnd() > 0.45 ? 'rgba(220, 235, 210, 0.045)' : 'rgba(18, 28, 20, 0.075)';
       ctx.fillRect(nx, ny, nw, nw);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(16, 16);
+    tex.repeat.set(14, 14);
     tex.anisotropy = getSafeMaxAnisotropy();
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
@@ -3929,6 +3942,187 @@ const Stadium3DViewer = (() => {
     tex.needsUpdate = true;
     cachedGroundTexture = tex;
     return tex;
+  }
+
+  function ensureRoadSurfaceTexture(THREE) {
+    if (cachedRoadTexture) return cachedRoadTexture;
+    if (typeof document === 'undefined') return null;
+
+    // 縦(V)方向に走る2車線ダークアスファルト道路（GLB Plaza_Surface 道路色に完全調和）
+    const W = 256;
+    const H = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // 両端の歩道縁石（幅 14px）
+    ctx.fillStyle = '#535c66';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#3f4750';
+    ctx.fillRect(10, 0, W - 20, H);
+
+    // 濃いチャコールアスファルト路面（GLB周回道路と同系色）
+    ctx.fillStyle = '#2c323b';
+    ctx.fillRect(14, 0, W - 28, H);
+
+    // 微妙なタイヤ走行痕とアスファルト粒状感
+    ctx.fillStyle = 'rgba(20, 24, 30, 0.25)';
+    ctx.fillRect(46, 0, 42, H);
+    ctx.fillRect(W - 88, 0, 42, H);
+
+    let seed = 71239;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 600; i++) {
+      const rx = 14 + rnd() * (W - 28);
+      const ry = rnd() * H;
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+      ctx.fillRect(rx, ry, 2, 2);
+    }
+
+    // 路側帯の薄い白線
+    ctx.fillStyle = 'rgba(186, 196, 206, 0.55)';
+    ctx.fillRect(20, 0, 3, H);
+    ctx.fillRect(W - 23, 0, 3, H);
+
+    // 中央破線（白灰）
+    ctx.fillStyle = 'rgba(206, 214, 222, 0.78)';
+    for (let y = 12; y < H; y += 64) {
+      ctx.fillRect(W * 0.5 - 3, y, 6, 34);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = getSafeMaxAnisotropy();
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedRoadTexture = tex;
+    return tex;
+  }
+
+  function ensureParkingLotTexture(THREE) {
+    if (cachedParkingTexture) return cachedParkingTexture;
+    if (typeof document === 'undefined') return null;
+
+    const W = 256;
+    const H = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#2d333c';
+    ctx.fillRect(0, 0, W, H);
+
+    // 外周縁石
+    ctx.strokeStyle = '#58626d';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+
+    // 4列分の白線駐車マス＋中央車路
+    ctx.fillStyle = 'rgba(198, 206, 214, 0.68)';
+    const bands = [
+      { y0: 14, y1: 58 },
+      { y0: 84, y1: 126 },
+      { y0: 130, y1: 172 },
+      { y0: 198, y1: 242 }
+    ];
+    bands.forEach((b) => {
+      ctx.fillRect(14, b.y0, W - 28, 2);
+      ctx.fillRect(14, b.y1, W - 28, 2);
+      for (let x = 14; x <= W - 14; x += 22) {
+        ctx.fillRect(x, b.y0, 2, b.y1 - b.y0);
+      }
+    });
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = getSafeMaxAnisotropy();
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedParkingTexture = tex;
+    return tex;
+  }
+
+  function ensureTrainingPitchTexture(THREE) {
+    if (cachedTrainingPitchTexture) return cachedTrainingPitchTexture;
+    if (typeof document === 'undefined') return null;
+
+    const W = 256;
+    const H = 192;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // 刈り目ストライプの天然芝
+    const stripes = 12;
+    const sw = W / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#2b6a37' : '#32783e';
+      ctx.fillRect(i * sw, 0, sw + 1, H);
+    }
+
+    // 鮮明なサッカーコート白線
+    ctx.strokeStyle = 'rgba(238, 246, 240, 0.88)';
+    ctx.lineWidth = 2.5;
+    const padX = 16;
+    const padY = 14;
+    const fw = W - padX * 2;
+    const fh = H - padY * 2;
+    ctx.strokeRect(padX, padY, fw, fh);
+    // ハーフウェイライン＆センターサークル
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, padY);
+    ctx.lineTo(W * 0.5, H - padY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.5, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    // 両ペナルティエリア
+    ctx.strokeRect(padX, H * 0.5 - 38, 34, 76);
+    ctx.strokeRect(W - padX - 34, H * 0.5 - 38, 34, 76);
+    ctx.strokeRect(padX, H * 0.5 - 18, 12, 36);
+    ctx.strokeRect(W - padX - 12, H * 0.5 - 18, 12, 36);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = getSafeMaxAnisotropy();
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedTrainingPitchTexture = tex;
+    return tex;
+  }
+
+  function createGableRoofGeometry(THREE) {
+    // 単位サイズ(1x1x1)の切妻三角屋根プリズム（底面 y=0, 棟 y=1, X方向が棟ライン）
+    const verts = new Float32Array([
+      // 屋根スロープ(+Z側)
+      -0.52, 0,  0.54,   0.52, 0,  0.54,   0.52, 1,  0.0,
+      -0.52, 0,  0.54,   0.52, 1,  0.0,   -0.52, 1,  0.0,
+      // 屋根スロープ(-Z側)
+       0.52, 0, -0.54,  -0.52, 0, -0.54,  -0.52, 1,  0.0,
+       0.52, 0, -0.54,  -0.52, 1,  0.0,    0.52, 1,  0.0,
+      // 妻壁(+X)
+       0.50, 0,  0.52,   0.50, 0, -0.52,   0.50, 1,  0.0,
+      // 妻壁(-X)
+      -0.50, 0, -0.52,  -0.50, 0,  0.52,  -0.50, 1,  0.0
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.computeVertexNormals();
+    return geo;
   }
 
   function ensureCityFacadeTextures(THREE, presetOverride, style) {
@@ -3966,42 +4160,39 @@ const Stadium3DViewer = (() => {
     };
 
     if (style === 'brick') {
-      // 欧州レンガ・石造りの中層建築ファサード（instanceColorで自然な色幅を付与するため明るめ中立ベース）
-      dCtx.fillStyle = preset === 'night' ? '#8c7e74' : '#b8a89c';
+      // 欧州レンガ・石造り建築ファサード（深みのある自然な中明度ベース）
+      dCtx.fillStyle = preset === 'night' ? '#7a6c62' : '#9c8b7e';
       dCtx.fillRect(0, 0, W, H);
 
-      // レンガ横目地＆微細トーン
       const rowH = 8;
       for (let y = 0; y < H; y += rowH) {
-        dCtx.fillStyle = 'rgba(42, 34, 28, 0.16)';
+        dCtx.fillStyle = 'rgba(38, 28, 22, 0.22)';
         dCtx.fillRect(0, y, W, 1);
         const shift = ((y / rowH) % 2) * 10;
         for (let x = -10; x < W; x += 20) {
-          const shade = (rnd() - 0.5) * 0.12;
-          dCtx.fillStyle = shade > 0 ? `rgba(255,244,232,${shade.toFixed(3)})` : `rgba(30,22,18,${(-shade).toFixed(3)})`;
+          const shade = (rnd() - 0.5) * 0.14;
+          dCtx.fillStyle = shade > 0 ? `rgba(255,240,224,${shade.toFixed(3)})` : `rgba(28,18,14,${(-shade).toFixed(3)})`;
           dCtx.fillRect(x + shift, y + 1, 19, rowH - 1);
         }
       }
 
-      // 階ごとの水平モールディング帯
       const cols = 6;
-      const rows = 5;
+      const rows = 4;
       const cellW = W / cols;
       const cellH = H / rows;
       for (let r = 0; r < rows; r++) {
         const y0 = r * cellH;
-        dCtx.fillStyle = 'rgba(235, 228, 218, 0.28)';
+        dCtx.fillStyle = 'rgba(225, 218, 206, 0.26)';
         dCtx.fillRect(0, y0 + cellH - 4, W, 3);
         for (let c = 0; c < cols; c++) {
           const wx = c * cellW + 9;
-          const wy = y0 + 10;
+          const wy = y0 + 12;
           const ww = cellW - 18;
-          const wh = cellH - 18;
-          // 窓枠（明るい石縁）
-          dCtx.fillStyle = 'rgba(232, 226, 216, 0.42)';
+          const wh = cellH - 22;
+          dCtx.fillStyle = 'rgba(228, 222, 212, 0.45)';
           dCtx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
 
-          const litChance = preset === 'night' ? 0.62 : (preset === 'evening' ? 0.45 : 0);
+          const litChance = preset === 'night' ? 0.62 : (preset === 'evening' ? 0.46 : 0);
           const isLit = isLitTime && rnd() < litChance;
           if (isLit) {
             const warmCol = rnd() < 0.65 ? '#ffdf9e' : (rnd() < 0.85 ? '#ffca78' : '#fff0cc');
@@ -4012,22 +4203,21 @@ const Stadium3DViewer = (() => {
               eCtx.fillRect(wx, wy, ww, wh);
             }
           } else {
-            dCtx.fillStyle = preset === 'day' ? '#4a647c' : '#263445';
+            dCtx.fillStyle = preset === 'day' ? '#364d63' : '#1f2b3a';
             dCtx.fillRect(wx, wy, ww, wh);
             if (preset === 'day') {
-              dCtx.fillStyle = 'rgba(205, 232, 255, 0.30)';
+              dCtx.fillStyle = 'rgba(182, 216, 245, 0.28)';
               dCtx.fillRect(wx + 1, wy + 1, ww - 2, Math.floor(wh * 0.42));
             }
           }
-          // 格子桟
-          dCtx.fillStyle = 'rgba(30, 36, 44, 0.45)';
+          dCtx.fillStyle = 'rgba(26, 32, 40, 0.50)';
           dCtx.fillRect(wx + ww * 0.5 - 1, wy, 2, wh);
           dCtx.fillRect(wx, wy + wh * 0.5 - 1, ww, 2);
         }
       }
     } else {
-      // モダン中〜高層オフィスビルファサード（ガラスカーテンウォール＆コンクリート帯）
-      dCtx.fillStyle = preset === 'night' ? '#6c7a8c' : '#adb8c4';
+      // モダン中〜高層オフィス・ホテルファサード
+      dCtx.fillStyle = preset === 'night' ? '#5c697a' : '#8a96a3';
       dCtx.fillRect(0, 0, W, H);
 
       const cols = 8;
@@ -4036,8 +4226,7 @@ const Stadium3DViewer = (() => {
       const cellH = H / rows;
       for (let r = 0; r < rows; r++) {
         const y0 = r * cellH;
-        // 階スラブ帯
-        dCtx.fillStyle = preset === 'night' ? 'rgba(32, 42, 56, 0.55)' : 'rgba(226, 234, 244, 0.45)';
+        dCtx.fillStyle = preset === 'night' ? 'rgba(28, 36, 48, 0.58)' : 'rgba(208, 218, 228, 0.42)';
         dCtx.fillRect(0, y0, W, 6);
         const floorLitBias = isLitTime ? (0.30 + rnd() * 0.48) : 0;
         for (let c = 0; c < cols; c++) {
@@ -4057,13 +4246,13 @@ const Stadium3DViewer = (() => {
               eCtx.fillRect(wx, wy, ww, wh);
             }
           } else {
-            dCtx.fillStyle = preset === 'day' ? '#587898' : (preset === 'evening' ? '#3a4a62' : '#1e2c3e');
+            dCtx.fillStyle = preset === 'day' ? '#405d7a' : (preset === 'evening' ? '#324258' : '#1b2838');
             dCtx.fillRect(wx, wy, ww, wh);
             if (preset === 'day') {
-              dCtx.fillStyle = 'rgba(218, 238, 255, 0.36)';
-              dCtx.fillRect(wx, wy, ww, Math.floor(wh * 0.48));
+              dCtx.fillStyle = 'rgba(194, 222, 248, 0.34)';
+              dCtx.fillRect(wx, wy, ww, Math.floor(wh * 0.46));
             } else if (preset === 'evening') {
-              dCtx.fillStyle = 'rgba(248, 178, 128, 0.20)';
+              dCtx.fillStyle = 'rgba(244, 172, 120, 0.22)';
               dCtx.fillRect(wx, wy, ww, Math.floor(wh * 0.38));
             }
           }
@@ -4123,89 +4312,465 @@ const Stadium3DViewer = (() => {
     const worldGroup = new THREE.Group();
     worldGroup.name = 'SurroundingCityWorld';
 
-    // 1. 地平線（フォグ境界）まで続く無限地面プレート
+    // 1. 地平線（フォグ境界）まで続く無限地面プレート（白飛びしない自然な欧州緑地ベース）
     const groundTex = ensureSurroundingGroundTexture(THREE);
     const groundMat = new THREE.MeshStandardMaterial({
-      color: preset === 'day' ? 0xdbe3e8 : (preset === 'evening' ? 0xc8b8b2 : 0xa6b2be),
+      color: preset === 'day' ? 0xbec8bc : (preset === 'evening' ? 0xb0a096 : 0x7e8a94),
       map: groundTex || null,
-      roughness: 0.94,
-      metalness: 0.02,
-      envMapIntensity: 0.42
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.14
     });
-    const groundDisc = new THREE.Mesh(new THREE.CircleGeometry(178, 48), groundMat);
+    const groundDisc = new THREE.Mesh(new THREE.CircleGeometry(182, 48), groundMat);
     groundDisc.name = 'InfiniteGroundPlate';
     groundDisc.rotation.x = -Math.PI / 2;
-    groundDisc.position.y = groundY - 0.032;
+    groundDisc.position.y = groundY - 0.036;
     groundDisc.receiveShadow = true;
     groundDisc.castShadow = false;
     worldGroup.add(groundDisc);
 
-    // 2. スタジアム外周環状道路＆4方向幹線大通り（Plaza_Surface の境界を完全に馴染ませる）
-    const roadMat = new THREE.MeshStandardMaterial({
-      color: preset === 'day' ? 0x454e58 : (preset === 'evening' ? 0x3b424c : 0x2d3540),
-      roughness: 0.88,
-      metalness: 0.06,
-      envMapIntensity: 0.38
-    });
-    const ringOuterX = plazaHalfX + 3.6;
-    const ringOuterZ = plazaHalfZ + 3.6;
-    const ringBand = 4.2;
+    // 2. GLB内周回道路にシームレス直結する4方向アクセス道路＋外周環状アベニュー
+    const roadTex = ensureRoadSurfaceTexture(THREE);
+    const makeRoadSegment = (length, width, cx, cz, alongX, yOff) => {
+      const segGeo = new THREE.PlaneGeometry(width, length);
+      const uvAttr = segGeo.attributes.uv;
+      const repV = Math.max(1, length / 7.5);
+      for (let i = 0; i < uvAttr.count; i++) {
+        uvAttr.setY(i, uvAttr.getY(i) * repV);
+      }
+      uvAttr.needsUpdate = true;
+      const segMat = new THREE.MeshStandardMaterial({
+        color: preset === 'day' ? 0xd2d8de : (preset === 'evening' ? 0xbaaeb0 : 0x9aa4b0),
+        map: roadTex || null,
+        roughness: 0.94,
+        metalness: 0.02,
+        envMapIntensity: 0.10,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
+      const mesh = new THREE.Mesh(segGeo, segMat);
+      mesh.rotation.x = -Math.PI / 2;
+      if (alongX) mesh.rotation.z = Math.PI / 2;
+      mesh.position.set(cx, groundY + yOff, cz);
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      worldGroup.add(mesh);
+    };
 
-    // 外周4辺の環状アスファルト帯（Plaza_Surface のすぐ下〜外周をシームレスに繋ぐ）
-    const addRoadStrip = (w, d, x, z, yOff) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat);
+    const asphaltPatchMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0x2f3640 : (preset === 'evening' ? 0x2b303a : 0x222832),
+      roughness: 0.95,
+      metalness: 0.02,
+      envMapIntensity: 0.10,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
+    });
+    const addAsphaltPatch = (w, d, cx, cz, yOff) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), asphaltPatchMat);
       m.rotation.x = -Math.PI / 2;
-      m.position.set(x, groundY + yOff, z);
+      m.position.set(cx, groundY + yOff, cz);
       m.receiveShadow = true;
       m.castShadow = false;
       worldGroup.add(m);
     };
-    addRoadStrip(ringOuterX * 2, ringBand, 0, -(plazaHalfZ + ringBand * 0.5 - 0.6), -0.014);
-    addRoadStrip(ringOuterX * 2, ringBand, 0, (plazaHalfZ + ringBand * 0.5 - 0.6), -0.014);
-    addRoadStrip(ringBand, ringOuterZ * 2, -(plazaHalfX + ringBand * 0.5 - 0.6), 0, -0.014);
-    addRoadStrip(ringBand, ringOuterZ * 2, (plazaHalfX + ringBand * 0.5 - 0.6), 0, -0.014);
 
-    // 東西・南北へ地平線まで伸びる4本の大通り（Plaza_Surface の下を通し外周から連続展開）
-    addRoadStrip(320, 5.6, 0, 0, -0.020);
-    addRoadStrip(5.6, 320, 0, 0, -0.019);
+    const roadW = 3.9;
+    // GLB Plaza_Surface 内の周回道路外縁（中心から 0.918 付近）に少し食い込ませて完全T字接続
+    const connX = plazaHalfX * 0.905;
+    const connZ = plazaHalfZ * 0.905;
+    const ringX = Math.max(plazaHalfX + 20.5, 38.0);
+    const ringZ = Math.max(plazaHalfZ + 19.5, 34.0);
+    const farRoadEnd = 166;
 
-    // 中央分離線（控えめな白灰ライン）
-    const laneMat = new THREE.MeshBasicMaterial({
-      color: preset === 'night' ? 0x6f7c8a : 0xaeb8c2,
-      transparent: true,
-      opacity: 0.45
+    // 4方向メインアクセス道路（GLB周回道路から地平線まで途切れず接続）
+    const lenNS = farRoadEnd - connZ;
+    makeRoadSegment(lenNS, roadW, 0, -(connZ + lenNS * 0.5), false, 0.013);
+    makeRoadSegment(lenNS, roadW, 0, (connZ + lenNS * 0.5), false, 0.013);
+    const lenEW = farRoadEnd - connX;
+    makeRoadSegment(lenEW, roadW, -(connX + lenEW * 0.5), 0, true, 0.013);
+    makeRoadSegment(lenEW, roadW, (connX + lenEW * 0.5), 0, true, 0.013);
+
+    // GLB周回道路とのT字接合部アスファルトパッチ（白帯を完全に跨いで一体化）
+    addAsphaltPatch(roadW - 0.3, 2.6, 0, -connZ - 0.4, 0.015);
+    addAsphaltPatch(roadW - 0.3, 2.6, 0, connZ + 0.4, 0.015);
+    addAsphaltPatch(2.6, roadW - 0.3, -connX - 0.4, 0, 0.015);
+    addAsphaltPatch(2.6, roadW - 0.3, connX + 0.4, 0, 0.015);
+
+    // 外周環状アベニュー（リングロード：4象限の施設・住宅街・駅を周回連絡）
+    makeRoadSegment(ringX * 2 + roadW, roadW, 0, -ringZ, true, 0.010);
+    makeRoadSegment(ringX * 2 + roadW, roadW, 0, ringZ, true, 0.010);
+    makeRoadSegment(ringZ * 2 + roadW, roadW, -ringX, 0, false, 0.010);
+    makeRoadSegment(ringZ * 2 + roadW, roadW, ringX, 0, false, 0.010);
+
+    // 十字交差点・コーナー交差点の無地アスファルト舗装パッチ
+    [
+      [0, -ringZ], [0, ringZ], [-ringX, 0], [ringX, 0],
+      [-ringX, -ringZ], [ringX, -ringZ], [-ringX, ringZ], [ringX, ringZ]
+    ].forEach(([ix, iz]) => {
+      addAsphaltPatch(roadW + 0.4, roadW + 0.4, ix, iz, 0.016);
     });
-    const laneEW = new THREE.Mesh(new THREE.PlaneGeometry(310, 0.22), laneMat);
-    laneEW.rotation.x = -Math.PI / 2;
-    laneEW.position.set(0, groundY - 0.015, 0);
-    worldGroup.add(laneEW);
-    const laneNS = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 310), laneMat);
-    laneNS.rotation.x = -Math.PI / 2;
-    laneNS.position.set(0, groundY - 0.015, 0);
-    worldGroup.add(laneNS);
 
-    // 3. 全スタジアム共通の街並みスカイライン（半径 30〜85m、固定シード決定論的配置）
+    // スタジアム敷地と外周区画を自然に繋ぐ落ち着いた舗装・緑地縁枠（白い隙間を完全排除）
+    const sidewalkMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0x576069 : (preset === 'evening' ? 0x4b5058 : 0x39404a),
+      roughness: 0.94,
+      metalness: 0.02,
+      envMapIntensity: 0.12
+    });
+    const addSidewalk = (w, d, cx, cz, yOff) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), sidewalkMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(cx, groundY + yOff, cz);
+      m.receiveShadow = true;
+      worldGroup.add(m);
+    };
+
+    // ------------------------------------------------------------------
+    // 3. 主要スタジアム周辺の4つの個性ある都市・スポーツパーク区画（半径 20〜46m）
+    // ------------------------------------------------------------------
     let seed = 20270102;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    const densityScale = qProfile.mode === 'low' ? 0.58 : (qProfile.mode === 'standard' ? 0.82 : 1.0);
+    const densityScale = qProfile.mode === 'low' ? 0.60 : (qProfile.mode === 'standard' ? 0.84 : 1.0);
     const modernList = [];
     const brickList = [];
+    const gableBrickList = [];
+    const gableRoofList = [];
     const roofList = [];
-    const treeList = [];
+    const broadTreeList = [];
+    const pineTreeList = [];
     const lampList = [];
+    const vehicleList = []; // { x, z, rotY, len, w, h, colorHex, isBus }
 
-    const modernPalette = [0xcad4de, 0xb8c6d4, 0xd8dee4, 0xa8b8c8, 0xc4ccd4, 0xd0d8e0];
-    const brickPalette = [0xc88a6e, 0xb8765c, 0xd2a484, 0xa86b56, 0xc6b299, 0x9b8e84];
-    const roofPalette = [0x58626d, 0x4b5560, 0x67717c, 0x6e5d54];
-    const foliagePalette = [0x3d6e41, 0x4a7e49, 0x346039, 0x57894f, 0x427046];
+    const modernPalette = [0xa8b4c0, 0x98a8b8, 0xb6bec6, 0x8e9fae, 0xa2acb6, 0xb0bac4];
+    const brickPalette = [0xb67258, 0xa6644c, 0xc28f70, 0x965b46, 0xb29a82, 0x8e7c72];
+    const gableRoofPalette = [0x8b4636, 0x763b2e, 0x4b5460, 0x565e69, 0x6f4034];
+    const roofPalette = [0x4c5661, 0x424b55, 0x5b646e, 0x60524a];
+    const broadFoliagePalette = [0x2e5e32, 0x3b6e3c, 0x26522b, 0x487a42, 0x356438];
+    const pineFoliagePalette = [0x22492a, 0x295432, 0x1d3f25, 0x2f5e38];
+    const carPalette = [0xd8dee4, 0x8c96a2, 0x2b3a50, 0x9e3232, 0x2a2f36, 0x366494, 0xb8a272, 0x3f6a48];
 
-    const isOnMainAvenueOrPlaza = (x, z, halfW, halfD) => {
-      if (Math.abs(x) < plazaHalfX + 4.4 + halfW && Math.abs(z) < plazaHalfZ + 4.4 + halfD) return true;
-      if (Math.abs(x) < 4.2 + halfW || Math.abs(z) < 4.2 + halfD) return true;
+    // ------------------------------------------------------------------
+    // 区画A（北東 +X, -Z）：天然芝トレーニング・サブピッチ＆スポーツパーク
+    // ------------------------------------------------------------------
+    const tpX = plazaHalfX + 9.2;
+    const tpZ = -(plazaHalfZ + 8.5);
+    const tpW = 13.4;
+    const tpD = 8.6;
+    // スポーツパークの芝生グラウンド敷き＋遊歩道
+    const parkLawnMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0x39613a : (preset === 'evening' ? 0x314e34 : 0x223828),
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.12
+    });
+    const parkLawn = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 16.5), parkLawnMat);
+    parkLawn.rotation.x = -Math.PI / 2;
+    parkLawn.position.set(tpX, groundY - 0.004, tpZ);
+    parkLawn.receiveShadow = true;
+    worldGroup.add(parkLawn);
+
+    const tpTex = ensureTrainingPitchTexture(THREE);
+    const tpMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0xd8e2d8 : (preset === 'evening' ? 0xc2bcb6 : 0x98a6a0),
+      map: tpTex || null,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.12,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const tpMesh = new THREE.Mesh(new THREE.PlaneGeometry(tpW, tpD), tpMat);
+    tpMesh.name = 'TrainingSubPitch';
+    tpMesh.rotation.x = -Math.PI / 2;
+    tpMesh.position.set(tpX, groundY + 0.014, tpZ);
+    tpMesh.receiveShadow = true;
+    worldGroup.add(tpMesh);
+
+    // サブピッチのミニゴール2基（白フレーム）
+    const miniGoalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.2 });
+    [-1, 1].forEach((side) => {
+      const gx = tpX + side * (tpW * 0.5 - 0.72);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 1.9), miniGoalMat);
+      bar.position.set(gx, groundY + 0.78, tpZ);
+      worldGroup.add(bar);
+      [-0.9, 0.9].forEach((oz) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 0.12), miniGoalMat);
+        post.position.set(gx, groundY + 0.39, tpZ + oz);
+        worldGroup.add(post);
+      });
+    });
+
+    // サブピッチ脇のモダン練習場クラブハウス（低層）
+    modernList.push({ x: tpX, z: tpZ - 6.8, w: 8.6, d: 3.4, h: 3.1, rotY: 0, colorHex: 0x9eabba });
+    roofList.push({ x: tpX, y: groundY + 3.35, z: tpZ - 6.8, w: 7.4, d: 2.6, h: 0.55, rotY: 0, colorHex: 0x48525e });
+
+    // スポーツパークの木立クラスター（広葉樹＋針葉樹）
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      const lx = tpX + Math.cos(angle) * (tpW * 0.5 + 1.8 + rnd() * 2.0);
+      const lz = tpZ + Math.sin(angle) * (tpD * 0.5 + 1.8 + rnd() * 2.0);
+      if (lx < 3.6 || lz > -3.6 || lx > ringX - 2.6 || lz < -(ringZ - 2.6)) continue;
+      if (lx < plazaHalfX + 1.4 && lz > -(plazaHalfZ + 1.4)) continue;
+      if (Math.abs(lx - tpX) < 5.0 && Math.abs(lz - (tpZ - 6.8)) < 2.6) continue;
+      if (rnd() < 0.42) {
+        pineTreeList.push({ x: lx, z: lz, scale: 0.95 + rnd() * 0.55, colorHex: pineFoliagePalette[Math.floor(rnd() * pineFoliagePalette.length)] });
+      } else {
+        broadTreeList.push({ x: lx, z: lz, scale: 0.9 + rnd() * 0.55, colorHex: broadFoliagePalette[Math.floor(rnd() * broadFoliagePalette.length)] });
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 区画B（南西 -X, +Z）：大型マッチデー駐車場＆駐車車両・バス・ファンゾーン
+    // ------------------------------------------------------------------
+    const pkX = -(plazaHalfX + 9.2);
+    const pkZ = plazaHalfZ + 8.6;
+    const pkW = 14.6;
+    const pkD = 10.6;
+    addSidewalk(pkW + 2.2, pkD + 2.2, pkX, pkZ, 0.002);
+    const pkTex = ensureParkingLotTexture(THREE);
+    const pkMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0xd4dae0 : (preset === 'evening' ? 0xbcb2b2 : 0x9aa4b0),
+      map: pkTex || null,
+      roughness: 0.94,
+      metalness: 0.02,
+      envMapIntensity: 0.11,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const pkMesh = new THREE.Mesh(new THREE.PlaneGeometry(pkW, pkD), pkMat);
+    pkMesh.name = 'MatchdayParkingLot';
+    pkMesh.rotation.x = -Math.PI / 2;
+    pkMesh.position.set(pkX, groundY + 0.014, pkZ);
+    pkMesh.receiveShadow = true;
+    worldGroup.add(pkMesh);
+
+    // 駐車場と西・南アクセス路を結ぶ連絡車路
+    addAsphaltPatch(3.2, 5.0, pkX, pkZ - pkD * 0.5 - 2.0, 0.012);
+    addAsphaltPatch(5.2, 3.0, pkX + pkW * 0.5 + 2.2, pkZ, 0.012);
+
+    // 駐車場内の整然とした駐車乗用車（4列）＋サポーターバス
+    const parkRowsZ = [pkZ - 3.6, pkZ - 0.9, pkZ + 0.9, pkZ + 3.6];
+    const parkCols = qProfile.mode === 'low' ? 6 : 9;
+    parkRowsZ.forEach((rz, rowIdx) => {
+      for (let c = 0; c < parkCols; c++) {
+        if (rnd() < 0.20) continue; // 自然な空きスペース
+        const cx = pkX - pkW * 0.42 + (c / Math.max(1, parkCols - 1)) * (pkW * 0.84);
+        vehicleList.push({
+          x: cx + (rnd() - 0.5) * 0.15,
+          z: rz + (rnd() - 0.5) * 0.12,
+          rotY: (rowIdx % 2 === 0 ? Math.PI * 0.5 : -Math.PI * 0.5) + (rnd() - 0.5) * 0.08,
+          len: 1.55 + rnd() * 0.25,
+          w: 0.78 + rnd() * 0.10,
+          h: 0.56 + rnd() * 0.12,
+          colorHex: carPalette[Math.floor(rnd() * carPalette.length)],
+          isBus: false
+        });
+      }
+    });
+    // 大型サポーターバス4台（駐車場外縁のバスベイ）
+    for (let b = 0; b < 4; b++) {
+      vehicleList.push({
+        x: pkX - 5.2 + b * 3.4,
+        z: pkZ + pkD * 0.5 + 1.45,
+        rotY: 0,
+        len: 3.1,
+        w: 1.05,
+        h: 1.15,
+        colorHex: b % 2 === 0 ? 0xdde3ea : 0x2c4a6e,
+        isBus: true
+      });
+    }
+
+    // 南西区画のスタジアム寄り角にクラブショップ＆パブ・ファンゾーン棟（低層）
+    const pubX = -(plazaHalfX * 0.52);
+    const pubZ = plazaHalfZ + 8.4;
+    addSidewalk(10.5, 8.8, pubX, pubZ, 0.004);
+    gableBrickList.push({ x: pubX - 1.8, z: pubZ, w: 5.2, d: 4.0, h: 3.4, rotY: 0, colorHex: 0xa8644c });
+    gableRoofList.push({ x: pubX - 1.8, y: groundY + 3.4, z: pubZ, w: 5.2, d: 4.0, h: 1.45, rotY: 0, colorHex: 0x7a3d2f });
+    modernList.push({ x: pubX + 2.8, z: pubZ + 0.3, w: 3.8, d: 3.4, h: 3.0, rotY: 0, colorHex: 0x9aa8b6 });
+
+    // ------------------------------------------------------------------
+    // 区画C（北西 -X, -Z）：欧州レンガ・切妻屋根テラスハウス住宅街＆運河・橋
+    // ------------------------------------------------------------------
+    const thBaseX = -(plazaHalfX + 4.2);
+    const thRowsZ = [-(plazaHalfZ + 4.8), -(plazaHalfZ + 12.6)];
+    thRowsZ.forEach((rz, rIdx) => {
+      const count = 4;
+      for (let i = 0; i < count; i++) {
+        const hx = thBaseX - i * 4.2;
+        if (hx < -(ringX - 4.0)) continue;
+        const hw = 3.85;
+        const hd = 3.4;
+        const hh = 3.3 + (i % 2) * 0.35;
+        const bCol = brickPalette[(rIdx * 3 + i) % brickPalette.length];
+        const rCol = gableRoofPalette[(rIdx + i) % gableRoofPalette.length];
+        gableBrickList.push({ x: hx, z: rz, w: hw, d: hd, h: hh, rotY: 0, colorHex: bCol });
+        gableRoofList.push({ x: hx, y: groundY + hh, z: rz, w: hw, d: hd, h: 1.35, rotY: 0, colorHex: rCol });
+      }
+    });
+    // 北側通り沿い（-X, 住宅街区東側）のテラスハウス列
+    for (let i = 0; i < 3; i++) {
+      const hx = -6.8 - i * 4.1;
+      const hz = -(plazaHalfZ + 8.6);
+      const hh = 3.5 + (i % 2) * 0.3;
+      gableBrickList.push({ x: hx, z: hz, w: 3.8, d: 3.5, h: hh, rotY: 0, colorHex: brickPalette[(i + 2) % brickPalette.length] });
+      gableRoofList.push({ x: hx, y: groundY + hh, z: hz, w: 3.8, d: 3.5, h: 1.4, rotY: 0, colorHex: gableRoofPalette[(i + 1) % gableRoofPalette.length] });
+    }
+
+    // 北側外周を横切る運河（カナール）＋両岸の石積み護岸＋北アクセス道路の橋
+    const canalZ = -(ringZ + 9.2);
+    const canalLen = 172;
+    const canalW = 6.2;
+    const canalWaterMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0x26546e : (preset === 'evening' ? 0x454f68 : 0x16293d),
+      roughness: 0.24,
+      metalness: 0.35,
+      envMapIntensity: 0.55
+    });
+    const canalMesh = new THREE.Mesh(new THREE.PlaneGeometry(canalLen, canalW), canalWaterMat);
+    canalMesh.name = 'CityCanalWater';
+    canalMesh.rotation.x = -Math.PI / 2;
+    canalMesh.position.set(0, groundY + 0.004, canalZ);
+    worldGroup.add(canalMesh);
+
+    const bankMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.90, metalness: 0.05, envMapIntensity: 0.14 });
+    [-1, 1].forEach((side) => {
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(canalLen, 0.24, 0.85), bankMat);
+      bank.position.set(0, groundY + 0.08, canalZ + side * (canalW * 0.5 + 0.38));
+      worldGroup.add(bank);
+    });
+    // 運河を渡る北アクセス道路の橋（欄干付き）
+    const bridgeRailMat = new THREE.MeshStandardMaterial({ color: 0x8e99a4, roughness: 0.55, metalness: 0.35 });
+    [-1, 1].forEach((side) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, canalW + 2.4), bridgeRailMat);
+      rail.position.set(side * (roadW * 0.5 + 0.15), groundY + 0.34, canalZ);
+      worldGroup.add(rail);
+    });
+
+    // ------------------------------------------------------------------
+    // 区画D（南東 +X, +Z）：スタジアム駅（ガラス屋根駅舎＋複線線路＋電車）＆駅前広場
+    // ------------------------------------------------------------------
+    const stX = plazaHalfX + 8.6;
+    const stZ = plazaHalfZ + 8.4;
+    // 駅前プロムナード広場（落ち着いた石畳舗装）
+    addSidewalk(18.5, 14.5, stX, stZ, 0.004);
+
+    // 複線鉄道軌道（南東から東へ伸びるバラスト＋レール2線）
+    const railZ = stZ + 4.4;
+    const railLen = 112;
+    const railStartX = 4.2;
+    const railCenterX = railStartX + railLen * 0.5;
+    const ballastMat = new THREE.MeshStandardMaterial({ color: 0x4b4a48, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.10 });
+    const ballast = new THREE.Mesh(new THREE.PlaneGeometry(railLen, 3.6), ballastMat);
+    ballast.rotation.x = -Math.PI / 2;
+    ballast.position.set(railCenterX, groundY + 0.011, railZ);
+    worldGroup.add(ballast);
+
+    const railSteelMat = new THREE.MeshStandardMaterial({ color: 0x8a95a2, roughness: 0.45, metalness: 0.72 });
+    [-1.1, -0.45, 0.45, 1.1].forEach((rzOff) => {
+      const railBar = new THREE.Mesh(new THREE.BoxGeometry(railLen, 0.08, 0.09), railSteelMat);
+      railBar.position.set(railCenterX, groundY + 0.05, railZ + rzOff);
+      worldGroup.add(railBar);
+    });
+
+    // スタジアム駅ホーム＋ガラス＆鉄骨アーチキャノピー＋駅舎本体
+    const platMat = new THREE.MeshStandardMaterial({ color: 0x76808a, roughness: 0.85, metalness: 0.08, envMapIntensity: 0.18 });
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.45, 2.2), platMat);
+    platform.position.set(stX, groundY + 0.22, railZ - 2.6);
+    worldGroup.add(platform);
+
+    const canopyGlassMat = new THREE.MeshStandardMaterial({
+      color: preset === 'day' ? 0x7ba4c6 : (preset === 'evening' ? 0x8c8ea8 : 0x4a6684),
+      emissive: isLitTime ? new THREE.Color(0xffdfa8) : new THREE.Color(0x000000),
+      emissiveIntensity: isLitTime ? (preset === 'night' ? 0.35 : 0.22) : 0.0,
+      roughness: 0.28,
+      metalness: 0.32,
+      transparent: true,
+      opacity: 0.82
+    });
+    const canopyRoof = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.75, 1.75, 12.6, 10, 1, true, 0, Math.PI),
+      canopyGlassMat
+    );
+    canopyRoof.rotation.z = Math.PI / 2;
+    canopyRoof.scale.set(0.55, 1, 1);
+    canopyRoof.position.set(stX, groundY + 2.15, railZ - 2.6);
+    worldGroup.add(canopyRoof);
+
+    // 駅舎コンコース棟（ガラス＆コンクリ）
+    modernList.push({ x: stX, z: stZ - 2.6, w: 9.8, d: 3.8, h: 3.6, rotY: 0, colorHex: 0xa6b2be });
+    roofList.push({ x: stX, y: groundY + 3.85, z: stZ - 2.6, w: 8.4, d: 2.8, h: 0.55, rotY: 0, colorHex: 0x4b5560 });
+
+    // ホームに停車中の3両編成通勤電車
+    const trainBodyMat = new THREE.MeshStandardMaterial({ color: 0xd4dce4, roughness: 0.38, metalness: 0.25 });
+    const trainStripeMat = new THREE.MeshStandardMaterial({ color: 0x2a669c, roughness: 0.45, metalness: 0.2 });
+    for (let tc = -1; tc <= 1; tc++) {
+      const carX = stX + tc * 4.4;
+      const car = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.15, 0.96), trainBodyMat);
+      car.position.set(carX, groundY + 0.66, railZ - 0.78);
+      worldGroup.add(car);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.04, 0.28, 0.99), trainStripeMat);
+      stripe.position.set(carX, groundY + 0.78, railZ - 0.78);
+      worldGroup.add(stripe);
+    }
+
+    // 駅前商業・ホテル棟（スタジアム南東角）
+    const hotelX = plazaHalfX * 0.52;
+    const hotelZ = plazaHalfZ + 8.6;
+    addSidewalk(10.0, 8.2, hotelX, hotelZ, 0.004);
+    modernList.push({ x: hotelX, z: hotelZ, w: 6.4, d: 4.4, h: 5.4, rotY: 0, colorHex: 0xb0bac4 });
+    roofList.push({ x: hotelX, y: groundY + 5.75, z: hotelZ, w: 5.0, d: 3.2, h: 0.7, rotY: 0, colorHex: 0x4e5864 });
+
+    // 4方向アクセス道路＆環状アベニュー上の走行車両（生き生きした交通感）
+    const roadCarSpots = [
+      { x: -0.95, z: plazaHalfZ + 6.5, rotY: Math.PI * 0.5 },
+      { x: 0.95, z: plazaHalfZ + 12.2, rotY: -Math.PI * 0.5 },
+      { x: -0.95, z: -(plazaHalfZ + 7.5), rotY: Math.PI * 0.5 },
+      { x: 0.95, z: -(plazaHalfZ + 14.0), rotY: -Math.PI * 0.5 },
+      { x: plazaHalfX + 7.0, z: 0.95, rotY: 0 },
+      { x: plazaHalfX + 13.5, z: -0.95, rotY: Math.PI },
+      { x: -(plazaHalfX + 6.8), z: 0.95, rotY: 0 },
+      { x: -(plazaHalfX + 13.2), z: -0.95, rotY: Math.PI },
+      { x: -16, z: ringZ - 0.95, rotY: 0 },
+      { x: 14, z: ringZ + 0.95, rotY: Math.PI },
+      { x: -18, z: -ringZ + 0.95, rotY: Math.PI },
+      { x: 18, z: -ringZ - 0.95, rotY: 0 },
+      { x: ringX - 0.95, z: -12, rotY: Math.PI * 0.5 },
+      { x: -ringX + 0.95, z: 10, rotY: -Math.PI * 0.5 }
+    ];
+    roadCarSpots.forEach((rc) => {
+      vehicleList.push({
+        x: rc.x,
+        z: rc.z,
+        rotY: rc.rotY,
+        len: 1.6 + rnd() * 0.22,
+        w: 0.80,
+        h: 0.58 + rnd() * 0.1,
+        colorHex: carPalette[Math.floor(rnd() * carPalette.length)],
+        isBus: false
+      });
+    });
+
+    // ------------------------------------------------------------------
+    // 4. 外周環状アベニューの外側（半径 43〜88m）：多層スカイライン＆住宅街・公園
+    // ------------------------------------------------------------------
+    const isBlockedForOuterBuilding = (x, z, halfW, halfD) => {
+      // 環状アベニュー内側（4区画配置済み）は除外
+      if (Math.abs(x) < ringX + 3.2 + halfW && Math.abs(z) < ringZ + 3.2 + halfD) return true;
+      // 4方向アクセス大通りコリジョン
+      if (Math.abs(x) < 3.6 + halfW || Math.abs(z) < 3.6 + halfD) return true;
+      // 北側の運河コリジョン
+      if (Math.abs(z - canalZ) < canalW * 0.5 + 2.4 + halfD) return true;
+      // 南東〜東側の鉄道路線コリジョン
+      if (x > 2 && Math.abs(z - railZ) < 3.2 + halfD) return true;
       return false;
     };
 
@@ -4221,146 +4786,141 @@ const Stadium3DViewer = (() => {
       return false;
     };
 
-    // 3層リングで近景（低中層レンガ）→ 中景（混在）→ 遠景（高層スカイライン）を自動配置
     const rings = [
-      { rMin: 30, rMax: 44, count: Math.round(52 * densityScale), brickRatio: 0.78, hMin: 3.6, hMax: 8.2, wMin: 3.4, wMax: 6.2 },
-      { rMin: 45, rMax: 65, count: Math.round(64 * densityScale), brickRatio: 0.44, hMin: 7.4, hMax: 15.8, wMin: 4.2, wMax: 8.0 },
-      { rMin: 66, rMax: 85, count: Math.round(56 * densityScale), brickRatio: 0.14, hMin: 13.0, hMax: 26.5, wMin: 5.0, wMax: 9.4 }
+      { rMin: 43, rMax: 62, count: Math.round(76 * densityScale), hMin: 5.2, hMax: 13.5, wMin: 4.0, wMax: 7.4 },
+      { rMin: 63, rMax: 86, count: Math.round(68 * densityScale), hMin: 11.5, hMax: 25.0, wMin: 4.8, wMax: 9.0 }
     ];
 
     rings.forEach((ring, ringIdx) => {
       let attempts = ring.count * 4;
       let added = 0;
       while (added < ring.count && attempts-- > 0) {
-        const ang = (added / Math.max(1, ring.count)) * Math.PI * 2 + (rnd() - 0.5) * 0.38;
+        const ang = (added / Math.max(1, ring.count)) * Math.PI * 2 + (rnd() - 0.5) * 0.36;
         const dist = ring.rMin + rnd() * (ring.rMax - ring.rMin);
         const bx = Math.cos(ang) * dist;
         const bz = Math.sin(ang) * dist;
         const bw = ring.wMin + rnd() * (ring.wMax - ring.wMin);
-        const bd = ring.wMin * 0.85 + rnd() * (ring.wMax - ring.wMin) * 0.85;
+        const bd = ring.wMin * 0.82 + rnd() * (ring.wMax - ring.wMin) * 0.82;
         const fpRad = Math.hypot(bw, bd) * 0.56 + 0.9;
-        if (isOnMainAvenueOrPlaza(bx, bz, bw * 0.55, bd * 0.55)) continue;
+        if (isBlockedForOuterBuilding(bx, bz, bw * 0.55, bd * 0.55)) continue;
         if (overlapsExisting(bx, bz, fpRad)) continue;
 
-        // 北側(-Z：試合TV中継の背景方向)および東西クラスタに高層スカイラインの見栄えボーナス
+        // 地域ゾーニング：西〜北西はレンガ＆切妻屋根住宅街、北・東・南東は都市オフィス・タワー群
+        const isWestResidential = bx < -12 && ringIdx === 0;
         let skyBoost = 1.0;
-        if (ringIdx === 2) {
-          if (bz < -28) skyBoost = 1.20;
-          else if (Math.abs(bx) > 42 && bz < 15) skyBoost = 1.12;
+        if (ringIdx === 1) {
+          if (bz < -24) skyBoost = 1.22;
+          else if (bx > 36) skyBoost = 1.15;
         }
-        const bh = (ring.hMin + rnd() * (ring.hMax - ring.hMin)) * skyBoost;
-        // 街区グリッドに沿った自然な向き（0 / 90度＋わずかな街路揃え）
-        const rotY = (Math.floor(rnd() * 4) * Math.PI * 0.5) + (rnd() < 0.25 ? (ang + Math.PI * 0.5) * 0.0 : 0);
-        const isBrick = rnd() < ring.brickRatio;
-
+        const rotY = Math.floor(rnd() * 4) * Math.PI * 0.5;
         placedFootprints.push({ x: bx, z: bz, r: fpRad });
-        const item = {
-          x: bx,
-          z: bz,
-          w: bw,
-          d: bd,
-          h: bh,
-          rotY,
-          colorHex: isBrick
-            ? brickPalette[Math.floor(rnd() * brickPalette.length)]
-            : modernPalette[Math.floor(rnd() * modernPalette.length)]
-        };
-        if (isBrick) brickList.push(item);
-        else modernList.push(item);
 
-        // 屋上ペントハウス・機械室シルエットで箱っぽさを低減
-        if (rnd() < 0.58) {
-          const rw = bw * (0.48 + rnd() * 0.26);
-          const rd = bd * (0.48 + rnd() * 0.26);
-          const rh = isBrick ? (0.65 + rnd() * 0.9) : (1.1 + rnd() * 2.2);
-          roofList.push({
-            x: bx,
-            y: groundY + bh + rh * 0.5 - 0.04,
-            z: bz,
-            w: rw,
-            d: rd,
-            h: rh,
-            rotY,
-            colorHex: roofPalette[Math.floor(rnd() * roofPalette.length)]
+        if (isWestResidential && rnd() < 0.75) {
+          const hh = 3.8 + rnd() * 3.4;
+          gableBrickList.push({
+            x: bx, z: bz, w: Math.min(5.6, bw), d: Math.min(4.6, bd), h: hh, rotY,
+            colorHex: brickPalette[Math.floor(rnd() * brickPalette.length)]
           });
+          gableRoofList.push({
+            x: bx, y: groundY + hh, z: bz, w: Math.min(5.6, bw), d: Math.min(4.6, bd), h: 1.5 + rnd() * 0.6, rotY,
+            colorHex: gableRoofPalette[Math.floor(rnd() * gableRoofPalette.length)]
+          });
+        } else {
+          const isBrick = ringIdx === 0 ? rnd() < 0.42 : rnd() < 0.16;
+          const bh = (ring.hMin + rnd() * (ring.hMax - ring.hMin)) * skyBoost;
+          const item = {
+            x: bx, z: bz, w: bw, d: bd, h: bh, rotY,
+            colorHex: isBrick
+              ? brickPalette[Math.floor(rnd() * brickPalette.length)]
+              : modernPalette[Math.floor(rnd() * modernPalette.length)]
+          };
+          if (isBrick) brickList.push(item);
+          else modernList.push(item);
+
+          if (rnd() < 0.62) {
+            const rw = bw * (0.48 + rnd() * 0.28);
+            const rd = bd * (0.48 + rnd() * 0.28);
+            const rh = isBrick ? (0.7 + rnd() * 0.9) : (1.2 + rnd() * 2.4);
+            roofList.push({
+              x: bx, y: groundY + bh + rh * 0.5 - 0.04, z: bz,
+              w: rw, d: rd, h: rh, rotY,
+              colorHex: roofPalette[Math.floor(rnd() * roofPalette.length)]
+            });
+          }
         }
         added++;
       }
     });
 
-    // 並木：外周道路沿い＋4本の大通り歩道沿い＋街区グリーンベルト
-    const treeSpacing = qProfile.mode === 'low' ? 7.8 : 5.4;
-    // 外周4辺の並木
-    const ringTreeX = plazaHalfX + 4.3;
-    const ringTreeZ = plazaHalfZ + 4.3;
-    for (let x = -ringTreeX; x <= ringTreeX; x += treeSpacing) {
-      if (Math.abs(x) < 4.5) continue;
-      treeList.push({ x, z: -ringTreeZ, scale: 0.9 + rnd() * 0.45, colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)] });
-      treeList.push({ x, z: ringTreeZ, scale: 0.9 + rnd() * 0.45, colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)] });
-    }
-    for (let z = -ringTreeZ + treeSpacing; z <= ringTreeZ - treeSpacing; z += treeSpacing) {
-      if (Math.abs(z) < 4.5) continue;
-      treeList.push({ x: -ringTreeX, z, scale: 0.9 + rnd() * 0.45, colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)] });
-      treeList.push({ x: ringTreeX, z, scale: 0.9 + rnd() * 0.45, colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)] });
-    }
-    // 4本の大通り沿いの街路樹（半径 26〜74m）
-    const aveTreeStep = qProfile.mode === 'low' ? 9.5 : 6.8;
-    for (let d = 26; d <= 74; d += aveTreeStep) {
-      const jitter = (rnd() - 0.5) * 0.7;
+    // 並木：運河沿い＋4方向アクセス道路の街路樹＋外周公園の木立（広葉樹＋針葉樹の2種混成）
+    const aveTreeStep = qProfile.mode === 'low' ? 9.5 : 6.6;
+    for (let d = 22; d <= 72; d += aveTreeStep) {
+      if (Math.abs(d - ringX) < 3.4 || Math.abs(d - ringZ) < 3.4) continue;
       [
-        [d, 4.1], [d, -4.1], [-d, 4.1], [-d, -4.1],
-        [4.1, d], [-4.1, d], [4.1, -d], [-4.1, -d]
+        [d, 3.05], [d, -3.05], [-d, 3.05], [-d, -3.05],
+        [3.05, d], [-3.05, d], [3.05, -d], [-3.05, -d]
       ].forEach(([tx, tz]) => {
-        treeList.push({
-          x: tx + jitter * 0.4,
-          z: tz + jitter * 0.4,
-          scale: 0.85 + rnd() * 0.55,
-          colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)]
-        });
+        if (Math.abs(tx) < plazaHalfX + 1.4 && Math.abs(tz) < plazaHalfZ + 1.4) return;
+        if (Math.abs(tz - canalZ) < canalW * 0.5 + 1.5) return;
+        if (tx > 2 && Math.abs(tz - railZ) < 2.6) return;
+        const sc = 0.85 + rnd() * 0.45;
+        if (rnd() < 0.28) {
+          pineTreeList.push({ x: tx, z: tz, scale: sc, colorHex: pineFoliagePalette[Math.floor(rnd() * pineFoliagePalette.length)] });
+        } else {
+          broadTreeList.push({ x: tx, z: tz, scale: sc, colorHex: broadFoliagePalette[Math.floor(rnd() * broadFoliagePalette.length)] });
+        }
       });
     }
-    // 街区間の点在グリーン
-    const extraTrees = Math.round(36 * densityScale);
+    // 運河両岸の並木
+    for (let cx = -72; cx <= 72; cx += (qProfile.mode === 'low' ? 11 : 7.5)) {
+      if (Math.abs(cx) < 4.8) continue;
+      [-1, 1].forEach((side) => {
+        const tz = canalZ + side * (canalW * 0.5 + 1.8);
+        if (rnd() < 0.35) {
+          pineTreeList.push({ x: cx + (rnd() - 0.5) * 1.2, z: tz, scale: 0.95 + rnd() * 0.5, colorHex: pineFoliagePalette[Math.floor(rnd() * pineFoliagePalette.length)] });
+        } else {
+          broadTreeList.push({ x: cx + (rnd() - 0.5) * 1.2, z: tz, scale: 0.95 + rnd() * 0.55, colorHex: broadFoliagePalette[Math.floor(rnd() * broadFoliagePalette.length)] });
+        }
+      });
+    }
+    // 外周街区間の自然な木立
+    const extraTrees = Math.round(52 * densityScale);
     for (let i = 0; i < extraTrees; i++) {
       const ang = rnd() * Math.PI * 2;
-      const dist = 28 + rnd() * 44;
+      const dist = 42 + rnd() * 38;
       const tx = Math.cos(ang) * dist;
       const tz = Math.sin(ang) * dist;
-      if (isOnMainAvenueOrPlaza(tx, tz, 1.2, 1.2)) continue;
+      if (isBlockedForOuterBuilding(tx, tz, 1.2, 1.2)) continue;
       if (overlapsExisting(tx, tz, 1.6)) continue;
-      treeList.push({
-        x: tx,
-        z: tz,
-        scale: 0.95 + rnd() * 0.65,
-        colorHex: foliagePalette[Math.floor(rnd() * foliagePalette.length)]
-      });
+      const sc = 0.95 + rnd() * 0.65;
+      if (rnd() < 0.42) {
+        pineTreeList.push({ x: tx, z: tz, scale: sc, colorHex: pineFoliagePalette[Math.floor(rnd() * pineFoliagePalette.length)] });
+      } else {
+        broadTreeList.push({ x: tx, z: tz, scale: sc, colorHex: broadFoliagePalette[Math.floor(rnd() * broadFoliagePalette.length)] });
+      }
     }
 
-    // 街灯：外周環状道路＆4本の大通り沿い（半径 24〜66m）
-    const lampDistList = qProfile.mode === 'low' ? [28, 42, 58] : [26, 36, 48, 60];
+    // 街灯：4方向大通り＆外周環状アベニュー沿い
+    const lampDistList = qProfile.mode === 'low' ? [22, 34, 52] : [20, 29, 44, 58];
     lampDistList.forEach((d, idx) => {
-      const side = idx % 2 === 0 ? 3.25 : -3.25;
+      const side = idx % 2 === 0 ? 2.45 : -2.45;
       lampList.push({ x: d, z: side });
       lampList.push({ x: -d, z: -side });
       lampList.push({ x: side, z: d });
       lampList.push({ x: -side, z: -d });
     });
-    // 外周道路4隅・中間の街灯
-    const lrX = plazaHalfX + 3.2;
-    const lrZ = plazaHalfZ + 3.2;
-    [
-      [-lrX, -lrZ], [0, -lrZ - 0.3], [lrX, -lrZ],
-      [-lrX, lrZ], [0, lrZ + 0.3], [lrX, lrZ],
-      [-lrX - 0.3, 0], [lrX + 0.3, 0]
-    ].forEach(([lx, lz]) => {
-      if (Math.abs(lx) < 3.6 && Math.abs(lz) < 3.6) return;
-      lampList.push({ x: lx, z: lz });
+    // 環状アベニュー沿い＆駅前広場の街灯
+    [-22, 22].forEach((p) => {
+      lampList.push({ x: p, z: -ringZ + 2.3 });
+      lampList.push({ x: p, z: ringZ - 2.3 });
+      lampList.push({ x: -ringX + 2.3, z: p * 0.85 });
+      lampList.push({ x: ringX - 2.3, z: p * 0.85 });
     });
 
     const dummy = new THREE.Object3D();
     const tmpCol = new THREE.Color();
 
-    // InstancedMesh 1: モダン中〜高層ビル群
+    // InstancedMesh 1: モダン中〜高層ビル＆駅舎・商業棟
     if (modernList.length > 0) {
       const texPack = ensureCityFacadeTextures(THREE, preset, 'modern');
       const mat = new THREE.MeshStandardMaterial({
@@ -4369,9 +4929,9 @@ const Stadium3DViewer = (() => {
         emissive: isLitTime ? new THREE.Color(0xffdfa6) : new THREE.Color(0x000000),
         emissiveMap: isLitTime && texPack ? texPack.emissiveMap : null,
         emissiveIntensity: preset === 'night' ? 1.25 : (preset === 'evening' ? 0.85 : 0.0),
-        roughness: 0.72,
-        metalness: 0.22,
-        envMapIntensity: 0.75
+        roughness: 0.76,
+        metalness: 0.18,
+        envMapIntensity: 0.45
       });
       const geo = new THREE.BoxGeometry(1, 1, 1);
       const im = new THREE.InstancedMesh(geo, mat, modernList.length);
@@ -4392,8 +4952,9 @@ const Stadium3DViewer = (() => {
       worldGroup.add(im);
     }
 
-    // InstancedMesh 2: レンガ調の中層建築群
-    if (brickList.length > 0) {
+    // InstancedMesh 2: レンガ建築（中層ビル＋テラスハウス本体を1ドローコールへ統合）
+    const allBrickList = brickList.concat(gableBrickList);
+    if (allBrickList.length > 0) {
       const texPack = ensureCityFacadeTextures(THREE, preset, 'brick');
       const mat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -4401,16 +4962,16 @@ const Stadium3DViewer = (() => {
         emissive: isLitTime ? new THREE.Color(0xffd28e) : new THREE.Color(0x000000),
         emissiveMap: isLitTime && texPack ? texPack.emissiveMap : null,
         emissiveIntensity: preset === 'night' ? 1.15 : (preset === 'evening' ? 0.78 : 0.0),
-        roughness: 0.86,
-        metalness: 0.05,
-        envMapIntensity: 0.45
+        roughness: 0.88,
+        metalness: 0.04,
+        envMapIntensity: 0.24
       });
       const geo = new THREE.BoxGeometry(1, 1, 1);
-      const im = new THREE.InstancedMesh(geo, mat, brickList.length);
+      const im = new THREE.InstancedMesh(geo, mat, allBrickList.length);
       im.name = 'CitySkyline_BrickBuildings';
       im.castShadow = false;
       im.receiveShadow = false;
-      brickList.forEach((b, i) => {
+      allBrickList.forEach((b, i) => {
         dummy.position.set(b.x, groundY + b.h * 0.5 - 0.05, b.z);
         dummy.rotation.set(0, b.rotY, 0);
         dummy.scale.set(b.w, b.h, b.d);
@@ -4424,13 +4985,40 @@ const Stadium3DViewer = (() => {
       worldGroup.add(im);
     }
 
-    // InstancedMesh 3: 屋上ペントハウス・段差ディテール
+    // InstancedMesh 3: 欧州テラスハウスの切妻三角屋根群
+    if (gableRoofList.length > 0) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.86,
+        metalness: 0.06,
+        envMapIntensity: 0.22
+      });
+      const geo = createGableRoofGeometry(THREE);
+      const im = new THREE.InstancedMesh(geo, mat, gableRoofList.length);
+      im.name = 'CitySkyline_GableRoofs';
+      im.castShadow = false;
+      im.receiveShadow = false;
+      gableRoofList.forEach((r, i) => {
+        dummy.position.set(r.x, r.y - 0.05, r.z);
+        dummy.rotation.set(0, r.rotY, 0);
+        dummy.scale.set(r.w, r.h, r.d);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        tmpCol.setHex(r.colorHex);
+        im.setColorAt(i, tmpCol);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      worldGroup.add(im);
+    }
+
+    // InstancedMesh 4: ビル屋上ペントハウス・段差ディテール
     if (roofList.length > 0) {
       const mat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: 0.84,
-        metalness: 0.14,
-        envMapIntensity: 0.45
+        roughness: 0.86,
+        metalness: 0.12,
+        envMapIntensity: 0.28
       });
       const geo = new THREE.BoxGeometry(1, 1, 1);
       const im = new THREE.InstancedMesh(geo, mat, roofList.length);
@@ -4451,59 +5039,134 @@ const Stadium3DViewer = (() => {
       worldGroup.add(im);
     }
 
-    // InstancedMesh 4 & 5: 街路樹・並木（幹＋樹冠）
-    if (treeList.length > 0) {
+    // InstancedMesh 5 & 6: 駐車車両・サポーターバス・走行車（車体＋キャビン/窓の2ドローコール）
+    if (vehicleList.length > 0) {
+      const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.35, envMapIntensity: 0.45 });
+      const bodyIm = new THREE.InstancedMesh(bodyGeo, bodyMat, vehicleList.length);
+      bodyIm.name = 'CityWorld_VehicleBodies';
+      bodyIm.castShadow = false;
+      bodyIm.receiveShadow = false;
+
+      const cabinGeo = new THREE.BoxGeometry(1, 1, 1);
+      const cabinMat = new THREE.MeshStandardMaterial({ color: 0x2a394a, roughness: 0.28, metalness: 0.4, envMapIntensity: 0.55 });
+      const cabinIm = new THREE.InstancedMesh(cabinGeo, cabinMat, vehicleList.length);
+      cabinIm.name = 'CityWorld_VehicleCabins';
+      cabinIm.castShadow = false;
+      cabinIm.receiveShadow = false;
+
+      vehicleList.forEach((v, i) => {
+        const lowerH = v.isBus ? v.h * 0.78 : v.h * 0.56;
+        dummy.position.set(v.x, groundY + lowerH * 0.5 + 0.06, v.z);
+        dummy.rotation.set(0, v.rotY, 0);
+        dummy.scale.set(v.len, lowerH, v.w);
+        dummy.updateMatrix();
+        bodyIm.setMatrixAt(i, dummy.matrix);
+        tmpCol.setHex(v.colorHex);
+        bodyIm.setColorAt(i, tmpCol);
+
+        const cabH = v.isBus ? v.h * 0.32 : v.h * 0.48;
+        const cabLen = v.isBus ? v.len * 0.90 : v.len * 0.54;
+        const cabW = v.isBus ? v.w * 0.96 : v.w * 0.86;
+        dummy.position.set(v.x, groundY + lowerH + cabH * 0.42 + 0.04, v.z);
+        dummy.rotation.set(0, v.rotY, 0);
+        dummy.scale.set(cabLen, cabH, cabW);
+        dummy.updateMatrix();
+        cabinIm.setMatrixAt(i, dummy.matrix);
+      });
+      bodyIm.instanceMatrix.needsUpdate = true;
+      if (bodyIm.instanceColor) bodyIm.instanceColor.needsUpdate = true;
+      cabinIm.instanceMatrix.needsUpdate = true;
+      worldGroup.add(bodyIm);
+      worldGroup.add(cabinIm);
+    }
+
+    // InstancedMesh 7, 8, 9: 樹木（幹共通＋広葉樹クラウン＋針葉樹円錐の3ドローコール）
+    const totalTrees = broadTreeList.length + pineTreeList.length;
+    if (totalTrees > 0) {
       const trunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 1.0, 5);
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.94, metalness: 0.0 });
-      const trunkIm = new THREE.InstancedMesh(trunkGeo, trunkMat, treeList.length);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e3b2c, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.12 });
+      const trunkIm = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
       trunkIm.name = 'CitySkyline_TreeTrunks';
       trunkIm.castShadow = false;
       trunkIm.receiveShadow = false;
 
-      const canopyGeo = new THREE.DodecahedronGeometry(0.95, 0);
-      const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.35 });
-      const canopyIm = new THREE.InstancedMesh(canopyGeo, canopyMat, treeList.length);
-      canopyIm.name = 'CitySkyline_TreeCanopies';
-      canopyIm.castShadow = false;
-      canopyIm.receiveShadow = false;
+      let tIdx = 0;
+      if (broadTreeList.length > 0) {
+        const canopyGeo = new THREE.DodecahedronGeometry(0.92, 0);
+        const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.16 });
+        const canopyIm = new THREE.InstancedMesh(canopyGeo, canopyMat, broadTreeList.length);
+        canopyIm.name = 'CitySkyline_TreeCanopies';
+        canopyIm.castShadow = false;
+        canopyIm.receiveShadow = false;
+        broadTreeList.forEach((t, i) => {
+          const sc = t.scale;
+          const trunkH = 1.15 * sc;
+          dummy.position.set(t.x, groundY + trunkH * 0.5 - 0.04, t.z);
+          dummy.rotation.set(0, i * 0.7, 0);
+          dummy.scale.set(sc, trunkH, sc);
+          dummy.updateMatrix();
+          trunkIm.setMatrixAt(tIdx++, dummy.matrix);
 
-      treeList.forEach((t, i) => {
-        const sc = t.scale;
-        const trunkH = 1.25 * sc;
-        dummy.position.set(t.x, groundY + trunkH * 0.5 - 0.04, t.z);
-        dummy.rotation.set(0, i * 0.7, 0);
-        dummy.scale.set(sc, trunkH, sc);
-        dummy.updateMatrix();
-        trunkIm.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(t.x, groundY + trunkH + 0.58 * sc, t.z);
+          dummy.rotation.set((i % 5) * 0.25, i * 1.1, 0);
+          dummy.scale.set(sc * 1.08, sc * 0.90, sc * 1.02);
+          dummy.updateMatrix();
+          canopyIm.setMatrixAt(i, dummy.matrix);
+          tmpCol.setHex(t.colorHex);
+          canopyIm.setColorAt(i, tmpCol);
+        });
+        canopyIm.instanceMatrix.needsUpdate = true;
+        if (canopyIm.instanceColor) canopyIm.instanceColor.needsUpdate = true;
+        worldGroup.add(canopyIm);
+      }
 
-        dummy.position.set(t.x, groundY + trunkH + 0.62 * sc, t.z);
-        dummy.rotation.set((i % 5) * 0.2, i * 1.1, 0);
-        dummy.scale.set(sc * 1.05, sc * 0.92, sc * 1.05);
-        dummy.updateMatrix();
-        canopyIm.setMatrixAt(i, dummy.matrix);
-        tmpCol.setHex(t.colorHex);
-        canopyIm.setColorAt(i, tmpCol);
-      });
+      if (pineTreeList.length > 0) {
+        const pineGeo = new THREE.ConeGeometry(0.88, 2.35, 6);
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.15 });
+        const pineIm = new THREE.InstancedMesh(pineGeo, pineMat, pineTreeList.length);
+        pineIm.name = 'CitySkyline_PineTrees';
+        pineIm.castShadow = false;
+        pineIm.receiveShadow = false;
+        pineTreeList.forEach((t, i) => {
+          const sc = t.scale;
+          const trunkH = 0.85 * sc;
+          dummy.position.set(t.x, groundY + trunkH * 0.5 - 0.04, t.z);
+          dummy.rotation.set(0, i * 0.5, 0);
+          dummy.scale.set(sc, trunkH, sc);
+          dummy.updateMatrix();
+          trunkIm.setMatrixAt(tIdx++, dummy.matrix);
+
+          dummy.position.set(t.x, groundY + trunkH + 1.05 * sc, t.z);
+          dummy.rotation.set(0, i * 0.9, 0);
+          dummy.scale.set(sc * 0.95, sc * 1.10, sc * 0.95);
+          dummy.updateMatrix();
+          pineIm.setMatrixAt(i, dummy.matrix);
+          tmpCol.setHex(t.colorHex);
+          pineIm.setColorAt(i, tmpCol);
+        });
+        pineIm.instanceMatrix.needsUpdate = true;
+        if (pineIm.instanceColor) pineIm.instanceColor.needsUpdate = true;
+        worldGroup.add(pineIm);
+      }
+
       trunkIm.instanceMatrix.needsUpdate = true;
-      canopyIm.instanceMatrix.needsUpdate = true;
-      if (canopyIm.instanceColor) canopyIm.instanceColor.needsUpdate = true;
       worldGroup.add(trunkIm);
-      worldGroup.add(canopyIm);
     }
 
-    // InstancedMesh 6 & 7: 外周街灯（ポール＋光源ヘッド）＋夕暮れ/ナイター近景グロースプライト
+    // InstancedMesh 10 & 11: 外周街灯（ポール＋光源ヘッド）＋夕暮れ/ナイター近景グロースプライト
     if (lampList.length > 0) {
       const postGeo = new THREE.CylinderGeometry(0.055, 0.085, 1.0, 5);
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.55, metalness: 0.55 });
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x363f4a, roughness: 0.58, metalness: 0.55 });
       const postIm = new THREE.InstancedMesh(postGeo, postMat, lampList.length);
       postIm.name = 'CitySkyline_LampPosts';
       postIm.castShadow = false;
       postIm.receiveShadow = false;
 
-      const bulbGeo = new THREE.SphereGeometry(0.18, 6, 5);
+      const bulbGeo = new THREE.SphereGeometry(0.17, 6, 5);
       const bulbMat = isLitTime
         ? new THREE.MeshBasicMaterial({ color: preset === 'night' ? 0xffe4a8 : 0xffd796 })
-        : new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.35, metalness: 0.1 });
+        : new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.4, metalness: 0.1 });
       const bulbIm = new THREE.InstancedMesh(bulbGeo, bulbMat, lampList.length);
       bulbIm.name = 'CitySkyline_LampBulbs';
       bulbIm.castShadow = false;
