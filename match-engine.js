@@ -9385,15 +9385,22 @@ function playHighlightScriptPlayer(ev, onComplete) {
           );
         }
         if (isPlayerGoal) {
-          playMatchSfx('sfx_goal_cheer', { delayMs: 20, volumeScale: isHomeGoal ? 1.15 : 0.9 });
+          playMatchSfx('sfx_goal_cheer', {
+            delayMs: 20,
+            volumeScale: isHomeGoal ? 1.12 : 0.92,
+            isHomeGoal,
+            isDramatic: Boolean(ev.isDramaticFullscreen)
+          });
           if (ev.isDramaticFullscreen && isHomeGoal) {
             playMatchSfx('sfx_applause', { delayMs: 320, volumeScale: 0.72 });
           }
         } else {
-          playMatchSfx('sfx_crowd_groan', { delayMs: 30, volumeScale: isHomeGoal ? 0.85 : 1.0 });
-          if (isHomeGoal) {
-            playMatchSfx('sfx_applause', { delayMs: 140, volumeScale: 0.35 });
-          }
+          playMatchSfx('sfx_goal_cheer', {
+            delayMs: 30,
+            volumeScale: isHomeGoal ? 1.0 : 0.9,
+            isHomeGoal,
+            isDramatic: Boolean(ev.isDramaticFullscreen)
+          });
         }
       } else if (cue.type === 'save_impact') {
         if (ev.side === 'home') {
@@ -15286,12 +15293,32 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   } else {
     const startLiveTimerAndAudio = () => {
       let hasKickedOff = false;
+      const syncMatchStadiumAcoustics = () => {
+        if (typeof SoundEngine === 'undefined' || !SoundEngine || typeof SoundEngine.setStadiumAcoustics !== 'function') return;
+        const stInfo = (homeClub && typeof getClubStadiumInfo === 'function') ? getClubStadiumInfo(homeClub) : null;
+        const cap = Math.max(1500, Number((stInfo && stInfo.capacity) || 32000));
+        const rawAtt = Number((matchData && (matchData.attendance || matchData.matchAttendance)) || 0);
+        const attRatio = rawAtt > 0 ? clamp(rawAtt / cap, 0.22, 1.0) : 0.86;
+        const spKind = matchData && matchData.specialContext && matchData.specialContext.kind ? String(matchData.specialContext.kind) : '';
+        const isBig = Boolean(
+          (matchData && (matchData.isDerby || matchData.isBigMatch || matchData.isPlayoff))
+          || spKind === 'derby' || spKind === 'top_clash' || spKind === 'title_decider'
+        );
+        SoundEngine.setStadiumAcoustics({
+          capacity: cap,
+          attendanceRatio: attRatio,
+          isBigMatch: isBig,
+          isHomePlayer: Boolean(homeClub && homeClub.isPlayer)
+        });
+      };
+
       const beginMatchNow = (audioAlreadyInMatch = false) => {
         if (hasKickedOff) return;
         if (matchLiveState.matchSessionSeq !== sessionSeq) return;
         if (matchLiveState.status !== 'FIRST_HALF') return;
         hasKickedOff = true;
         if (typeof SoundEngine !== 'undefined' && SoundEngine) {
+          syncMatchStadiumAcoustics();
           if (!audioAlreadyInMatch) {
             SoundEngine.setScene('match');
           }
@@ -15319,6 +15346,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
 
         // 試合前演出開始時点でスタジアム環境音（歓声）を途切れず接続
         if (typeof SoundEngine !== 'undefined' && SoundEngine) {
+          syncMatchStadiumAcoustics();
           SoundEngine.setScene('match');
         }
 
@@ -16311,7 +16339,11 @@ function playSimPitchMatchOn3d(options = {}) {
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.55 });
-          playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.48 });
+          if (e.side === 'home') {
+            playSimSfx('sfx_applause', { delayMs: 70, volumeScale: 0.56 });
+          } else {
+            playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.54 });
+          }
         }
       } else if (e.type === 'save') {
         const msg = e.skillTrait === '1対1の守護神'
@@ -16332,8 +16364,15 @@ function playSimPitchMatchOn3d(options = {}) {
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.62 });
-          playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.72 });
-          playSimSfx('sfx_applause', { delayMs: 220, volumeScale: 0.42 });
+          if (e.side === 'home') {
+            // ホームGKのビッグセーブ：安堵のどよめき＋厚い拍手
+            playSimSfx('sfx_crowd_groan', { delayMs: 55, volumeScale: 0.44 });
+            playSimSfx('sfx_applause', { delayMs: 170, volumeScale: 0.66 });
+          } else {
+            // アウェイGKに止められたホームの決定機：大きいため息
+            playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.84 });
+            playSimSfx('sfx_applause', { delayMs: 260, volumeScale: 0.24 });
+          }
           if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
             if (typeof Stadium3DViewer.triggerMatchSaveFx === 'function') {
               const is2ndSave = item.sec >= 45 * 60;
@@ -16855,9 +16894,17 @@ function playSimPitchMatchOn3d(options = {}) {
           const mm = String(Math.floor(totalClockSec / 60)).padStart(2, '0');
           const ss = String(totalClockSec % 60).padStart(2, '0');
           if (clockEl) clockEl.textContent = `${mm}:${ss}`;
+          const curMin = Math.max(1, Math.min(90, Math.floor(totalClockSec / 60) + 1));
           if (typeof updateMatchMomentumBar === 'function') {
-            const curMin = Math.max(1, Math.min(90, Math.floor(totalClockSec / 60) + 1));
             updateMatchMomentumBar(curMin, curFrame.t || 0);
+          }
+          if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdMomentum === 'function') {
+            const momArr = (typeof matchLiveState !== 'undefined' && matchLiveState && Array.isArray(matchLiveState.momentumBuckets))
+              ? matchLiveState.momentumBuckets
+              : null;
+            const rawMom = momArr && momArr[curMin - 1] != null ? Number(momArr[curMin - 1]) : 0;
+            const momNorm = Math.max(-1, Math.min(1, rawMom / 100));
+            SoundEngine.setCrowdMomentum(momNorm, simCommHomeGoals - simCommAwayGoals);
           }
         }
         // ゴール後の再開キックオフ直前ホイッスル（0.2秒粒度で蹴り出し直前に発火）
@@ -16923,7 +16970,12 @@ function playSimPitchMatchOn3d(options = {}) {
             };
           }
           playSimSfx('sfx_kick', { volumeScale: 0.92 });
-          playSimSfx('sfx_goal_cheer', { delayMs: 90, volumeScale: 1.0 });
+          playSimSfx('sfx_goal_cheer', {
+            delayMs: 70,
+            volumeScale: isDramaticGoal ? 1.12 : 1.0,
+            isHomeGoal: gIsHome,
+            isDramatic: isDramaticGoal
+          });
           if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.hapticImpact === 'function') {
             AppNative.hapticImpact('heavy');
           }
