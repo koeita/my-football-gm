@@ -1132,6 +1132,8 @@ function buildPlayerMatchStatsForMatch(params = {}) {
       const rat = typeof p.lastMatchRating === 'number' ? Number(p.lastMatchRating.toFixed(1)) : null;
 
       const stat = {
+        side: isHome ? 'h' : 'a',
+        slot: typeof p.slotIndex === 'number' ? p.slotIndex : null,
         min: mins,
         isSub: isSub ? 1 : 0,
         pos,
@@ -1344,10 +1346,24 @@ function buildPlayerMatchStatsForMatch(params = {}) {
   return playerMatchStats;
 }
 
+/**
+ * 試合当時の先発メンバー11名の軽量スナップショットを作成（過去サマリー復元用）
+ */
+function buildSlimMatchLineupSnapshot(starters) {
+  return (Array.isArray(starters) ? starters : []).filter(Boolean).map(p => ({
+    id: p.id,
+    name: p.name || '',
+    squadNumber: p.squadNumber != null ? p.squadNumber : null,
+    pos: p.assignedPos || p.primaryPosition || p.pos || 'CM',
+    slotIndex: typeof p.slotIndex === 'number' ? p.slotIndex : null
+  }));
+}
+
 if (typeof window !== 'undefined') {
   window.createEmptyPlayerExtStats = createEmptyPlayerExtStats;
   window.ensurePlayerExtStats = ensurePlayerExtStats;
   window.buildPlayerMatchStatsForMatch = buildPlayerMatchStatsForMatch;
+  window.buildSlimMatchLineupSnapshot = buildSlimMatchLineupSnapshot;
 }
 
 /**
@@ -1929,14 +1945,6 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     ftAwayScore: options.ftAwayScore != null ? options.ftAwayScore : null,
     simResult: options.simResult || null
   });
-  const ratingRes = calculateAndAssignMatchRatings(
-    homeClub, awayClub,
-    homeStarters, awayStarters,
-    homeSubs, awaySubs,
-    homeScore, awayScore,
-    homeScorers.concat(awayScorers),
-    { recordOfficial }
-  );
 
   const DEFENDER_POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'];
   const isDefOrGk = (p) => {
@@ -2109,10 +2117,6 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   if (recordOfficial && typeof applyPostMatchDiscipline === 'function') {
     applyPostMatchDiscipline(compCat, homeClub, awayClub, [...homeStarters, ...homeSubs], [...awayStarters, ...awaySubs], cardsMap, preSuspendedIds);
   }
-  if (recordOfficial && typeof updatePlayerMoraleAndStatuses === 'function') {
-    updatePlayerMoraleAndStatuses(homeClub, homeStarters, homeSubs, homeScore > awayScore, homeScore === awayScore);
-    updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
-  }
 
   const resolvedWeek = options.week != null ? options.week : 0;
   const quickDetailTeamStats = buildDetailedMatchTeamStats({
@@ -2151,12 +2155,26 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     yellowCardEvents,
     redCardEvents,
     cardsMap,
-    ratingRes,
+    ratingRes: null,
     dStats: quickDetailTeamStats,
     isExtraTime: Boolean(options.isExtraTime),
     compKey: compKey || 'd1',
     week: resolvedWeek
   });
+
+  const ratingRes = calculateAndAssignMatchRatings(
+    homeClub, awayClub,
+    homeStarters, awayStarters,
+    homeSubs, awaySubs,
+    homeScore, awayScore,
+    homeScorers.concat(awayScorers),
+    { recordOfficial, playerMatchStats, cardsMap, redCardEvents }
+  );
+
+  if (recordOfficial && typeof updatePlayerMoraleAndStatuses === 'function') {
+    updatePlayerMoraleAndStatuses(homeClub, homeStarters, homeSubs, homeScore > awayScore, homeScore === awayScore);
+    updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
+  }
 
   if (recordOfficial) {
     [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
@@ -2473,6 +2491,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       userWon,
       homeClub: matchHomeClub,
       awayClub: matchAwayClub,
+      homeFormation: matchHomeClub ? matchHomeClub.formation : null,
+      awayFormation: matchAwayClub ? matchAwayClub.formation : null,
+      homeLineup: buildSlimMatchLineupSnapshot(cupRatings.homeStarters),
+      awayLineup: buildSlimMatchLineupSnapshot(cupRatings.awayStarters),
       homeScore,
       awayScore,
       momPlayer: cupRatings.momPlayer,
@@ -2660,6 +2682,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       userWon,
       homeClub: isHome ? playerClub : oppClub,
       awayClub: isHome ? oppClub : playerClub,
+      homeFormation: (isHome ? playerClub : oppClub) ? (isHome ? playerClub : oppClub).formation : null,
+      awayFormation: (isHome ? oppClub : playerClub) ? (isHome ? oppClub : playerClub).formation : null,
+      homeLineup: buildSlimMatchLineupSnapshot(cupRatings.homeStarters),
+      awayLineup: buildSlimMatchLineupSnapshot(cupRatings.awayStarters),
       homeScore,
       awayScore,
       momPlayer: cupRatings.momPlayer,
@@ -2688,15 +2714,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     }
 
     currentDay.played = true;
+    currentDay.matchResult = {
+      ...matchData,
+      _simResult: null,
+      isHome,
+      oppClub,
+      title: matchData.compTitle,
+      scorers: homeScorers.concat(awayScorers)
+    };
     if (typeof generateCupMatchNews === 'function') {
-      currentDay.matchResult = {
-        ...matchData,
-        _simResult: null,
-        isHome,
-        oppClub,
-        title: matchData.compTitle,
-        scorers: homeScorers.concat(awayScorers)
-      };
       generateCupMatchNews(comp.name, oppClub, isHome, myScore, oppScore, userWon, `第${euroMd}節`);
     }
 
@@ -2969,6 +2995,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       pkHistory: simRes.pkHistory || [],
       homeClub: matchHomeClub,
       awayClub: matchAwayClub,
+      homeFormation: matchHomeClub ? matchHomeClub.formation : null,
+      awayFormation: matchAwayClub ? matchAwayClub.formation : null,
+      homeLineup: buildSlimMatchLineupSnapshot(poRatings.homeStarters),
+      awayLineup: buildSlimMatchLineupSnapshot(poRatings.awayStarters),
       homeScore,
       awayScore,
       momPlayer: poRatings.momPlayer,
@@ -3000,15 +3030,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     }
 
     currentDay.played = true;
+    currentDay.matchResult = {
+      ...matchData,
+      _simResult: null,
+      isHome,
+      oppClub,
+      title: matchData.compTitle,
+      scorers: homeScorers.concat(awayScorers)
+    };
     if (typeof generateCupMatchNews === 'function') {
-      currentDay.matchResult = {
-        ...matchData,
-        _simResult: null,
-        isHome,
-        oppClub,
-        title: matchData.compTitle,
-        scorers: homeScorers.concat(awayScorers)
-      };
       generateCupMatchNews(comp.name, oppClub, isHome, myScore, oppScore, userWon, `プレーオフ${legTitleSuffix}`);
     }
 
@@ -3258,6 +3288,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       userWon,
       homeClub: matchHomeClub,
       awayClub: matchAwayClub,
+      homeFormation: matchHomeClub ? matchHomeClub.formation : null,
+      awayFormation: matchAwayClub ? matchAwayClub.formation : null,
+      homeLineup: buildSlimMatchLineupSnapshot(cupRatings.homeStarters),
+      awayLineup: buildSlimMatchLineupSnapshot(cupRatings.awayStarters),
       homeScore,
       awayScore,
       ftHomeScore: simRes.ftHomeScore,
@@ -3615,6 +3649,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     pkHistory: simRes.pkHistory || [],
     homeClub: matchHomeClub,
     awayClub: matchAwayClub,
+    homeFormation: matchHomeClub ? matchHomeClub.formation : null,
+    awayFormation: matchAwayClub ? matchAwayClub.formation : null,
+    homeLineup: buildSlimMatchLineupSnapshot(cupFinalRatings.homeStarters),
+    awayLineup: buildSlimMatchLineupSnapshot(cupFinalRatings.awayStarters),
     homeScore,
     awayScore,
     momPlayer: cupFinalRatings.momPlayer,
@@ -4634,67 +4672,238 @@ function simulateMatch(homeClub, awayClub) {
 }
 
 /**
- * 試合出場選手の評価点を一括算出・付与し、MOM（最優秀選手）を選定する共通ロジック
- * - 基準ベース: 6.7（平均6.9〜7.0への是正）
- * - 勝敗補正: 勝 +0.4, 分 0.0, 負 -0.3
- * - 攻守貢献: 1ゴール +0.8, 1アシスト +0.5
- * - クリーンシート: GK/DF +0.5
- * - 大量失点: GK/DF 3失点 -0.3, 4失点以上 -0.5
- * - 適性・疲労: 薄適性 -0.1, 不適性 -0.3, 疲労度80超 -0.2
- * - 出場全選手から最高評価の選手を MOM に決定
+ * FotMob型の機械採点ロジックで試合出場選手の評価点を一括算出・付与し、MOMを選定する
+ * - 個人詳細スタッツ（シュート/xG・決定機逸・キーパス/xA・パス成功率・ドリブル・守備貢献・GK PSxG抑止/セーブ・ファウル・警告/退場）を直接反映
+ * - チーム勝敗バイアスは控えめ（勝 +0.16 / 負 -0.15）とし、勝チームの低調選手(6点台)や敗戦チームの躍動選手(7〜8点台)を自然に表現
+ * - レッドカード（一発退場・警告2枚目・早期退場）は大幅減点＋上限キャップを適用
  */
 function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awayStarters, homeSubs = [], awaySubs = [], homeScore = 0, awayScore = 0, allMatchGoals = [], options = {}) {
-  const { recordOfficial = true } = options;
+  const { recordOfficial = true, playerMatchStats = null, cardsMap = null, redCardEvents = null } = options;
   const isHomeWin = homeScore > awayScore;
   const isDraw = homeScore === awayScore;
   const isAwayWin = homeScore < awayScore;
 
-  const rModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.ratingModel)
-    ? MATCH_PATTERN_MODEL.ratingModel
-    : null;
   const sampleNormal01 = () => {
     const u1 = Math.max(1e-7, Math.random());
     const u2 = Math.random();
     return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
   };
 
-  const assignGroup = (club, starters, subs, scored, conceded, isWin, isDraw) => {
-    starters.forEach(p => {
-      let r = 6.7;
-      if (rModel && typeof rModel.starterMean === 'number') r = rModel.starterMean;
-      const pBaseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 72;
-      r += clamp((pBaseOvr - 70) * 0.025, -0.15, 0.45);
-      if (isWin) r += (rModel ? rModel.winShift : 0.4);
-      else if (isDraw) r += 0.0;
-      else r += (rModel ? rModel.lossShift : -0.3);
-
-      const role = POS_ROLE_GROUP[p.assignedPos || p.pos];
-      if (conceded === 0 && (role === 'GK' || role === 'DF')) {
-        r += (rModel ? rModel.cleanSheetGkDfBonus : 0.5);
-      } else if (conceded >= 4 && (role === 'GK' || role === 'DF')) {
-        r -= 0.5;
-      } else if (conceded === 3 && (role === 'GK' || role === 'DF')) {
-        r -= 0.3;
+  const redEventByPlayerId = new Map();
+  if (Array.isArray(redCardEvents)) {
+    redCardEvents.forEach(ev => {
+      if (ev && ev.player && ev.player.id != null) {
+        redEventByPlayerId.set(String(ev.player.id), ev);
       }
+    });
+  }
+
+  const getCardCounts = (p, pm) => {
+    const ycFromMap = (cardsMap && p && p.id && cardsMap[p.id]) ? (cardsMap[p.id].yellow || 0) : 0;
+    const rcFromMap = (cardsMap && p && p.id && cardsMap[p.id]) ? (cardsMap[p.id].red || 0) : 0;
+    const yc = pm && typeof pm.yc === 'number' ? pm.yc : ycFromMap;
+    const rc = pm && typeof pm.rc === 'number' ? pm.rc : rcFromMap;
+    return { yc, rc };
+  };
+
+  const resolveDetailRole = (pos) => {
+    if (pos === 'GK') return 'GK';
+    if (pos === 'CB') return 'CB';
+    if (['LB', 'RB', 'LWB', 'RWB', 'SB'].includes(pos)) return 'SB';
+    if (pos === 'DM') return 'DM';
+    if (pos === 'AM') return 'AM';
+    if (['LW', 'RW', 'WG', 'LM', 'RM', 'SM'].includes(pos)) return 'WG';
+    if (['CF', 'ST'].includes(pos)) return 'CF';
+    return 'CM';
+  };
+
+  const calcGoalAssistBonus = (goalsCount, assistsCount, pkGoalsCount, isMatchWinner) => {
+    let bonus = 0;
+    let remPk = Math.min(goalsCount, pkGoalsCount || 0);
+    for (let i = 0; i < goalsCount; i++) {
+      const isPk = remPk > 0;
+      if (isPk) remPk -= 1;
+      const baseG = isPk ? 0.65 : 0.82;
+      const decay = i === 0 ? 1.0 : (i === 1 ? 0.84 : 0.68);
+      bonus += baseG * decay;
+    }
+    if (isMatchWinner && goalsCount > 0) bonus += 0.14;
+    for (let i = 0; i < assistsCount; i++) {
+      bonus += i === 0 ? 0.54 : 0.42;
+    }
+    return bonus;
+  };
+
+  const calcStatDrivenDelta = (p, pm, detailRole, roleGroup, conceded, isSub, playedMins) => {
+    if (!pm) return 0;
+    let delta = 0;
+    const minScale = isSub ? clamp(playedMins / 45, 0.35, 1.0) : 1.0;
+
+    if (detailRole === 'GK') {
+      const gc = typeof pm.gc === 'number' ? pm.gc : conceded;
+      const sv = pm.sv || 0;
+      const psxg = typeof pm.psxg === 'number' ? pm.psxg : gc;
+      // FotMob GK評価の核：期待失点(PSxG)よりどれだけ防いだか＋セーブ本数
+      const goalsPrevented = psxg - gc;
+      delta += clamp(goalsPrevented * 0.58, -1.05, 1.25);
+      delta += clamp(sv * 0.11 - 0.16, -0.24, 0.72);
+      if (conceded === 0 && !isSub) delta += 0.46;
+      else if (gc >= 4) delta -= 0.52;
+      else if (gc === 3) delta -= 0.30;
+      else if (gc === 2) delta -= 0.12;
+      delta += clamp((pm.lb || 0) * 0.035, 0, 0.20);
+      if ((pm.pa || 0) >= 12) {
+        const acc = ((pm.pc || 0) / pm.pa) * 100;
+        delta += clamp((acc - 70) * 0.014, -0.18, 0.18);
+      }
+      return delta;
+    }
+
+    // 1. シュート・決定機逸（xG超過/未達）
+    const sh = pm.sh || 0;
+    const sot = pm.sot || 0;
+    const g = pm.g || 0;
+    const a = pm.a || 0;
+    const xg = pm.xg || 0;
+    const nonGoalSot = Math.max(0, sot - g);
+    delta += clamp(nonGoalSot * 0.085, 0, 0.30);
+    if (xg > g + 0.18) {
+      // 決定機を外した減点（高xGで無得点ほど明確に下がる）
+      delta -= clamp((xg - g - 0.12) * 0.52, 0, 0.68);
+    }
+    if (!isSub && (detailRole === 'CF' || detailRole === 'WG') && playedMins >= 60 && sh === 0 && (pm.kp || 0) === 0 && g === 0 && a === 0) {
+      // 前線の選手が試合から消えた場合
+      delta -= 0.36;
+    }
+
+    // 2. チャンスメイク（非アシストのキーパス・xA・ドリブル・クロス）
+    const extraKp = Math.max(0, (pm.kp || 0) - a);
+    const extraXa = Math.max(0, (pm.xa || 0) - a * 0.22);
+    delta += clamp(extraKp * 0.12, 0, 0.50);
+    delta += clamp(extraXa * 0.65, 0, 0.42);
+    delta += clamp((pm.dr || 0) * 0.09, 0, 0.38);
+    delta += clamp((pm.cr || 0) * 0.07, 0, 0.24);
+
+    // 3. パス精度・ゲーム支配（期待成功率との差分）
+    const pa = pm.pa || 0;
+    const pc = pm.pc || 0;
+    if (pa >= 12) {
+      const acc = (pc / pa) * 100;
+      const expAcc = (detailRole === 'CB' || detailRole === 'DM') ? 84
+        : ((detailRole === 'CM' || detailRole === 'SB') ? 80
+          : ((detailRole === 'AM' || detailRole === 'WG') ? 76 : 71));
+      delta += clamp((acc - expAcc) * 0.026, -0.38, 0.36);
+    }
+    if (!isSub && (roleGroup === 'MF' || roleGroup === 'DF') && pc >= 44) {
+      delta += clamp((pc - 42) * 0.0085, 0, 0.28);
+    }
+    delta += clamp((pm.lb || 0) * 0.048, 0, 0.24);
+
+    // 4. 守備貢献（タックル・インターセプト・クリア・ブロック・空中戦）
+    const defScore = (pm.tk || 0) * 0.11 + (pm.ic || 0) * 0.12 + (pm.cl || 0) * 0.055 + (pm.bl || 0) * 0.13 + (pm.aw || 0) * 0.055;
+    const expDefBase = detailRole === 'CB' ? 0.78
+      : ((detailRole === 'SB' || detailRole === 'DM') ? 0.60
+        : (detailRole === 'CM' ? 0.40 : (detailRole === 'AM' || detailRole === 'WG' ? 0.20 : 0.16)));
+    const expDef = expDefBase * minScale;
+    delta += clamp((defScore - expDef) * 0.80, -0.38 * minScale, 0.70);
+
+    // 5. 守備陣・DMの失点/無失点評価
+    if (!isSub && roleGroup === 'DF') {
+      if (conceded === 0) delta += 0.38;
+      else if (conceded >= 4) delta -= 0.72;
+      else if (conceded === 3) delta -= 0.46;
+      else if (conceded === 2) delta -= 0.20;
+    } else if (!isSub && detailRole === 'DM') {
+      if (conceded === 0) delta += 0.18;
+      else if (conceded >= 4) delta -= 0.34;
+      else if (conceded === 3) delta -= 0.18;
+    }
+
+    // 6. ファウル過多
+    const fl = pm.fl || 0;
+    if (fl >= 3) {
+      delta -= clamp((fl - 2) * 0.09, 0, 0.34);
+    }
+
+    return delta;
+  };
+
+  const applyDisciplinePenalty = (r, p, yc, rc, goalsInMatch) => {
+    let next = r;
+    if (rc > 0) {
+      const redEv = p && p.id != null ? redEventByPlayerId.get(String(p.id)) : null;
+      const isSecondYellow = Boolean((redEv && redEv.isSecondYellow) || yc >= 2);
+      const redMin = (redEv && typeof redEv.minute === 'number') ? redEv.minute : 62;
+      if (isSecondYellow) {
+        const earlyExtra = clamp((65 - redMin) * 0.008, 0, 0.30);
+        next -= (1.35 + earlyExtra);
+      } else {
+        // 一発退場：前半〜中盤の早期退場ほど厳しい減点
+        const earlyExtra = clamp((65 - redMin) * 0.013, 0, 0.50);
+        next -= (1.55 + earlyExtra);
+      }
+      const redCap = goalsInMatch > 0 ? Math.min(6.4, 5.5 + goalsInMatch * 0.55) : 5.6;
+      next = Math.min(next, redCap);
+    } else if (yc > 0) {
+      next -= 0.25 * yc;
+    }
+    return next;
+  };
+
+  const assignGroup = (club, starters, subs, scored, conceded, isWin, isDraw) => {
+    const goalDiff = scored - conceded;
+    starters.forEach(p => {
+      const pm = (playerMatchStats && p && p.id) ? (playerMatchStats[p.id] || null) : null;
+      const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
+      const detailRole = resolveDetailRole(pos);
+      const roleGroup = POS_ROLE_GROUP[pos] || (detailRole === 'GK' ? 'GK' : ((detailRole === 'CB' || detailRole === 'SB') ? 'DF' : ((detailRole === 'CF' || detailRole === 'WG') ? 'FW' : 'MF')));
+      const { yc, rc } = getCardCounts(p, pm);
+      const playedMins = (pm && typeof pm.min === 'number') ? pm.min : 90;
+
+      // ベース評価（中立 6.45：勝敗バイアスは控えめにし、個人スタッツと個人波で差がつく設計）
+      let r = 6.45;
+      const pBaseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 70;
+      r += clamp((pBaseOvr - 70) * 0.008, -0.08, 0.14);
+
+      if (isWin) r += 0.16 + (goalDiff >= 3 ? 0.08 : 0);
+      else if (!isDraw) r -= 0.15 + (goalDiff <= -3 ? 0.10 : 0);
 
       const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id).length;
-      r += goalsInMatch * (rModel ? rModel.goalBonus : 0.8);
-
       const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === p.id).length;
-      r += assistsInMatch * (rModel ? rModel.assistBonus : 0.5);
+      const pkGoalsInMatch = pm ? (pm.pkg || 0) : (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id && s.goalType === 'penalty').length;
+      const isMwg = pm ? Boolean(pm.mwg) : false;
+      r += calcGoalAssistBonus(goalsInMatch, assistsInMatch, pkGoalsInMatch, isMwg);
+
+      if (pm) {
+        r += calcStatDrivenDelta(p, pm, detailRole, roleGroup, conceded, false, playedMins);
+      } else {
+        // 単独呼び出しフォールバック（playerMatchStats なし）
+        if (conceded === 0 && (roleGroup === 'GK' || roleGroup === 'DF')) r += 0.42;
+        else if (conceded >= 4 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.65;
+        else if (conceded === 3 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.40;
+        else if (conceded === 2 && (roleGroup === 'GK' || roleGroup === 'DF')) r -= 0.18;
+      }
 
       if (p.assignedPos) {
         const fitInfo = getPositionFitInfo(p, p.assignedPos);
-        if (fitInfo.type === 'sub') r -= 0.1;
-        else if (fitInfo.type === 'out') r -= 0.3;
+        if (fitInfo.type === 'sub') r -= 0.08;
+        else if (fitInfo.type === 'out') r -= 0.24;
       }
 
       const ftg = typeof p.fatigue === 'number' ? p.fatigue : 0;
-      if (ftg >= 80) r -= 0.2;
+      if (ftg >= 80) r -= 0.15;
 
-      r += clamp(sampleNormal01() * 0.22, -0.35, 0.35);
-      r = clamp(r, 5.2, 9.8);
+      // スタッツに表れないデュエル・ロスト・ポジショニング等の個人パフォーマンス波
+      const waveStd = pm ? 0.36 : 0.46;
+      const waveCap = pm ? 0.82 : 0.95;
+      r += clamp(sampleNormal01() * waveStd, -waveCap, waveCap);
+
+      // カード・退場ペナルティ（退場時は上限キャップも適用）
+      r = applyDisciplinePenalty(r, p, yc, rc, goalsInMatch);
+
+      r = clamp(r, 3.2, 9.9);
       p.lastMatchRating = Number(r.toFixed(1));
+      if (pm) pm.rat = p.lastMatchRating;
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
@@ -4708,27 +4917,40 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
     });
 
     (subs || []).forEach(p => {
+      const pm = (playerMatchStats && p && p.id) ? (playerMatchStats[p.id] || null) : null;
       const inMin = typeof p.lastMatchSubMinute === 'number' ? p.lastMatchSubMinute : 68;
-      const playedMins = Math.max(1, 90 - inMin);
+      const playedMins = (pm && typeof pm.min === 'number') ? pm.min : Math.max(1, 90 - inMin);
       const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id).length;
       const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === p.id).length;
+      const { yc, rc } = getCardCounts(p, pm);
 
-      // 極端に出場時間が短い場合（15分未満かつ得点・アシストなし）は評価なし
-      if (playedMins < 15 && goalsInMatch === 0 && assistsInMatch === 0) {
+      // 15分未満かつ得点・アシスト・退場いずれも無しの場合は評価なし
+      if (playedMins < 15 && goalsInMatch === 0 && assistsInMatch === 0 && rc === 0) {
         p.lastMatchRating = null;
+        if (pm) pm.rat = null;
         return;
       }
 
-      let r = playedMins >= 30 ? 6.6 : (playedMins >= 15 ? 6.4 : 6.2);
-      if (isWin) r += playedMins >= 25 ? 0.3 : 0.2;
-      else if (!isDraw) r -= playedMins >= 25 ? 0.2 : 0.1;
+      const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
+      const detailRole = resolveDetailRole(pos);
+      const roleGroup = POS_ROLE_GROUP[pos] || (detailRole === 'GK' ? 'GK' : ((detailRole === 'CB' || detailRole === 'SB') ? 'DF' : ((detailRole === 'CF' || detailRole === 'WG') ? 'FW' : 'MF')));
 
-      r += goalsInMatch * 0.9;
-      r += assistsInMatch * 0.5;
+      let r = playedMins >= 30 ? 6.35 : (playedMins >= 15 ? 6.20 : 6.05);
+      if (isWin) r += 0.12;
+      else if (!isDraw) r -= 0.10;
 
-      r += randInt(-1, 1) * 0.1;
-      r = clamp(r, 5.4, 9.5);
+      const pkGoalsInMatch = pm ? (pm.pkg || 0) : 0;
+      const isMwg = pm ? Boolean(pm.mwg) : false;
+      r += calcGoalAssistBonus(goalsInMatch, assistsInMatch, pkGoalsInMatch, isMwg);
+      if (pm) {
+        r += calcStatDrivenDelta(p, pm, detailRole, roleGroup, conceded, true, playedMins) * 0.78;
+      }
+      r += clamp(sampleNormal01() * 0.28, -0.58, 0.58);
+      r = applyDisciplinePenalty(r, p, yc, rc, goalsInMatch);
+
+      r = clamp(r, 3.2, 9.6);
       p.lastMatchRating = Number(r.toFixed(1));
+      if (pm) pm.rat = p.lastMatchRating;
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
@@ -4745,15 +4967,22 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
   assignGroup(homeClub, homeStarters, homeSubs, homeScore, awayScore, isHomeWin, isDraw);
   assignGroup(awayClub, awayStarters, awaySubs, awayScore, homeScore, isAwayWin, isDraw);
 
-  // 全出場選手から MOM（Man of the Match）を選出（評価あり選手のみ対象）
+  // 全出場選手から MOM（Man of the Match）を選出（評価あり選手のみ対象・退場者は原則除外）
   const allEntries = [];
-  homeStarters.forEach(p => allEntries.push({ p, club: homeClub, isWinner: isHomeWin }));
-  awayStarters.forEach(p => allEntries.push({ p, club: awayClub, isWinner: isAwayWin }));
-  (homeSubs || []).forEach(p => { if (typeof p.lastMatchRating === 'number') allEntries.push({ p, club: homeClub, isWinner: isHomeWin }); });
-  (awaySubs || []).forEach(p => { if (typeof p.lastMatchRating === 'number') allEntries.push({ p, club: awayClub, isWinner: isAwayWin }); });
+  const pushEntry = (p, club, isWinner) => {
+    if (!p || typeof p.lastMatchRating !== 'number') return;
+    const pm = (playerMatchStats && p.id) ? (playerMatchStats[p.id] || null) : null;
+    const { rc } = getCardCounts(p, pm);
+    allEntries.push({ p, club, isWinner, hasRed: rc > 0 });
+  };
+  homeStarters.forEach(p => pushEntry(p, homeClub, isHomeWin));
+  awayStarters.forEach(p => pushEntry(p, awayClub, isAwayWin));
+  (homeSubs || []).forEach(p => pushEntry(p, homeClub, isHomeWin));
+  (awaySubs || []).forEach(p => pushEntry(p, awayClub, isAwayWin));
 
   allEntries.sort((a, b) => {
-    const ratDiff = (b.p.lastMatchRating || 6.7) - (a.p.lastMatchRating || 6.7);
+    if (a.hasRed !== b.hasRed) return a.hasRed ? 1 : -1;
+    const ratDiff = (b.p.lastMatchRating || 6.5) - (a.p.lastMatchRating || 6.5);
     if (Math.abs(ratDiff) > 0.01) return ratDiff;
     if (a.isWinner !== b.isWinner) return b.isWinner ? 1 : -1;
     const goalsA = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === a.p.id).length;
@@ -4766,6 +4995,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
   allEntries.forEach(entry => {
     const isMom = Boolean(momEntry && entry.p.id === momEntry.p.id);
     entry.p.isMOM = isMom;
+    if (playerMatchStats && entry.p && entry.p.id && playerMatchStats[entry.p.id]) {
+      playerMatchStats[entry.p.id].isMom = isMom ? 1 : 0;
+    }
     if (isMom && recordOfficial) {
       entry.p.momCount = (entry.p.momCount || 0) + 1;
       if (!entry.p.careerStats) entry.p.careerStats = { appearances: entry.p.appearances || 0, goals: entry.p.goals || 0, assists: entry.p.assists || 0 };
@@ -5174,16 +5406,6 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
 
   const allMatchGoals = homeScorers.concat(awayScorers);
 
-  // 評価点算出（基準6.7・平均約7.0・勝敗/攻守貢献/完封/MOM選出）
-  const ratingRes = calculateAndAssignMatchRatings(
-    homeClub, awayClub,
-    homeStarters, awayStarters,
-    homeSubs, awaySubs,
-    homeScore, awayScore,
-    allMatchGoals,
-    { recordOfficial: true }
-  );
-
   // 守備陣・GKのクリーンシート（CS: 完封数）加算
   const DEFENDER_POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'];
   const isDefenderOrGk = (p) => {
@@ -5415,11 +5637,22 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     yellowCardEvents,
     redCardEvents,
     cardsMap,
-    ratingRes,
+    ratingRes: null,
     dStats: leagueDetailStats,
     compKey: resolvedLeagueKey,
     week: resolvedWeek
   });
+
+  // FotMob型機械採点（カード・個人詳細スタッツ確定後に算出し、playerMatchStatsへ同期）
+  const ratingRes = calculateAndAssignMatchRatings(
+    homeClub, awayClub,
+    homeStarters, awayStarters,
+    homeSubs, awaySubs,
+    homeScore, awayScore,
+    allMatchGoals,
+    { recordOfficial: true, playerMatchStats, cardsMap, redCardEvents }
+  );
+
   [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
     if (p && p.id && playerMatchStats[p.id]) {
       _applyPlayerMatchStatToBucket(ensurePlayerExtStats(p), playerMatchStats[p.id]);
@@ -5464,6 +5697,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   return {
     homeScorers,
     awayScorers,
+    homeStarters,
+    awayStarters,
     momPlayer: ratingRes.momPlayer,
     momClub: ratingRes.momClub,
     momRating: ratingRes.momRating,
@@ -5770,7 +6005,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
 
     const leagueCompKey = leagueDivKey;
     if (match.week == null) match.week = weekIndex + 1;
-    const { homeScorers, awayScorers, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
+    const { homeScorers, awayScorers, homeStarters: matchHomeStarters, awayStarters: matchAwayStarters, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
     match.homeScorers = homeScorers;
     match.awayScorers = awayScorers;
     match.momPlayer = momPlayer;
@@ -5778,6 +6013,10 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     match.momRating = momRating;
     if (homeClub.isPlayer || awayClub.isPlayer) {
       match.playerMatchStats = playerMatchStats;
+      match.homeLineup = buildSlimMatchLineupSnapshot(matchHomeStarters);
+      match.awayLineup = buildSlimMatchLineupSnapshot(matchAwayStarters);
+      match.homeFormation = homeClub ? homeClub.formation : null;
+      match.awayFormation = awayClub ? awayClub.formation : null;
     }
 
     const matchObj = {
@@ -5786,6 +6025,10 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       compLabel: resolveCompetitionShortLabel(leagueCompKey),
       homeClub,
       awayClub,
+      homeFormation: homeClub ? homeClub.formation : null,
+      awayFormation: awayClub ? awayClub.formation : null,
+      homeLineup: (homeClub.isPlayer || awayClub.isPlayer) ? buildSlimMatchLineupSnapshot(matchHomeStarters) : null,
+      awayLineup: (homeClub.isPlayer || awayClub.isPlayer) ? buildSlimMatchLineupSnapshot(matchAwayStarters) : null,
       homeScore,
       awayScore,
       momPlayer,
@@ -6670,6 +6913,140 @@ function ensureClubStartersForMatch(club) {
   if (!preIsForeignEuro && (!Array.isArray(targetClub.players) || targetClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
     ensurePlayableClubStructure(targetClub);
   }
+  const canonicalEuroIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
+  const euroLookupId = canonicalEuroIdMap[targetClub.id] || targetClub.id;
+  const benchLimitForClub = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(targetClub) : 9;
+
+  // 外国クラブの控え選手を euroTransferList または決定論的プレースホルダーから補完し、ベンチ9名(GK1+FP8)を整えるヘルパー
+  const ensureForeignBenchAndFlags = (clubObj, startersArr) => {
+    if (!clubObj || !Array.isArray(clubObj.players)) return;
+    const starterIdSet = new Set((startersArr || []).filter(Boolean).map(p => p.id));
+    const existingIdSet = new Set(clubObj.players.filter(Boolean).map(p => p.id));
+    const usedNames = new Set();
+    const usedNums = new Set();
+    clubObj.players.forEach(p => {
+      if (!p) return;
+      if (p.name) usedNames.add(p.name);
+      if (p.fullName) usedNames.add(p.fullName);
+      if (p.squadNumber) usedNums.add(p.squadNumber);
+    });
+
+    // 1. euroTransferList に所属する同クラブの残り選手をすべて合流（最大25名まで）
+    if (typeof gameState !== 'undefined' && Array.isArray(gameState.euroTransferList)) {
+      const affiliatedRest = gameState.euroTransferList.filter(ep =>
+        ep && !ep.isRetired && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId) && !existingIdSet.has(ep.id)
+      );
+      for (const ep of affiliatedRest) {
+        if (clubObj.players.length >= 25) break;
+        ep.isStarter = false;
+        clubObj.players.push(ep);
+        existingIdSet.add(ep.id);
+        if (ep.name) usedNames.add(ep.name);
+        if (ep.fullName) usedNames.add(ep.fullName);
+        if (ep.squadNumber) usedNums.add(ep.squadNumber);
+      }
+    }
+
+    // 2. euroTransferList 未登録の中小クラブ等で控えが不足している場合のみベンチ用プレースホルダーを補完
+    const nonStartersNow = clubObj.players.filter(p => p && !p.isRetired && !starterIdSet.has(p.id) && !(p.loanStatus && p.loanStatus.isLoanOut));
+    if (nonStartersNow.length < benchLimitForClub) {
+      const benchSlots = ['GK', 'CB', 'LB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
+      const benchDefaultNums = [13, 15, 16, 14, 18, 20, 17, 19, 21];
+      const calBase = typeof getCalibratedForeignClubPower === 'function'
+        ? getCalibratedForeignClubPower(clubObj)
+        : (clubObj.basePower || clubObj.ovr || 66);
+      const benchBaseP = clamp(Math.round(calBase + 2), 50, 82);
+      const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
+      const isForeignClub = Boolean(clubObj.country && clubObj.country !== 'ENG');
+      const needCount = benchLimitForClub - nonStartersNow.length;
+      const hasBenchGk = nonStartersNow.some(p => (p.primaryPosition || p.pos) === 'GK');
+      const candidatePositions = hasBenchGk ? benchSlots.slice(1).concat(['CB']) : benchSlots;
+      for (let bIdx = 0; bIdx < needCount; bIdx++) {
+        const pos = candidatePositions[bIdx % candidatePositions.length];
+        const phSeedIdx = 11 + bIdx;
+        const ident = generateDeterministicAlphabetPlayerIdentity(seedBase, phSeedIdx, homeNat, usedNames);
+        usedNames.add(ident.displayName);
+        const offset = ((seedBase + phSeedIdx * 7) % 7) - 3;
+        const age = 19 + ((seedBase + phSeedIdx * 5) % 12);
+        const preferredFoot = (pos === 'LB' || pos === 'LW') ? 'Left' : (((seedBase + phSeedIdx) % 5 === 0) ? 'Left' : 'Right');
+        const phAttrs = typeof generatePositionAttributes === 'function'
+          ? generatePositionAttributes(pos, clamp(Math.round(benchBaseP + offset), 44, 85), { spreadScale: 0.4 })
+          : { finishing: benchBaseP, dribbling: benchBaseP, passing: benchBaseP, pace: benchBaseP, defending: benchBaseP, stamina: clamp(Math.round(benchBaseP + 2), 58, 86) };
+        const phWage = typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, phAttrs, age) : Math.max(4, Math.round(benchBaseP * 0.5));
+        let sqNum = benchDefaultNums[bIdx] || (12 + bIdx);
+        while (usedNums.has(sqNum) && sqNum < 99) sqNum++;
+        usedNums.add(sqNum);
+        const benchPh = {
+          id: `${clubObj.id}_b${bIdx + 1}`,
+          name: ident.displayName,
+          fullName: ident.fullName,
+          nationality: ident.nationality,
+          age,
+          preferredFoot,
+          squadNumber: sqNum,
+          pos,
+          primaryPosition: pos,
+          secondaryPositions: [],
+          assignedPos: null,
+          attributes: phAttrs,
+          wage: phWage,
+          salary: phWage * 52,
+          contractYears: 2 + ((seedBase + phSeedIdx) % 3),
+          fatigue: 0,
+          injuryDays: 0,
+          injuryWeeks: 0,
+          isRetired: false,
+          isStarter: false,
+          isBench: true,
+          slotIndex: null,
+          appearances: 0,
+          ratedAppearances: 0,
+          goals: 0,
+          assists: 0,
+          totalRating: 0,
+          careerStats: { appearances: 0, goals: 0, assists: 0 },
+          lastMatchRating: 6.5,
+          _isMatchPlaceholder: true
+        };
+        if (isForeignClub && curW > 0 && typeof applyInitialEuropeanDomesticStats === 'function') {
+          applyInitialEuropeanDomesticStats(benchPh, curW);
+        }
+        clubObj.players.push(benchPh);
+        existingIdSet.add(benchPh.id);
+      }
+    }
+
+    // 3. 先発11名と控えの isStarter / isBench フラグを整合（GK1名＋高OVR順に最大benchLimit名をベンチ登録）
+    clubObj.players.forEach(p => {
+      if (!p) return;
+      if (starterIdSet.has(p.id)) {
+        p.isStarter = true;
+        p.isBench = false;
+      } else {
+        p.isStarter = false;
+      }
+    });
+    const nonStartersFinal = clubObj.players.filter(p => p && !p.isRetired && !starterIdSet.has(p.id) && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const sortedSubs = nonStartersFinal.slice().sort((a, b) => {
+      const aInj = ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0) ? 1 : 0;
+      const bInj = ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0) ? 1 : 0;
+      if (aInj !== bInj) return aInj - bInj;
+      const aOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65;
+      const bOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65;
+      return bOvr - aOvr;
+    });
+    const benchSelectedIds = new Set();
+    const bestSubGk = sortedSubs.find(p => (p.primaryPosition || p.pos) === 'GK');
+    if (bestSubGk) benchSelectedIds.add(bestSubGk.id);
+    for (const cand of sortedSubs) {
+      if (benchSelectedIds.size >= benchLimitForClub) break;
+      benchSelectedIds.add(cand.id);
+    }
+    nonStartersFinal.forEach(p => {
+      p.isBench = benchSelectedIds.has(p.id);
+    });
+  };
+
   if (targetClub.players && targetClub.players.length >= 11) {
     if (typeof ensureValidSquadAndStarters === 'function' && targetClub.isPlayer) {
       ensureValidSquadAndStarters(targetClub);
@@ -6763,6 +7140,14 @@ function ensureClubStartersForMatch(club) {
       }
     }
 
+    // 外国クラブで控えが未合流（11名のみ等）またはベンチ未整理の場合は自動補完
+    if (preIsForeignEuro && !targetClub.isPlayer) {
+      const hasBenchPlayers = targetClub.players.some(p => p && !p.isRetired && !resolvedStarters.some(s => s && s.id === p.id) && p.isBench === true);
+      if (targetClub.players.length <= 11 || !hasBenchPlayers) {
+        ensureForeignBenchAndFlags(targetClub, resolvedStarters);
+      }
+    }
+
     applyForeignEuroMatchFatigueBaseline(targetClub, resolvedStarters);
     return resolvedStarters;
   }
@@ -6778,11 +7163,18 @@ function ensureClubStartersForMatch(club) {
     const baseP = clamp(Math.round(calBase + 5), 55, 85);
     const positions = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
     const defaultSquadNumbers = [1, 3, 4, 5, 2, 6, 8, 10, 11, 9, 7];
-    const canonicalEuroIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
-    const euroLookupId = canonicalEuroIdMap[targetClub.id] || targetClub.id;
     const affiliatedEuro = Array.isArray(gameState.euroTransferList)
-      ? gameState.euroTransferList.filter(ep => ep && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId))
+      ? gameState.euroTransferList.filter(ep => ep && !ep.isRetired && (ep.euroClubId === euroLookupId || ep.clubId === euroLookupId))
       : [];
+    // OVRの高い順に先発候補を選べるようソート
+    affiliatedEuro.sort((a, b) => {
+      const aSt = a.isStarter ? 1 : 0;
+      const bSt = b.isStarter ? 1 : 0;
+      if (aSt !== bSt) return bSt - aSt;
+      const aOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65;
+      const bOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65;
+      return bOvr - aOvr;
+    });
     const usedEuroIds = new Set();
     const usedNames = new Set();
     affiliatedEuro.forEach(ep => {
@@ -6793,14 +7185,18 @@ function ensureClubStartersForMatch(club) {
     const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
     const isForeignClub = Boolean(targetClub.country && targetClub.country !== 'ENG');
 
-    targetClub.players = positions.map((pos, idx) => {
+    const starterPlayers = positions.map((pos, idx) => {
       const matchEp = affiliatedEuro.find(ep => !usedEuroIds.has(ep.id) && (ep.pos === pos || POS_ROLE_GROUP[ep.pos] === POS_ROLE_GROUP[pos]));
       if (matchEp) {
         usedEuroIds.add(matchEp.id);
+        matchEp.isStarter = true;
+        matchEp.isBench = false;
+        matchEp.slotIndex = idx;
         if (!matchEp.assignedPos) matchEp.assignedPos = pos;
         return matchEp;
       }
       const ident = generateDeterministicAlphabetPlayerIdentity(seedBase, idx, homeNat, usedNames);
+      usedNames.add(ident.displayName);
       const offset = ((seedBase + idx * 7) % 7) - 3;
       const age = 21 + ((seedBase + idx * 5) % 11);
       const preferredFoot = (pos === 'LB' || pos === 'LW') ? 'Left' : (((seedBase + idx) % 5 === 0) ? 'Left' : 'Right');
@@ -6829,6 +7225,7 @@ function ensureClubStartersForMatch(club) {
         injuryWeeks: 0,
         isRetired: false,
         isStarter: true,
+        isBench: false,
         slotIndex: idx,
         appearances: 0,
         ratedAppearances: 0,
@@ -6844,10 +7241,15 @@ function ensureClubStartersForMatch(club) {
       }
       return newPlayer;
     });
+
+    targetClub.players = starterPlayers.slice();
+    // 先発11名に加えて控え選手（euroTransferListの残り全員＋不足分はベンチ用プレースホルダー）を合流
+    ensureForeignBenchAndFlags(targetClub, starterPlayers);
   }
-  const generatedStarters = targetClub.players.slice(0, 11);
-  applyForeignEuroMatchFatigueBaseline(targetClub, generatedStarters);
-  return generatedStarters;
+  const generatedStarters = targetClub.players.filter(p => p && p.isStarter).slice(0, 11);
+  const finalStarters = generatedStarters.length === 11 ? generatedStarters : targetClub.players.slice(0, 11);
+  applyForeignEuroMatchFatigueBaseline(targetClub, finalStarters);
+  return finalStarters;
 }
 
 /**
@@ -11945,67 +12347,339 @@ function resolveSummaryKitThemes(homeClub, awayClub, resolvedKits = null) {
 function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = null) {
   const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub, resolvedKits);
 
-  const getStartersList = (club) => {
-    if (!club || !club.players) return [];
-    if (club.isPlayer && typeof ensureValidSquadAndStarters === 'function') {
-      ensureValidSquadAndStarters(club);
+  const isPastSummary = Boolean(md && md._isPastSummary);
+  const savedPmMap = (md && md.playerMatchStats && typeof md.playerMatchStats === 'object' && Object.keys(md.playerMatchStats).length > 0)
+    ? md.playerMatchStats
+    : null;
+  const homeScorers = (md && Array.isArray(md.homeScorers)) ? md.homeScorers : [];
+  const awayScorers = (md && Array.isArray(md.awayScorers)) ? md.awayScorers : [];
+  const homeSubEvs = (md && Array.isArray(md.homeSubEvents)) ? md.homeSubEvents : [];
+  const awaySubEvs = (md && Array.isArray(md.awaySubEvents)) ? md.awaySubEvents : [];
+
+  const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+  const getScorerId = (s) => (s && s.scorer && s.scorer.id) || (s && s.scorerId) || null;
+  const getAssisterId = (s) => (s && s.assister && s.assister.id) || (s && s.assisterId) || null;
+
+  const homeRosterIds = new Set(((homeClub && Array.isArray(homeClub.players)) ? homeClub.players : []).filter(Boolean).map(p => String(p.id)));
+  const awayRosterIds = new Set(((awayClub && Array.isArray(awayClub.players)) ? awayClub.players : []).filter(Boolean).map(p => String(p.id)));
+
+  // イベントから選手IDごとの所属サイド・フォールバック基本情報を収集（退団済み選手・既存セーブ対応）
+  const homeEventIds = new Set();
+  const awayEventIds = new Set();
+  const fallbackPlayerMetaById = new Map();
+  const registerFallbackMeta = (obj, side) => {
+    if (!obj || obj.id == null) return;
+    const key = String(obj.id);
+    if (side === 'h') homeEventIds.add(key);
+    else if (side === 'a') awayEventIds.add(key);
+    const prev = fallbackPlayerMetaById.get(key) || { id: obj.id };
+    fallbackPlayerMetaById.set(key, {
+      id: obj.id,
+      name: obj.name || prev.name || '選手',
+      squadNumber: obj.squadNumber != null ? obj.squadNumber : (prev.squadNumber != null ? prev.squadNumber : null),
+      pos: obj.pos || obj.assignedPos || obj.primaryPosition || prev.pos || 'CM',
+      assignedPos: obj.assignedPos || obj.pos || prev.assignedPos || prev.pos || 'CM',
+      slotIndex: typeof obj.slotIndex === 'number' ? obj.slotIndex : (typeof prev.slotIndex === 'number' ? prev.slotIndex : null)
+    });
+  };
+  homeScorers.forEach(s => {
+    if (s && s.scorer) registerFallbackMeta(s.scorer, 'h');
+    else if (s && s.scorerId) registerFallbackMeta({ id: s.scorerId, name: s.name }, 'h');
+    if (s && s.assister) registerFallbackMeta(s.assister, 'h');
+  });
+  awayScorers.forEach(s => {
+    if (s && s.scorer) registerFallbackMeta(s.scorer, 'a');
+    else if (s && s.scorerId) registerFallbackMeta({ id: s.scorerId, name: s.name }, 'a');
+    if (s && s.assister) registerFallbackMeta(s.assister, 'a');
+  });
+  homeSubEvs.forEach(ev => {
+    if (ev && ev.outPlayer) registerFallbackMeta(ev.outPlayer, 'h');
+    if (ev && ev.inPlayer) registerFallbackMeta(ev.inPlayer, 'h');
+  });
+  awaySubEvs.forEach(ev => {
+    if (ev && ev.outPlayer) registerFallbackMeta(ev.outPlayer, 'a');
+    if (ev && ev.inPlayer) registerFallbackMeta(ev.inPlayer, 'a');
+  });
+  if (md && Array.isArray(md.yellowCardEvents)) {
+    md.yellowCardEvents.forEach(ev => {
+      if (!ev || !ev.player) return;
+      const side = (homeClub && sameId(ev.clubId, homeClub.id)) ? 'h' : ((awayClub && sameId(ev.clubId, awayClub.id)) ? 'a' : null);
+      registerFallbackMeta(ev.player, side);
+    });
+  }
+  if (md && Array.isArray(md.redCardEvents)) {
+    md.redCardEvents.forEach(ev => {
+      if (!ev || !ev.player) return;
+      const side = (homeClub && sameId(ev.clubId, homeClub.id)) ? 'h' : ((awayClub && sameId(ev.clubId, awayClub.id)) ? 'a' : null);
+      registerFallbackMeta(ev.player, side);
+    });
+  }
+  if (md && md.momPlayer && md.momPlayer.id != null) {
+    const momSide = (md.momClub && homeClub && sameId(md.momClub.id, homeClub.id))
+      ? 'h'
+      : ((md.momClub && awayClub && sameId(md.momClub.id, awayClub.id)) ? 'a' : null);
+    registerFallbackMeta(md.momPlayer, momSide);
+  }
+
+  const resolvePlayerForMatch = (pid, club, overrideMeta = null) => {
+    if (pid == null && !overrideMeta) return null;
+    const targetId = pid != null ? pid : overrideMeta.id;
+    let base = null;
+    if (club && Array.isArray(club.players)) {
+      base = club.players.find(x => x && sameId(x.id, targetId)) || null;
     }
-    const starters = club.players.filter(p => p.isStarter && !p.isRetired);
-    if (starters.length === 11) return starters;
-    if (starters.length > 0) {
-      const rest = club.players.filter(p => !starters.some(s => s.id === p.id) && !p.isRetired);
-      return starters.concat(rest.slice(0, 11 - starters.length));
+    if (!base && typeof findPlayerWithContextById === 'function' && targetId != null) {
+      try {
+        const ctx = findPlayerWithContextById(targetId);
+        if (ctx && ctx.player) base = ctx.player;
+      } catch (_) {}
     }
-    return club.players.slice(0, 11);
+    const fb = targetId != null ? fallbackPlayerMetaById.get(String(targetId)) : null;
+    if (!base) {
+      const src = overrideMeta || fb;
+      if (!src) return null;
+      return {
+        id: targetId,
+        name: (overrideMeta && overrideMeta.name) || (fb && fb.name) || '選手',
+        squadNumber: (overrideMeta && overrideMeta.squadNumber != null) ? overrideMeta.squadNumber : (fb && fb.squadNumber != null ? fb.squadNumber : null),
+        pos: (overrideMeta && (overrideMeta.pos || overrideMeta.assignedPos)) || (fb && fb.pos) || 'CM',
+        primaryPosition: (overrideMeta && (overrideMeta.pos || overrideMeta.assignedPos)) || (fb && fb.pos) || 'CM',
+        assignedPos: (overrideMeta && (overrideMeta.assignedPos || overrideMeta.pos)) || (fb && fb.assignedPos) || 'CM',
+        slotIndex: (overrideMeta && typeof overrideMeta.slotIndex === 'number') ? overrideMeta.slotIndex : (fb && typeof fb.slotIndex === 'number' ? fb.slotIndex : null)
+      };
+    }
+    if (!overrideMeta) return base;
+    const nextPos = overrideMeta.assignedPos || overrideMeta.pos || base.assignedPos || base.primaryPosition || base.pos;
+    const hasExplicitSlot = typeof overrideMeta.slotIndex === 'number';
+    const keepBaseSlot = !hasExplicitSlot && nextPos && base.assignedPos && nextPos === base.assignedPos && typeof base.slotIndex === 'number';
+    return {
+      ...base,
+      assignedPos: nextPos,
+      slotIndex: hasExplicitSlot ? overrideMeta.slotIndex : (keepBaseSlot ? base.slotIndex : null)
+    };
   };
 
-  const homeStarters = getStartersList(homeClub);
-  const awayStarters = getStartersList(awayClub);
+  const resolvePmSide = (pidStr, pm) => {
+    if (pm && (pm.side === 'h' || pm.side === 'a')) return pm.side;
+    const inH = homeRosterIds.has(pidStr);
+    const inA = awayRosterIds.has(pidStr);
+    if (inH && !inA) return 'h';
+    if (inA && !inH) return 'a';
+    const evH = homeEventIds.has(pidStr);
+    const evA = awayEventIds.has(pidStr);
+    if (evH && !evA) return 'h';
+    if (evA && !evH) return 'a';
+    return null;
+  };
 
-  const buildSubEntries = (club, evList, fallbackList) => {
-    if (Array.isArray(evList) && evList.length > 0) {
-      return evList.map(ev => {
-        const fullIn = (club && club.players && ev.inPlayer) ? (club.players.find(x => x.id === ev.inPlayer.id) || ev.inPlayer) : ev.inPlayer;
-        return { p: fullIn, inMinute: ev.minute || 68 };
-      }).filter(x => x.p);
+  const getCurrentStartersFallback = (club) => {
+    if (!club || !club.players) return [];
+    if (!isPastSummary && club.isPlayer && typeof ensureValidSquadAndStarters === 'function') {
+      ensureValidSquadAndStarters(club);
     }
-    return (fallbackList || []).map(p => ({ p, inMinute: p.lastMatchSubMinute || 68 }));
+    const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
+    if (starters.length === 11) return starters;
+    if (starters.length > 0) {
+      const rest = club.players.filter(p => p && !starters.some(s => sameId(s.id, p.id)) && !p.isRetired);
+      return starters.concat(rest.slice(0, 11 - starters.length));
+    }
+    return club.players.filter(Boolean).slice(0, 11);
+  };
+
+  const resolveHistoricalStarters = (club, sideKey, lineupSnap, subEvs, scorers) => {
+    const subInIds = new Set(subEvs.map(ev => ev && ev.inPlayer && ev.inPlayer.id).filter(v => v != null).map(String));
+
+    // 1. 試合保存時の先発スナップショット（最優先）
+    if (Array.isArray(lineupSnap) && lineupSnap.length > 0) {
+      const list = [];
+      const seen = new Set();
+      lineupSnap.forEach(item => {
+        if (!item || item.id == null) return;
+        const k = String(item.id);
+        if (seen.has(k)) return;
+        const resolved = resolvePlayerForMatch(item.id, club, item);
+        if (resolved) {
+          seen.add(k);
+          list.push(resolved);
+        }
+      });
+      if (list.length > 0) return list;
+    }
+
+    // 2. 既存セーブ含む playerMatchStats（isSub === 0）から当時の先発を復元
+    if (savedPmMap) {
+      const fromPm = [];
+      const seen = new Set();
+      Object.entries(savedPmMap).forEach(([pidStr, pm]) => {
+        if (!pm || pm.isSub) return;
+        if (resolvePmSide(pidStr, pm) !== sideKey) return;
+        if (seen.has(pidStr)) return;
+        const resolved = resolvePlayerForMatch(pidStr, club, {
+          id: pidStr,
+          pos: pm.pos || null,
+          assignedPos: pm.pos || null,
+          slotIndex: typeof pm.slot === 'number' ? pm.slot : null
+        });
+        if (resolved) {
+          seen.add(pidStr);
+          fromPm.push(resolved);
+        }
+      });
+      if (fromPm.length > 0) {
+        if (fromPm.length < 11) {
+          const fallbackPool = getCurrentStartersFallback(club);
+          for (const fp of fallbackPool) {
+            if (fromPm.length >= 11) break;
+            if (!fp || seen.has(String(fp.id)) || subInIds.has(String(fp.id))) continue;
+            seen.add(String(fp.id));
+            fromPm.push(fp);
+          }
+        }
+        return fromPm.slice(0, 11);
+      }
+    }
+
+    // 3. フォールバック（現在スタメンを軸に、交代OUTや先発得点者が抜けていれば差し替えて整合）
+    const baseStarters = getCurrentStartersFallback(club).slice();
+    const baseIds = new Set(baseStarters.map(p => String(p.id)));
+    const mustBeStarterIds = [];
+    subEvs.forEach(ev => {
+      if (ev && ev.outPlayer && ev.outPlayer.id != null && !subInIds.has(String(ev.outPlayer.id))) {
+        mustBeStarterIds.push(ev.outPlayer.id);
+      }
+    });
+    scorers.forEach(s => {
+      const sid = getScorerId(s);
+      if (sid != null && !subInIds.has(String(sid))) mustBeStarterIds.push(sid);
+    });
+    const protectedIds = new Set(mustBeStarterIds.map(String));
+    scorers.forEach(s => {
+      const aid = getAssisterId(s);
+      if (aid != null && !subInIds.has(String(aid))) protectedIds.add(String(aid));
+    });
+    for (const reqId of mustBeStarterIds) {
+      const key = String(reqId);
+      if (baseIds.has(key)) continue;
+      const resolved = resolvePlayerForMatch(reqId, club, fallbackPlayerMetaById.get(key) || null);
+      if (!resolved) continue;
+      if (baseStarters.length < 11) {
+        baseStarters.push(resolved);
+        baseIds.add(key);
+      } else {
+        const replaceIdx = baseStarters.findIndex(p => p && !protectedIds.has(String(p.id)));
+        if (replaceIdx >= 0) {
+          baseIds.delete(String(baseStarters[replaceIdx].id));
+          baseStarters[replaceIdx] = resolved;
+          baseIds.add(key);
+        }
+      }
+    }
+    return baseStarters;
+  };
+
+  const homeStarters = resolveHistoricalStarters(homeClub, 'h', md && md.homeLineup, homeSubEvs, homeScorers);
+  const awayStarters = resolveHistoricalStarters(awayClub, 'a', md && md.awayLineup, awaySubEvs, awayScorers);
+
+  const buildSubEntries = (club, sideKey, evList, fallbackList, startersList, scorersList) => {
+    const starterIdSet = new Set((startersList || []).filter(Boolean).map(p => String(p.id)));
+    const byId = new Map();
+    if (Array.isArray(evList) && evList.length > 0) {
+      evList.forEach(ev => {
+        if (!ev || !ev.inPlayer || ev.inPlayer.id == null) return;
+        const k = String(ev.inPlayer.id);
+        if (starterIdSet.has(k) || byId.has(k)) return;
+        const pm = savedPmMap && savedPmMap[k];
+        const fullIn = resolvePlayerForMatch(ev.inPlayer.id, club, {
+          ...ev.inPlayer,
+          pos: (pm && pm.pos) || ev.inPlayer.pos || null
+        });
+        if (fullIn) byId.set(k, { p: fullIn, inMinute: ev.minute || 68 });
+      });
+    }
+    // savedPmMap に isSub === 1 として記録されている途中出場選手を漏れなく補完
+    if (savedPmMap) {
+      Object.entries(savedPmMap).forEach(([pidStr, pm]) => {
+        if (!pm || !pm.isSub) return;
+        if (resolvePmSide(pidStr, pm) !== sideKey) return;
+        if (starterIdSet.has(pidStr) || byId.has(pidStr)) return;
+        const fullIn = resolvePlayerForMatch(pidStr, club, { id: pidStr, pos: pm.pos || null });
+        if (fullIn) {
+          const estInMin = typeof pm.min === 'number' ? Math.max(1, Math.min(89, 90 - pm.min)) : 68;
+          byId.set(pidStr, { p: fullIn, inMinute: estInMin });
+        }
+      });
+    }
+    // ライブ試合直後（過去サマリーではない）かつ上記が空の場合のみ matchLiveState フォールバックを使用
+    if (!isPastSummary && byId.size === 0 && !savedPmMap && Array.isArray(fallbackList) && fallbackList.length > 0) {
+      fallbackList.forEach(p => {
+        if (!p || p.id == null) return;
+        const k = String(p.id);
+        if (starterIdSet.has(k) || byId.has(k)) return;
+        byId.set(k, { p, inMinute: p.lastMatchSubMinute || 68 });
+      });
+    }
+    // 最終安全網：スコア欄の得点者・アシスト者が先発にも交代にもいない場合は途中出場として確実に表示
+    (scorersList || []).forEach(s => {
+      const checkAndEnsure = (pid, fallbackObj) => {
+        if (pid == null) return;
+        const k = String(pid);
+        if (starterIdSet.has(k) || byId.has(k)) return;
+        const resolved = resolvePlayerForMatch(pid, club, fallbackObj || fallbackPlayerMetaById.get(k) || null);
+        if (resolved) {
+          const estInMin = Math.max(1, Math.min(85, (s.minute || 70) - 5));
+          byId.set(k, { p: resolved, inMinute: estInMin });
+        }
+      };
+      checkAndEnsure(getScorerId(s), s && s.scorer ? s.scorer : { id: getScorerId(s), name: s && s.name });
+      checkAndEnsure(getAssisterId(s), s && s.assister ? s.assister : null);
+    });
+    return Array.from(byId.values());
   };
   const buildSubOutMap = (evList) => {
     const outMap = new Map();
     if (Array.isArray(evList)) {
       evList.forEach(ev => {
-        if (ev && ev.outPlayer && ev.outPlayer.id) {
-          outMap.set(ev.outPlayer.id, ev.minute || 68);
+        if (ev && ev.outPlayer && ev.outPlayer.id != null) {
+          outMap.set(String(ev.outPlayer.id), ev.minute || 68);
         }
       });
     }
     return outMap;
   };
 
-  const homeSubEntries = buildSubEntries(homeClub, md && md.homeSubEvents, (typeof matchLiveState !== 'undefined' && matchLiveState.homeSubs) ? matchLiveState.homeSubs : []);
-  const awaySubEntries = buildSubEntries(awayClub, md && md.awaySubEvents, (typeof matchLiveState !== 'undefined' && matchLiveState.awaySubs) ? matchLiveState.awaySubs : []);
-  const homeSubOutMap = buildSubOutMap(md && md.homeSubEvents);
-  const awaySubOutMap = buildSubOutMap(md && md.awaySubEvents);
+  const homeSubEntries = buildSubEntries(homeClub, 'h', homeSubEvs, (!isPastSummary && typeof matchLiveState !== 'undefined' && matchLiveState.homeSubs) ? matchLiveState.homeSubs : [], homeStarters, homeScorers);
+  const awaySubEntries = buildSubEntries(awayClub, 'a', awaySubEvs, (!isPastSummary && typeof matchLiveState !== 'undefined' && matchLiveState.awaySubs) ? matchLiveState.awaySubs : [], awayStarters, awayScorers);
+  const homeSubOutMap = buildSubOutMap(homeSubEvs);
+  const awaySubOutMap = buildSubOutMap(awaySubEvs);
 
-  const homeScorers = md.homeScorers || [];
-  const awayScorers = md.awayScorers || [];
   const yellowByPlayerId = new Map();
   if (md && Array.isArray(md.yellowCardEvents)) {
     md.yellowCardEvents.forEach(yc => {
-      if (yc && yc.player && yc.player.id) {
-        yellowByPlayerId.set(yc.player.id, (yellowByPlayerId.get(yc.player.id) || 0) + 1);
+      if (yc && yc.player && yc.player.id != null) {
+        const k = String(yc.player.id);
+        yellowByPlayerId.set(k, (yellowByPlayerId.get(k) || 0) + 1);
       }
     });
   }
   const redByPlayerId = new Map();
   if (md && Array.isArray(md.redCardEvents)) {
     md.redCardEvents.forEach(rc => {
-      if (rc && rc.player && rc.player.id) {
-        redByPlayerId.set(rc.player.id, rc.minute || null);
+      if (rc && rc.player && rc.player.id != null) {
+        redByPlayerId.set(String(rc.player.id), rc.minute || null);
       }
     });
   }
+
+  const getSavedRatingForPlayer = (p) => {
+    if (!p || p.id == null) return undefined;
+    if (savedPmMap) {
+      const pm = savedPmMap[p.id] || savedPmMap[String(p.id)];
+      if (pm && Object.prototype.hasOwnProperty.call(pm, 'rat')) {
+        return pm.rat;
+      }
+    }
+    return isPastSummary ? undefined : p.lastMatchRating;
+  };
 
   const POS_ORDER = {
     GK: 1,
@@ -12034,12 +12708,19 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     if (unusedBench) {
       return { isNoRating: true, rat: '-', numRat: 0, isMom: false, ratClass: 'summary-rat-none', pillClass: 'is-rat-none' };
     }
-    const isNoRating = (p.lastMatchRating === null) || (isSub && playedMins < 15 && goalsCount === 0 && assistsCount === 0 && typeof p.lastMatchRating !== 'number');
-    const hasNumRating = !isNoRating && typeof p.lastMatchRating === 'number';
-    const rat = isNoRating ? '-' : (hasNumRating ? p.lastMatchRating.toFixed(1) : '6.7');
+    const rawRat = getSavedRatingForPlayer(p);
+    const isNoRating = (rawRat === null) || (isSub && playedMins < 15 && goalsCount === 0 && assistsCount === 0 && typeof rawRat !== 'number');
+    const hasNumRating = !isNoRating && typeof rawRat === 'number';
+    const fallbackRat = (goalsCount > 0 || assistsCount > 0)
+      ? Math.min(9.5, 6.7 + goalsCount * 0.8 + assistsCount * 0.4).toFixed(1)
+      : '6.7';
+    const rat = isNoRating ? '-' : (hasNumRating ? rawRat.toFixed(1) : fallbackRat);
     const numRat = isNoRating ? 0 : Number(rat);
-    const explicitMomId = (md && md.momPlayer && md.momPlayer.id) ? md.momPlayer.id : null;
-    const isMom = !isNoRating && (explicitMomId ? (p.id === explicitMomId) : Boolean(p.isMOM));
+    const explicitMomId = (md && md.momPlayer && md.momPlayer.id != null) ? md.momPlayer.id : null;
+    const savedPm = (savedPmMap && p && p.id != null) ? (savedPmMap[p.id] || savedPmMap[String(p.id)]) : null;
+    const isMom = !isNoRating && (explicitMomId != null
+      ? sameId(p.id, explicitMomId)
+      : (savedPm ? Boolean(savedPm.isMom) : (!isPastSummary && Boolean(p.isMOM))));
     let ratClass = 'summary-rat-mid';
     let pillClass = 'is-rat-mid';
     if (isNoRating) {
@@ -12062,29 +12743,30 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   };
 
   const buildBenchEntries = (club, starters, subEntries) => {
-    const starterIds = new Set(starters.map(p => p.id));
+    const starterIds = new Set(starters.filter(Boolean).map(p => String(p.id)));
     const subInMap = new Map();
     (subEntries || []).forEach(se => {
-      if (se && se.p && !starterIds.has(se.p.id)) {
-        subInMap.set(se.p.id, se.inMinute || 68);
+      if (se && se.p && !starterIds.has(String(se.p.id))) {
+        subInMap.set(String(se.p.id), se.inMinute || 68);
       }
     });
     const benchMap = new Map();
     // 1. 途中出場した選手（ベンチ外から呼ばれた例外も漏れなく含める）
     (subEntries || []).forEach(se => {
-      if (se && se.p && !starterIds.has(se.p.id)) {
-        benchMap.set(se.p.id, { p: se.p, playedSub: true, inMinute: se.inMinute || 68 });
+      if (se && se.p && !starterIds.has(String(se.p.id))) {
+        benchMap.set(String(se.p.id), { p: se.p, playedSub: true, inMinute: se.inMinute || 68 });
       }
     });
     // 2. ベンチ入り未出場選手も含めて全員追加
     const allPlayers = (club && Array.isArray(club.players)) ? club.players : [];
     const benchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(club) : 9;
     const benchCandidates = allPlayers
-      .filter(p => p && !starterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && p.isBench !== false)
+      .filter(p => p && !starterIds.has(String(p.id)) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && p.isBench !== false)
       .sort((a, b) => (POS_ORDER[a.primaryPosition || a.pos] || 99) - (POS_ORDER[b.primaryPosition || b.pos] || 99));
     benchCandidates.forEach(p => {
-      if (!benchMap.has(p.id) && benchMap.size < Math.max(benchLimit, subInMap.size)) {
-        benchMap.set(p.id, { p, playedSub: false, inMinute: null });
+      const k = String(p.id);
+      if (!benchMap.has(k) && benchMap.size < Math.max(benchLimit, subInMap.size)) {
+        benchMap.set(k, { p, playedSub: false, inMinute: null });
       }
     });
     // 途中出場（早い順）→ 未出場ベンチ（ポジション順）
@@ -12099,9 +12781,11 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const getAvgRatingInfo = (club, starters, subEntries) => {
     const benchEntries = buildBenchEntries(club, starters, subEntries);
     const playedSubs = benchEntries.filter(be => be.playedSub).map(be => be.p);
-    const rated = starters.concat(playedSubs).filter(p => typeof p.lastMatchRating === 'number');
-    const hasAvg = rated.length > 0;
-    const avgStr = hasAvg ? (rated.reduce((s, p) => s + p.lastMatchRating, 0) / rated.length).toFixed(1) : '-';
+    const ratedNums = starters.concat(playedSubs)
+      .map(p => getSavedRatingForPlayer(p))
+      .filter(v => typeof v === 'number');
+    const hasAvg = ratedNums.length > 0;
+    const avgStr = hasAvg ? (ratedNums.reduce((s, v) => s + v, 0) / ratedNums.length).toFixed(1) : '-';
     const avgNum = hasAvg ? Number(avgStr) : 0;
     let avgClass = 'is-rat-none';
     if (hasAvg) {
@@ -12114,7 +12798,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   };
 
   const assignSlotCoords = (club, starters, isHome) => {
-    const formationKey = (club && club.formation) || '4-3-3';
+    const formationKey = (isHome ? (md && md.homeFormation) : (md && md.awayFormation)) || (club && club.formation) || '4-3-3';
     const preset = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && CLUB_DETAIL_FORMATION_COORDS[formationKey])
       ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
       : FALLBACK_COORDS_433;
@@ -12160,12 +12844,13 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     const placements = assignSlotCoords(club, starters, isHome);
     const captainId = (club && club.roles && club.roles.captainId) ? club.roles.captainId : null;
     return placements.map(({ p, leftPct, topPct }) => {
-      const goalsCount = scorers.filter(s => s && s.scorer && s.scorer.id === p.id).length;
-      const assistsCount = scorers.filter(s => s && s.assister && s.assister.id === p.id).length;
-      const yellowCount = yellowByPlayerId.get(p.id) || 0;
-      const isSentOff = redByPlayerId.has(p.id);
-      const redMinute = isSentOff ? redByPlayerId.get(p.id) : null;
-      const subOutMin = subOutMap.has(p.id) ? subOutMap.get(p.id) : null;
+      const pidStr = String(p.id);
+      const goalsCount = scorers.filter(s => sameId(getScorerId(s), p.id)).length;
+      const assistsCount = scorers.filter(s => sameId(getAssisterId(s), p.id)).length;
+      const yellowCount = yellowByPlayerId.get(pidStr) || 0;
+      const isSentOff = redByPlayerId.has(pidStr);
+      const redMinute = isSentOff ? redByPlayerId.get(pidStr) : null;
+      const subOutMin = subOutMap.has(pidStr) ? subOutMap.get(pidStr) : null;
       const { rat, isMom, pillClass } = getRatInfo(p, false, 90, goalsCount, assistsCount, false);
       const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
       const isCap = Boolean(captainId && p.id === captainId);
@@ -12223,7 +12908,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   };
 
   const buildTeamStripHtml = (club, isHome, avgStr, avgClass) => {
-    const formationKey = (club && club.formation) || '4-3-3';
+    const formationKey = (isHome ? (md && md.homeFormation) : (md && md.awayFormation)) || (club && club.formation) || '4-3-3';
     return `
       <div class="summary-board-team-strip ${isHome ? 'is-home' : 'is-away'}">
         <div class="sbts-left" ${club ? `data-open-club-id="${club.id || ''}" data-open-club-name="${club.name || ''}"` : ''}>
@@ -12244,12 +12929,13 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     const captainId = (club && club.roles && club.roles.captainId) ? club.roles.captainId : null;
     const rowsHtml = benchEntries.length > 0
       ? benchEntries.map(({ p, playedSub, inMinute }) => {
+          const pidStr = String(p.id);
           const pos = p.assignedPos || p.pos || 'MF';
           const playedMins = playedSub ? Math.max(1, 90 - (inMinute || 68)) : 0;
-          const goalsCount = playedSub ? scorers.filter(s => s && s.scorer && s.scorer.id === p.id).length : 0;
-          const assistsCount = playedSub ? scorers.filter(s => s && s.assister && s.assister.id === p.id).length : 0;
-          const yellowCount = playedSub ? (yellowByPlayerId.get(p.id) || 0) : 0;
-          const isSentOff = playedSub && redByPlayerId.has(p.id);
+          const goalsCount = playedSub ? scorers.filter(s => sameId(getScorerId(s), p.id)).length : 0;
+          const assistsCount = playedSub ? scorers.filter(s => sameId(getAssisterId(s), p.id)).length : 0;
+          const yellowCount = playedSub ? (yellowByPlayerId.get(pidStr) || 0) : 0;
+          const isSentOff = playedSub && redByPlayerId.has(pidStr);
           const { rat, isMom, pillClass } = getRatInfo(p, true, playedMins, goalsCount, assistsCount, !playedSub);
           const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
           const isCap = Boolean(captainId && p.id === captainId);
@@ -12369,8 +13055,8 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     const pm = played ? (pmMap[p.id] || null) : null;
     const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
     const scorersSide = isHome ? homeScorers : awayScorers;
-    const gCnt = played ? scorersSide.filter(s => s && s.scorer && s.scorer.id === p.id).length : 0;
-    const aCnt = played ? scorersSide.filter(s => s && s.assister && s.assister.id === p.id).length : 0;
+    const gCnt = played ? scorersSide.filter(s => sameId(getScorerId(s), p.id)).length : 0;
+    const aCnt = played ? scorersSide.filter(s => sameId(getAssisterId(s), p.id)).length : 0;
     const playedMins = pm ? pm.min : (played ? (isSub ? Math.max(1, 90 - (inMin || 68)) : 90) : 0);
     const ratInfo = getRatInfo(p, isSub, playedMins, gCnt, aCnt, !played);
     stripEntriesById[p.id] = {
@@ -12592,8 +13278,9 @@ function buildMatchSummaryHtml(md) {
   const homePassesPct = Math.round((homePasses / totalPasses) * 100);
   const awayPassesPct = 100 - homePassesPct;
 
-  // ハイライト一覧
-  const highlights = md.highlights || (typeof matchLiveState !== 'undefined' ? matchLiveState.allHighlights : []) || [];
+  // ハイライト一覧（過去サマリーでは別試合の matchLiveState にフォールバックしない）
+  const isPastSummaryMode = Boolean(md && md._isPastSummary);
+  const highlights = md.highlights || (!isPastSummaryMode && typeof matchLiveState !== 'undefined' ? matchLiveState.allHighlights : []) || [];
   let highlightsHtml = '';
   if (highlights.length > 0) {
     highlightsHtml = highlights.slice(0, 3).map(h => `<div class="summary-highlight-item"><span class="mono" style="color:#f1c40f;font-weight:700;min-width:26px;">[${h.minute}']</span><span>${h.text}</span></div>`).join('');
@@ -12644,8 +13331,8 @@ function buildMatchSummaryHtml(md) {
   if (!momPlayer && homeClub && awayClub) {
     const hStarters = ensureClubStartersForMatch(homeClub);
     const aStarters = ensureClubStartersForMatch(awayClub);
-    const hSubs = (typeof matchLiveState !== 'undefined' && Array.isArray(matchLiveState.homeSubs)) ? matchLiveState.homeSubs : [];
-    const aSubs = (typeof matchLiveState !== 'undefined' && Array.isArray(matchLiveState.awaySubs)) ? matchLiveState.awaySubs : [];
+    const hSubs = (!isPastSummaryMode && typeof matchLiveState !== 'undefined' && Array.isArray(matchLiveState.homeSubs)) ? matchLiveState.homeSubs : [];
+    const aSubs = (!isPastSummaryMode && typeof matchLiveState !== 'undefined' && Array.isArray(matchLiveState.awaySubs)) ? matchLiveState.awaySubs : [];
     const isTieDecided = Boolean(md.isKnockout && !md.canDrawThisLeg);
     const isPlayerTieWin = Boolean(md.userWon);
     const isHomeWin = isTieDecided
