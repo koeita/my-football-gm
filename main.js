@@ -29241,7 +29241,7 @@ function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerC
     <div class="profile-compare-section" id="profile-compare-section">
       <div class="profile-compare-head">
         <span class="profile-compare-title">比較対象</span>
-        <select class="ui-select profile-compare-select mono" id="profile-compare-select" aria-label="比較する自クラブ選手">
+        <select class="ui-select profile-compare-select mono" id="profile-compare-select" data-ui-picker="1" aria-label="比較する自クラブ選手">
           ${optionsHtml}
         </select>
       </div>
@@ -30364,7 +30364,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
           <div class="ui-kv-content">
             <div class="profile-training-box" style="margin-top: 0;">
               <div class="training-select-row">
-                <select class="ui-select form-select form-select-sm training-pos-select" id="training-target-select-${p.id}" ${slotFull ? 'disabled' : ''}>
+                <select class="ui-select form-select form-select-sm training-pos-select" id="training-target-select-${p.id}" data-ui-picker="1" aria-label="特訓ポジション" ${slotFull ? 'disabled' : ''}>
                   ${optionsHtml}
                 </select>
                 <button type="button" class="btn btn-accent btn-sm btn-start-training" data-player-id="${p.id}" ${slotFull ? 'disabled' : ''}>${slotFull ? '枠満杯' : '特訓開始'}</button>
@@ -30867,6 +30867,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     if (seasonPanelEl) {
       bindPlayerProfileSeasonTabEvents(seasonPanelEl, p, ctx.club || null);
     }
+    if (typeof enhanceUiSelectPickers === 'function') enhanceUiSelectPickers(bodyEl);
 
     // ポジション特訓ボタンのイベント登録
     const btnStartTrain = bodyEl.querySelector(`.btn-start-training[data-player-id="${p.id}"]`);
@@ -54403,7 +54404,7 @@ function renderClubRecordsView() {
 
   panelEl.innerHTML = `
     <div class="panel-header ui-header-toolbar">
-      <select id="records-section-select" class="ui-select ui-header-select" aria-label="記録・表彰セクション">
+      <select id="records-section-select" class="ui-select ui-header-select" data-ui-picker="1" aria-label="記録・表彰セクション">
         <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
         <option value="gm-career" ${subtab === 'gm-career' ? 'selected' : ''}>GMキャリア・実績</option>
         <option value="best-xi" ${subtab === 'best-xi' ? 'selected' : ''}>歴代ベスト11</option>
@@ -54420,6 +54421,7 @@ function renderClubRecordsView() {
   `;
 
   if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(panelEl);
+  if (typeof enhanceUiSelectPickers === 'function') enhanceUiSelectPickers(panelEl);
   bindAwardProfileClicks(panelEl);
 
   if (!panelEl._recordsHandlersBound) {
@@ -62973,7 +62975,7 @@ function openSquadNumberManagerModal() {
           </button>
           <div class="squad-num-row-right">
             ${miniKitHtml}
-            <select class="ui-select squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
+            <select class="ui-select squad-num-select mono" data-squad-player-id="${p.id}" data-ui-picker="1" aria-label="背番号 (${escapeCommHtml(p.name)})" ${editStatus.ok ? '' : 'disabled'}>
               ${optionsHtml}
             </select>
           </div>
@@ -62993,6 +62995,7 @@ function openSquadNumberManagerModal() {
       <div class="squad-num-list">${rowsHtml}</div>
     `;
     if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+    if (typeof enhanceUiSelectPickers === 'function') enhanceUiSelectPickers(body);
     body.scrollTop = prevScrollTop;
 
     const autoBtn = body.querySelector('#btn-auto-organize-numbers');
@@ -63009,7 +63012,7 @@ function openSquadNumberManagerModal() {
 
     body.querySelectorAll('.squad-num-row[data-squad-row-id]').forEach(rowEl => {
       rowEl.addEventListener('click', (e) => {
-        if (e.target.closest('select, option')) return;
+        if (e.target.closest('select, option, .ui-select-trigger')) return;
         e.stopPropagation();
         const pid = rowEl.dataset.squadRowId;
         if (pid && typeof openPlayerProfileModal === 'function') {
@@ -63018,7 +63021,7 @@ function openSquadNumberManagerModal() {
       });
     });
 
-    body.querySelectorAll('.squad-num-select').forEach(sel => {
+    body.querySelectorAll('select.squad-num-select').forEach(sel => {
       sel.addEventListener('click', (e) => e.stopPropagation());
       sel.addEventListener('change', (e) => {
         const pid = e.target.dataset.squadPlayerId;
@@ -68300,7 +68303,7 @@ function renderClubPrestigePanel(playerClub) {
   const statueActionHtml = nextStatueCost !== null
     ? (eligibleLegends.length > 0
         ? `
-          <select id="prestige-statue-select" class="ui-select prestige-statue-select-compact" aria-label="銅像建立レジェンド選択">
+          <select id="prestige-statue-select" class="ui-select prestige-statue-select-compact" data-ui-picker="1" aria-label="銅像建立レジェンド選択">
             ${eligibleLegends.map(leg => `<option value="${escapeCommHtml(leg.id)}">${escapeCommHtml(leg.name)} (${leg.apps || 0}試)</option>`).join('')}
           </select>
           <button type="button" class="btn btn-primary btn-sm prestige-card-btn" id="btn-build-legend-statue" ${canBuildStatue ? '' : 'disabled'}>建立 ${formatMoney(nextStatueCost)}</button>
@@ -68412,6 +68415,7 @@ function renderClubPrestigePanel(playerClub) {
   `;
 
   if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(rootEl);
+  if (typeof enhanceUiSelectPickers === 'function') enhanceUiSelectPickers(rootEl);
 
   if (!rootEl._prestigeBound) {
     rootEl._prestigeBound = true;
@@ -69767,7 +69771,9 @@ const UiSelectPicker = (() => {
   const COPY_CLASSES = [
     'ui-select-xs', 'ui-select-md', 'ui-select-full',
     'ui-header-select', 'comm-filter-select', 'stats-cat-select',
-    'market-select', 'market-range-select', 'role-select', 'mono'
+    'market-select', 'market-range-select', 'role-select',
+    'slider-club-select', 'profile-compare-select', 'training-pos-select',
+    'squad-num-select', 'prestige-statue-select-compact', 'mono'
   ];
 
   let activeSelect = null;
@@ -70172,6 +70178,7 @@ const UiSelectPicker = (() => {
 
     trigger.addEventListener('click', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       open(sel, trigger);
     });
     sel.addEventListener('change', () => syncTrigger(sel));

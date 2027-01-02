@@ -57328,32 +57328,25 @@ select.ui-select.market-select {
 
 /* 選択チップ・プリセット・トグル群の角丸・面トーン統一（2px/4px廃止） */
 .btn-filter-tag,
-.btn-counter-preset,
 .btn-dealtype,
-.btn-neg-year,
-.btn-view-toggle,
 .market-trait-chip-btn,
-.profile-tab-btn,
 .stadium-3d-hud-btn {
   border-radius: var(--ctrl-radius-sm);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
-.btn-filter-tag,
-.btn-counter-preset {
+.btn-filter-tag {
   background-color: var(--ctrl-bg-inset) !important;
   border-color: var(--ctrl-border-subtle) !important;
 }
 
-.btn-filter-tag:hover:not(:disabled),
-.btn-counter-preset:hover:not(:disabled) {
+.btn-filter-tag:hover:not(:disabled) {
   background-color: var(--ctrl-bg) !important;
   border-color: var(--ctrl-border) !important;
 }
 
-.btn-filter-tag.active,
-.btn-counter-preset.active {
+.btn-filter-tag.active {
   background-color: rgba(46, 204, 113, 0.14) !important;
   border-color: rgba(46, 204, 113, 0.48) !important;
   color: var(--accent-green) !important;
@@ -57466,10 +57459,48 @@ button.ui-select-trigger.role-select {
   font-size: 12px;
 }
 
+button.ui-select-trigger.profile-compare-select,
+button.ui-select-trigger.training-pos-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+button.ui-select-trigger.squad-num-select {
+  width: 108px;
+  min-width: 108px;
+  max-width: 108px;
+  padding: 0 22px 0 8px;
+  background-position: right 6px center;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+button.ui-select-trigger.slider-club-select {
+  max-width: 180px;
+  padding: 0 24px 0 8px;
+  background-position: right 7px center;
+  font-size: 12px;
+}
+
+button.ui-select-trigger.prestige-statue-select-compact {
+  width: 100%;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
 #team-subview-standings button.ui-select-trigger[data-ui-picker-for="standings-comp-select"] {
   flex: 1 1 auto;
   width: 100%;
   max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  button.ui-select-trigger.squad-num-select {
+    width: 96px;
+    min-width: 96px;
+    max-width: 96px;
+  }
 }
 
 @media (max-width: 520px) {
@@ -57494,12 +57525,21 @@ button.ui-select-trigger.role-select {
     height: var(--ctrl-h-sm) !important;
     font-size: 11px !important;
   }
+  button.ui-select-trigger.slider-club-select {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 165px !important;
+    height: var(--ctrl-h-sm) !important;
+    font-size: 11.5px !important;
+    padding: 0 22px 0 7px !important;
+    background-position: right 6px center !important;
+  }
 }
 
 /* PC: アンカー型ドロップダウン・ポップオーバー */
 .ui-select-popover {
   position: fixed;
-  z-index: 12000;
+  z-index: 45000;
   background-color: #1a1d20;
   border: 1px solid var(--ctrl-border-hover);
   border-radius: var(--radius-md);
@@ -57518,7 +57558,7 @@ button.ui-select-trigger.role-select {
 .ui-select-sheet-overlay {
   position: fixed;
   inset: 0;
-  z-index: 12000;
+  z-index: 45000;
   background-color: rgba(10, 12, 16, 0.68);
   display: flex;
   align-items: flex-end;
@@ -57697,4 +57737,277 @@ button.ui-select-trigger.role-select {
   text-align: center;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* ==========================================================================
+   タブ・セグメント 2系統統一レイヤー（DESIGN.md §4.1 準拠）
+   系統1: 下線フラットタブ（ボトムナビ配下5画面のサブタブ＋モーダル上部セクション切替）
+   系統2: 凹トレイ・セグメント（約束序列基準: #161a1eトレイ + #313842浮き面 + 緑文字）
+   ========================================================================== */
+
+/* --- 系統1: 下線フラットタブ統一 --- */
+
+/* 1-A. ボトムナビ配下4画面のサブタブ（大会・編成・移籍・経営）を下線フラットへ統一
+   ※ モバイル固定配置・半透明すりガラス背景・高さ40pxはそのまま維持 */
+.roster-subnav-bar,
+.team-subnav-bar,
+.market-subnav-bar,
+.facilities-subnav-bar {
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 4px !important;
+  gap: 0 !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+
+@media (max-width: 768px) {
+  body:not(.main-menu-active) #view-team .team-subnav-bar,
+  body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+  body:not(.main-menu-active) #view-market .market-subnav-bar,
+  body:not(.main-menu-active) #view-facilities .facilities-subnav-bar {
+    border: none !important;
+    border-radius: var(--radius-control) !important;
+    padding: 0 4px !important;
+    gap: 0 !important;
+  }
+}
+
+.roster-subtab-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transition: color 0.14s ease, border-color 0.14s ease !important;
+}
+
+.roster-subtab-btn:hover {
+  background: transparent !important;
+  color: var(--text-main) !important;
+}
+
+.roster-subtab-btn.active {
+  background: transparent !important;
+  color: var(--accent-green) !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+/* 1-B. 試合サマリー上部タブも緑枠ピルから下線フラットへ統一 */
+.summary-subnav-bar {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 4px !important;
+  gap: 0 !important;
+  min-height: 38px;
+}
+
+.summary-subnav-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  padding: 8px 6px !important;
+  box-shadow: none !important;
+}
+
+.summary-subnav-btn:hover {
+  background: transparent !important;
+  color: var(--text-main) !important;
+}
+
+.summary-subnav-btn.active {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+/* 1-C. 既存の下線フラットタブ群の選択文字色・角丸0を完全統一 */
+.profile-tab-btn,
+.commercial-subtab-btn,
+.season-hub-tab-btn,
+.gm-prop-mode-tab,
+.sponsor-slot-tab,
+.glossary-cat-tab,
+.intro-country-btn,
+.intro-league-btn,
+.office-comm-tab,
+#negotiation-modal .btn-dealtype {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#player-profile-modal .profile-tab-btn.active,
+#club-detail-modal .profile-tab-btn.active,
+.commercial-subtab-btn.active,
+.season-hub-tab-btn.active,
+.gm-prop-mode-tab.is-active,
+.sponsor-slot-tab.is-active,
+.glossary-cat-tab.active,
+.intro-country-btn.active,
+.intro-league-btn.active,
+.office-comm-tab.active,
+#negotiation-modal .btn-dealtype.active {
+  background: transparent !important;
+  color: var(--accent-green) !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+/* --- 系統2: 凹トレイ・セグメント統一（約束序列基準） --- */
+
+/* 2-A. 交渉モーダル: 延長年数 / 契約年数 / 買取OP / 逆提示プリセット */
+.neg-years-group,
+.neg-buyopt-toggle-group,
+.counter-preset-btns {
+  display: flex !important;
+  align-items: stretch !important;
+  width: 100%;
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+}
+
+.neg-years-group .btn-neg-year,
+.neg-buyopt-toggle-group .btn-neg-year,
+.counter-preset-btns .btn-counter-preset {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 30px !important;
+  padding: 5px 6px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.neg-years-group .btn-neg-year:hover:not(:disabled):not(.active),
+.neg-buyopt-toggle-group .btn-neg-year:hover:not(:disabled):not(.active),
+.counter-preset-btns .btn-counter-preset:hover:not(:disabled):not(.active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.neg-years-group .btn-neg-year.active,
+.neg-buyopt-toggle-group .btn-neg-year.active,
+.counter-preset-btns .btn-counter-preset.active {
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  border: none !important;
+}
+
+/* 2-B. 設定モーダル全セグメント（イベント演出・3D画質・観戦位置・オーナーズルール） */
+#settings-modal-overlay .settings-seg-group,
+.settings-seg-group {
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+#settings-modal-overlay .settings-seg-btn,
+.settings-seg-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+
+#settings-modal-overlay .settings-seg-btn:hover:not(:disabled):not(.is-active),
+.settings-seg-btn:hover:not(:disabled):not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+#settings-modal-overlay .settings-seg-btn.is-active,
+.settings-seg-btn.is-active {
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+/* 2-C. 画面内の第3階層・表示モード切替（財務内・編成プリセット・オファー・日程・スタッツ・特徴AND/OR・トロフィー） */
+.finance-inner-tabs,
+.squad-preset-bar.ui-inline-subtabs,
+.market-offers-header .offers-toggle-group,
+.schedule-view-toggle,
+.pstat-mode-toggle,
+.market-trait-mode-group,
+.tr-scope-switch {
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+body:not(.main-menu-active) #view-facilities .finance-inner-tabs,
+body:not(.main-menu-active) #view-roster .squad-preset-bar.ui-inline-subtabs,
+body:not(.main-menu-active) #view-market .offers-toggle-group,
+body:not(.main-menu-active) #view-team .pstat-mode-toggle {
+  background: rgba(22, 26, 30, 0.84) !important;
+  background-color: rgba(22, 26, 30, 0.84) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+}
+
+.finance-inner-tab-btn,
+.squad-preset-bar .squad-preset-btn.euro-phase-btn,
+.market-offers-header .btn-offers-toggle,
+.btn-view-toggle,
+.pstat-mode-btn,
+.market-trait-mode-btn,
+.tr-scope-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.finance-inner-tab-btn:hover:not(:disabled):not(.active),
+.squad-preset-bar .squad-preset-btn.euro-phase-btn:hover:not(:disabled):not(.active),
+.market-offers-header .btn-offers-toggle:hover:not(:disabled):not(.active),
+.btn-view-toggle:hover:not(:disabled):not(.active),
+.pstat-mode-btn:hover:not(:disabled):not(.active),
+.market-trait-mode-btn:hover:not(:disabled):not(.active),
+.tr-scope-btn:hover:not(:disabled):not(.active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.finance-inner-tab-btn.active,
+.squad-preset-bar .squad-preset-btn.euro-phase-btn.active,
+.market-offers-header .btn-offers-toggle.active,
+.btn-view-toggle.active,
+.pstat-mode-btn.active,
+.market-trait-mode-btn.active,
+.tr-scope-btn.active {
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  border: none !important;
 }
