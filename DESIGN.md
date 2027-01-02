@@ -38,6 +38,9 @@
 | 赤（濃） | `--danger-red-dark` | `#c0392b` | 危険ボタンホバー |
 | 角丸（小 / 操作 / 中） | `--radius-sm` / `--radius-control` / `--radius-md` | `6px` / `8px` / `10px` | 小型タグ / ボタン・入力欄・日カード / 強調プレート |
 | 角丸（パネル / モーダル） | `--radius-panel` / `--radius-modal` | `14px` / `18px` | 主要パネル・セクション外枠 / モーダルダイアログ外枠 |
+| コントロール面 | `--ctrl-bg` / `--ctrl-bg-hover` / `--ctrl-bg-inset` | `#262c33` / `#313842` / `#161a1e` | `.btn-secondary` 面 / ホバー面 / `.ui-select`・`.ui-seg-group` 凹面 |
+| コントロール境界 | `--ctrl-border` / `--ctrl-border-subtle` / `--ctrl-border-hover` | `rgba(255,255,255,0.14)` / `0.08` / `0.24` | `.ui-select`・`.btn-outline` 枠 / `.btn-secondary` 極薄枠 / ホバー枠 |
+| コントロール高さ | `--ctrl-h-xs` / `sm` / `md` / `lg` | `26px` / `30px` / `36px` / `44px` | ボタンとセレクトの高さ統一基準 |
 
 ※ フラットUI・モーダル領域では `#1a1d20`（モーダル本体・サブナビ背景）、`#161a1e`（`.ui-stat-plate`・`.summary-hero-box`）、`#24282c`（サマリー帯・コントロール面）を使用します。
 
@@ -117,8 +120,15 @@
 
 ## 4. 共通UIコンポーネント辞書
 
-### 4.1 上部サブタブナビゲーション
-画面内のサブタブ切替には共通クラス `.roster-subnav-bar`（必要に応じて `.team-subnav-bar` / `.market-subnav-bar` / `.facilities-subnav-bar` を併記）と `.roster-subtab-btn` を使用します。
+### 4.1 タブ・セグメント 2系統規約（ナビゲーション vs モード・値選択）
+アプリ内のタブ・切替UIは以下の **2系統のみ** に統一し、緑ティントのピル型や個別枠線ボタン型を混在させないこと。
+
+1. **系統1：下線フラットタブ**（ボトムナビ配下5画面のサブタブ・モーダル上部のセクション切替）
+   - 対象：`.roster-subnav-bar`（大会・編成・移籍・経営の4サブナビ）、`.office-comm-tabs`、`.profile-subnav-bar`（選手プロフィール・クラブ詳細）、`.summary-subnav-bar`、`.season-hub-tabs`、`.commercial-subnav`、`.gm-prop-mode-tabs`、`.sponsor-slot-tabs`、`.glossary-cat-tabs`、`#negotiation-modal .btn-dealtype` 等。
+   - 仕様：透明背景・角丸 `0`・土台の全幅横線なし・非選択 `--text-muted`・選択中のみ `--accent-green` 太字＋`border-bottom: 2px solid var(--accent-green)`。
+2. **系統2：凹トレイ・セグメント（`.ui-seg-group` / `.ui-seg-btn`）**（フォーム値の選択・表示モード切替・第3階層切替）
+   - 対象：交渉の延長年数／契約年数／買取OP／逆提示プリセット／約束序列／契約解除金／支払方法／次回移籍分配、設定モーダルの全セグメント、財務内タブ、編成列プリセット、受信/送信オファー、カレンダー/リスト、個人/チーム、合計/90、特徴AND/OR、トロフィールーム範囲切替。
+   - 仕様：`--ctrl-bg-inset`（`#161a1e`）＋ `--ctrl-border-subtle`＋ `--ctrl-radius`（`8px`）の1枚の凹トレイ内に並べ、選択中のみ `--ctrl-bg-hover`（`#313842`、枠線なし）＋ `--accent-green` 太字で浮かせる。
 
 ```html
 <div class="roster-subnav-bar" id="example-subnav-bar" role="tablist" aria-label="メニュー">
@@ -204,8 +214,10 @@
 </div>
 ```
 
-### 4.5 ステータス・ボタン・アイコン標準クラス
-- **ボタン**: `.btn` ＋ `.btn-primary`（確定・実行）/ `.btn-secondary`（補助）/ `.btn-outline`（中立トグル）/ `.btn-danger`（解雇・放出）＋ サイズ `.btn-sm`
+### 4.5 ステータス・ボタン・セレクト・アイコン標準クラス
+- **ボタン**: `.btn` ＋ `.btn-primary`（主要実行）/ `.btn-secondary`（標準補助・単色面＋極薄境界）/ `.btn-outline`（明確な枠線が必要な解除・トグルのみ）/ `.btn-ghost`（枠なし補助・キャンセル・戻る）/ `.btn-danger`・`.btn-danger-outline`（解雇・放出・拒否）/ `.btn-danger-solid`（破壊的確定）/ `.btn-accent`（強気・特訓）＋ サイズ `.btn-xs` / `.btn-sm` / `.btn-lg`
+- **アイコンボタン / セグメント / チップ**: `.btn-icon`（正方形＋タップ領域拡張）、`.ui-seg-group` ＞ `.ui-seg-btn`（2〜4択のインライン切替）、`.ui-chip`（フィルタ・プリセット）
+- **セレクト**: 露出 `<select>` には必ず `.ui-select` ＋ `data-ui-picker="1"` を付与して汎用カスタムピッカー（`UiSelectPicker`: PC＝アンカー型ポップオーバー／モバイル＝単層ボトムシート、元 `<select>` を値と `change` イベントの正本として双方向同期、動的描画後は `enhanceUiSelectPickers(container)` を呼ぶ）へ統一し、OS標準矢印やインライン `style` を残さない。2〜4択の少項目選択は隠し `<select>` ＋ `.ui-seg-group`（`data-seg-for`）へ集約する。
 - **ポジション表示**: `<span class="pos-inline pos-CM">CM</span>`、サブ適性 `<span class="pos-inline pos-DM is-subpos">DM</span>`
 - **OVR / 評価**: `<span class="ovr-cell-badge ovr-tier-high">82</span>`、インラインテキスト `<span class="tier-text-high">82</span>`
 - **共通インラインSVGアイコン**: OS依存のUnicode絵文字や文字記号の代わりに `getUiIconSvg(name, opts)`（`.ui-ico` クラス、`currentColor` 継承）を使用する。アイコン単体要素には必ず `title` / `aria-label` を付与し、SVG本体には `aria-hidden="true"` を指定する。

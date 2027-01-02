@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270102_0140">
+  <link rel="stylesheet" href="style.css?v=20270102_1340">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -434,7 +434,7 @@
             </button>
           </div>
           <div class="office-comm-controls" id="office-inbox-controls">
-            <select id="inbox-filter-select" class="ui-header-select comm-filter-select" aria-label="受信箱種別">
+            <select id="inbox-filter-select" class="ui-select ui-select-xs ui-header-select comm-filter-select" data-ui-picker="1" aria-label="受信箱種別">
               <option value="ALL">すべて</option>
               <option value="manager">監督</option>
               <option value="player">選手</option>
@@ -445,7 +445,7 @@
             <button type="button" class="btn-mark-all-read mono" id="btn-mark-all-read">すべて既読</button>
           </div>
           <div class="office-comm-controls hidden" id="office-news-controls">
-            <select id="news-filter-select" class="ui-header-select comm-filter-select" aria-label="ニュース種別">
+            <select id="news-filter-select" class="ui-select ui-select-xs ui-header-select comm-filter-select" data-ui-picker="1" aria-label="ニュース種別">
               <option value="ALL">すべて</option>
               <option value="移籍">移籍</option>
               <option value="リーグ">リーグ</option>
@@ -455,7 +455,7 @@
             </select>
           </div>
           <div class="office-comm-controls hidden" id="office-sns-controls">
-            <select id="sns-filter-select" class="ui-header-select comm-filter-select" aria-label="SNS種別">
+            <select id="sns-filter-select" class="ui-select ui-select-xs ui-header-select comm-filter-select" data-ui-picker="1" aria-label="SNS種別">
               <option value="ALL">すべて</option>
               <option value="fan">ファン</option>
               <option value="media">メディア</option>
@@ -520,7 +520,7 @@
       <div class="team-subview" id="team-subview-standings" role="tabpanel">
         <div class="panel">
           <div class="panel-header ui-header-toolbar">
-            <select id="standings-comp-select" class="ui-header-select mono" aria-label="大会選択">
+            <select id="standings-comp-select" class="ui-select ui-header-select mono" data-ui-picker="1" aria-label="大会選択">
               <optgroup label="リーグ">
                 <option value="league:d1">ファースト (ENG-D1)</option>
                 <option value="league:d2">セカンド (ENG-D2)</option>
@@ -624,7 +624,7 @@
         <div class="panel stats-ranking-panel">
           <div class="panel-header ui-header-toolbar stats-toolbar-top">
             <div class="ui-header-select-group">
-              <select id="stats-comp-select" class="ui-header-select mono" aria-label="スタッツ大会選択">
+              <select id="stats-comp-select" class="ui-select ui-header-select mono" data-ui-picker="1" aria-label="スタッツ大会選択">
                 <optgroup label="リーグ">
                   <option value="league:d1">ファースト (ENG-D1)</option>
                   <option value="league:d2">セカンド (ENG-D2)</option>
@@ -651,7 +651,7 @@
 
           <!-- 指標セレクト ＋ 合計/90切替 -->
           <div class="stats-toolbar-sub">
-            <select id="stats-category-select" class="ui-header-select stats-cat-select" aria-label="スタッツ指標選択">
+            <select id="stats-category-select" class="ui-select ui-header-select stats-cat-select" data-ui-picker="1" aria-label="スタッツ指標選択">
               <option value="goals">得点</option>
               <option value="assists">アシスト</option>
               <option value="ratings">平均評価点</option>
@@ -898,7 +898,7 @@
             <div class="market-filter-fields" id="market-filter-fields">
               <div class="filter-group">
               <label class="filter-label mono">リーグ</label>
-              <select id="market-filter-category" class="market-select mono">
+              <select id="market-filter-category" class="ui-select market-select mono" data-ui-picker="1" aria-label="リーグ">
                 <option value="ALL">全カテゴリー</option>
                 <option value="LOAN_PROSPECTS">ローン獲得候補（上位U-23控え）</option>
                 <option value="ENG_D1">イングランド1部 (ENG-D1)</option>
@@ -925,14 +925,14 @@
 
             <div class="filter-group">
               <label class="filter-label mono">クラブ</label>
-              <select id="market-filter-club" class="market-select mono">
+              <select id="market-filter-club" class="ui-select market-select mono" data-ui-picker="1" aria-label="クラブ">
                 <option value="ALL">全クラブ</option>
               </select>
             </div>
 
             <div class="filter-group">
               <label class="filter-label mono">ポジション</label>
-              <select id="market-filter-pos" class="market-select mono">
+              <select id="market-filter-pos" class="ui-select market-select mono" data-ui-picker="1" aria-label="ポジション">
                 <option value="ALL">全ポジション</option>
                 <option value="GK">GK</option>
                 <option value="CB">CB</option>
@@ -951,14 +951,14 @@
 
             <div class="filter-group">
               <label class="filter-label mono">国籍</label>
-              <select id="market-filter-nationality" class="market-select mono">
+              <select id="market-filter-nationality" class="ui-select market-select mono" data-ui-picker="1" aria-label="国籍">
                 <option value="ALL">全国籍</option>
               </select>
             </div>
 
             <div class="filter-group">
               <label class="filter-label mono">状態</label>
-              <select id="market-filter-status" class="market-select mono">
+              <select id="market-filter-status" class="ui-select market-select mono" data-ui-picker="1" aria-label="状態">
                 <option value="ALL">すべて</option>
                 <option value="AVAILABLE">獲得可能のみ</option>
                 <option value="EXPIRING">契約残1年</option>
@@ -971,7 +971,7 @@
 
             <div class="filter-group">
               <label class="filter-label mono">並び順</label>
-              <select id="market-filter-sort" class="market-select mono">
+              <select id="market-filter-sort" class="ui-select market-select mono" data-ui-picker="1" aria-label="並び順">
                 <optgroup label="総合・市場価値">
                   <option value="ovr-desc">OVR 高い順</option>
                   <option value="ovr-asc">OVR 低い順</option>
@@ -1026,11 +1026,11 @@
             <div class="filter-group filter-group-range">
               <label class="filter-label mono" for="market-filter-val-min">市場価値</label>
               <div class="market-range-pair">
-                <select id="market-filter-val-min" class="market-select market-range-select mono" aria-label="市場価値 下限">
+                <select id="market-filter-val-min" class="ui-select market-select market-range-select mono" data-ui-picker="1" aria-label="市場価値 下限">
                   <option value="">下限なし</option>
                 </select>
                 <span class="market-range-sep" aria-hidden="true">〜</span>
-                <select id="market-filter-val-max" class="market-select market-range-select mono" aria-label="市場価値 上限">
+                <select id="market-filter-val-max" class="ui-select market-select market-range-select mono" data-ui-picker="1" aria-label="市場価値 上限">
                   <option value="">上限なし</option>
                 </select>
               </div>
@@ -1039,11 +1039,11 @@
             <div class="filter-group filter-group-range">
               <label class="filter-label mono" for="market-filter-wage-min">週給</label>
               <div class="market-range-pair">
-                <select id="market-filter-wage-min" class="market-select market-range-select mono" aria-label="週給 下限">
+                <select id="market-filter-wage-min" class="ui-select market-select market-range-select mono" data-ui-picker="1" aria-label="週給 下限">
                   <option value="">下限なし</option>
                 </select>
                 <span class="market-range-sep" aria-hidden="true">〜</span>
-                <select id="market-filter-wage-max" class="market-select market-range-select mono" aria-label="週給 上限">
+                <select id="market-filter-wage-max" class="ui-select market-select market-range-select mono" data-ui-picker="1" aria-label="週給 上限">
                   <option value="">上限なし</option>
                 </select>
               </div>
@@ -1330,7 +1330,7 @@
 
           <div class="slider-pager-wrap">
             <span class="slider-pager-badge mono" id="slider-pager-text">1 / 20</span>
-            <select id="slider-club-select" class="slider-club-select mono" title="クラブを直接選択"></select>
+            <select id="slider-club-select" class="ui-select slider-club-select mono" data-ui-picker="1" aria-label="クラブ選択" title="クラブを直接選択"></select>
           </div>
 
           <button type="button" class="btn-slider-arrow" id="btn-next-club" title="次のクラブへ">
@@ -2137,7 +2137,7 @@
         <!-- JSで監督候補3名 ＆ 初期コーチ陣を描画 -->
       </div>
       <div class="staff-setup-footer initial-staff-footer">
-        <button type="button" class="btn btn-primary mono" id="btn-confirm-initial-staff" style="padding: 8px 20px; font-weight: 700;">
+        <button type="button" class="btn btn-primary mono" id="btn-confirm-initial-staff">
           担当秘書を確定する
         </button>
       </div>
@@ -2949,9 +2949,9 @@
   <script src="season_ops_patterns.js?v=20261216_0250"></script>
   <script src="competitions.js?v=20261231_1915"></script>
   <script src="ios-native.js?v=20270102_0140"></script>
-  <script src="monetization.js?v=20261230_2224"></script>
+  <script src="monetization.js?v=20270102_1340"></script>
   <script src="sim-pitch-engine.js?v=20270101_1630"></script>
-  <script src="match-engine.js?v=20270102_0020"></script>
+  <script src="match-engine.js?v=20270102_1340"></script>
   <script src="storage.js?v=20270102_0105"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
@@ -3008,7 +3008,7 @@
         <p id="app-dialog-message" class="app-dialog-message"></p>
       </div>
       <div class="app-dialog-actions">
-        <button type="button" id="app-dialog-cancel-btn" class="btn btn-secondary">キャンセル</button>
+        <button type="button" id="app-dialog-cancel-btn" class="btn btn-ghost">キャンセル</button>
         <button type="button" id="app-dialog-ok-btn" class="btn btn-primary">OK</button>
       </div>
     </div>
@@ -3023,6 +3023,6 @@
   <script src="gm-cinema-events.js?v=20261230_2208"></script>
   <script src="stadium-3d.js?v=20270102_0140"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
-  <script src="main.js?v=20270102_0040"></script>
+  <script src="main.js?v=20270102_1340"></script>
 </body>
 </html>

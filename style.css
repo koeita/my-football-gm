@@ -661,6 +661,21 @@
   --radius-md: 10px;
   --radius-panel: 14px;
   --radius-modal: 18px;
+  /* コントロール共通トークン（ボタン・セレクト・セグメント） */
+  --ctrl-bg: #262c33;
+  --ctrl-bg-hover: #313842;
+  --ctrl-bg-active: #3a424d;
+  --ctrl-bg-inset: #161a1e;
+  --ctrl-bg-inset-hover: #1c2127;
+  --ctrl-border: rgba(255, 255, 255, 0.14);
+  --ctrl-border-subtle: rgba(255, 255, 255, 0.08);
+  --ctrl-border-hover: rgba(255, 255, 255, 0.24);
+  --ctrl-h-xs: 26px;
+  --ctrl-h-sm: 30px;
+  --ctrl-h-md: 36px;
+  --ctrl-h-lg: 44px;
+  --ctrl-radius: var(--radius-control);
+  --ctrl-radius-sm: var(--radius-sm);
   --text-main: #e2e8f0;
   --text-muted: #8a94a0;
   --accent-green: #2ecc71;
@@ -38910,7 +38925,7 @@ body::-webkit-scrollbar,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #1a1d20;
+  background: #161a1f;
   border-radius: var(--radius-modal);
   padding: 0;
 }
@@ -39047,6 +39062,7 @@ body::-webkit-scrollbar,
   overscroll-behavior-x: none;
   overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
+  background: #161a1f;
   padding: 14px 18px 18px;
 }
 
@@ -39443,7 +39459,7 @@ body::-webkit-scrollbar,
   font-weight: 700;
   color: var(--text-muted);
   background: #22272e;
-  box-shadow: none;
+  box-shadow: 0 -2px 0 #161a1f;
   border-bottom: 2px solid #33383e;
   padding: 6px 6px;
 }
@@ -39491,6 +39507,10 @@ body::-webkit-scrollbar,
 .cd-squad-table thead th:nth-child(2) {
   z-index: 6;
   background: #22272e;
+}
+
+.cd-squad-table thead th:nth-child(2) {
+  box-shadow: 0 -2px 0 #161a1f, 4px 0 6px rgba(0, 0, 0, 0.5);
 }
 
 .cd-squad-table tbody tr.cd-squad-row:hover td {
@@ -39568,8 +39588,8 @@ body::-webkit-scrollbar,
   color: var(--text-muted);
   flex-shrink: 0;
   position: relative;
-  z-index: 8;
-  background: #1a1d20;
+  z-index: 10;
+  background: #161a1f;
   box-sizing: border-box;
   touch-action: none;
 }
@@ -56174,7 +56194,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   transition: none;
 }
 
-#match-event-modal.is-3d-loading .match-modal-header,
+#match-event-modal.is-3d-loading:has(#match-phase-pitch:not(.hidden)) .match-modal-header,
 #match-event-modal.is-3d-loading .match-live-scoreboard,
 #match-event-modal.is-3d-loading .match-live-controls,
 #match-event-modal.is-3d-loading .match-momentum-wrap,
@@ -56711,4 +56731,1290 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .match-goal-broadcast.is-top-cutin .goal-cutin-score-num.is-scorer-side {
     animation: none !important;
   }
+}
+
+/* ==========================================================================
+   共通UIコントロール基盤（ボタン・アイコンボタン・セグメント・チップ・セレクト）
+   DESIGN.md §2 / §4.5 準拠: 単色フラット面・枠線最小限・375px折り返し防止
+   ========================================================================== */
+
+/* --- 1. 標準ボタン体系 (.btn + variant + size) --- */
+.btn {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: var(--ctrl-radius);
+  box-shadow: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease, transform 0.08s ease;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.btn-xs {
+  min-height: var(--ctrl-h-xs);
+  padding: 2px 8px;
+  font-size: 10.5px;
+  border-radius: var(--ctrl-radius-sm);
+}
+
+.btn-sm {
+  border-radius: var(--ctrl-radius-sm);
+}
+
+.btn-lg {
+  min-height: var(--ctrl-h-lg);
+  border-radius: var(--ctrl-radius);
+}
+
+.btn-primary {
+  background-color: var(--accent-green);
+  color: #0e1114;
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  font-weight: 800;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-green-dark);
+  border-color: rgba(39, 174, 96, 0.55);
+  color: #0e1114;
+}
+
+.btn-secondary {
+  background-color: var(--ctrl-bg);
+  color: var(--text-main);
+  border: 1px solid var(--ctrl-border-subtle);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-hover);
+  border-color: var(--ctrl-border);
+  color: var(--text-main);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background-color: var(--ctrl-bg-active);
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--text-main);
+  border: 1px solid var(--ctrl-border);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: var(--ctrl-border-hover);
+  color: #f0f3f6;
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+}
+
+.btn-danger,
+.btn-danger-outline {
+  background-color: transparent;
+  color: var(--danger-red);
+  border: 1px solid rgba(231, 76, 60, 0.45);
+}
+
+.btn-danger:hover:not(:disabled),
+.btn-danger-outline:hover:not(:disabled) {
+  background-color: rgba(231, 76, 60, 0.14);
+  border-color: rgba(231, 76, 60, 0.72);
+  color: #fca5a5;
+}
+
+.btn-danger-solid {
+  background-color: var(--danger-red);
+  color: #ffffff;
+  border: 1px solid rgba(231, 76, 60, 0.55);
+  font-weight: 800;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background-color: var(--danger-red-dark);
+  border-color: var(--danger-red-dark);
+  color: #ffffff;
+}
+
+.btn-accent {
+  background-color: var(--accent-gold);
+  color: #111417;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  font-weight: 800;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background-color: var(--accent-gold-dark);
+  border-color: var(--accent-gold-dark);
+  color: #111417;
+}
+
+/* --- 2. アイコンボタン / ステッパー共通 (.btn-icon) --- */
+.btn-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ctrl-h-sm);
+  height: var(--ctrl-h-sm);
+  padding: 0;
+  background-color: var(--ctrl-bg);
+  color: var(--text-main);
+  border: 1px solid var(--ctrl-border-subtle);
+  border-radius: var(--ctrl-radius-sm);
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-icon::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-hover);
+  border-color: var(--ctrl-border);
+}
+
+.btn-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* --- 3. セグメント切替 (.ui-seg-group / .ui-seg-btn) --- */
+.ui-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background-color: var(--ctrl-bg-inset);
+  border: 1px solid var(--ctrl-border-subtle);
+  border-radius: var(--ctrl-radius);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.ui-seg-group.is-full {
+  display: flex;
+  width: 100%;
+}
+
+.ui-seg-group.is-full .ui-seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ui-seg-group.ui-seg-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 3px;
+}
+
+.ui-seg-group.ui-seg-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 3px;
+}
+
+.ui-seg-group.ui-seg-grid-2 .ui-seg-btn,
+.ui-seg-group.ui-seg-grid-4 .ui-seg-btn {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 6px;
+}
+
+.ui-seg-btn.is-stacked {
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 6px;
+  min-height: 36px;
+}
+
+.ui-seg-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.1;
+}
+
+.ui-seg-btn.is-active .ui-seg-sub,
+.ui-seg-btn.active .ui-seg-sub {
+  color: rgba(46, 204, 113, 0.85);
+}
+
+.neg-clause-item.is-full-span {
+  grid-column: 1 / -1;
+}
+
+.ui-seg-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--ctrl-radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ui-seg-btn:hover:not(:disabled):not(.active):not(.is-active) {
+  color: var(--text-main);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.ui-seg-btn.active,
+.ui-seg-btn.is-active {
+  background-color: var(--ctrl-bg-hover);
+  color: var(--accent-green);
+}
+
+.ui-seg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* --- 4. 選択チップ / プリセット (.ui-chip) --- */
+.ui-chip {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--ctrl-h-xs);
+  padding: 3px 9px;
+  background-color: var(--ctrl-bg-inset);
+  color: var(--text-muted);
+  border: 1px solid var(--ctrl-border-subtle);
+  border-radius: var(--ctrl-radius-sm);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.ui-chip:hover:not(:disabled) {
+  background-color: var(--ctrl-bg);
+  border-color: var(--ctrl-border);
+  color: var(--text-main);
+}
+
+.ui-chip.active,
+.ui-chip.is-active,
+.ui-chip.is-selected {
+  background-color: rgba(46, 204, 113, 0.14);
+  border-color: rgba(46, 204, 113, 0.48);
+  color: var(--accent-green);
+}
+
+/* --- 5. 共通セレクト (.ui-select) --- */
+select.ui-select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--ctrl-h-sm);
+  padding: 0 26px 0 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-main);
+  background-color: var(--ctrl-bg-inset);
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%238a94a0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 11px 11px;
+  border: 1px solid var(--ctrl-border);
+  border-radius: var(--ctrl-radius-sm);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+  box-shadow: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+select.ui-select.mono {
+  font-family: var(--font-mono);
+}
+
+select.ui-select:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-inset-hover);
+  border-color: var(--ctrl-border-hover);
+}
+
+select.ui-select:focus,
+select.ui-select:focus-visible {
+  border-color: var(--accent-green);
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%232ecc71' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  outline: none;
+}
+
+select.ui-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+select.ui-select option,
+select.ui-select optgroup {
+  background-color: #1a1d20;
+  color: var(--text-main);
+}
+
+select.ui-select.ui-select-xs {
+  height: var(--ctrl-h-xs);
+  padding: 0 24px 0 8px;
+  font-size: 11.5px;
+  background-position: right 7px center;
+}
+
+select.ui-select.ui-select-md {
+  height: var(--ctrl-h-md);
+  padding: 0 30px 0 12px;
+  font-size: 12.5px;
+  border-radius: var(--ctrl-radius);
+  background-position: right 10px center;
+}
+
+select.ui-select.ui-select-full {
+  width: 100%;
+}
+
+/* コンテキスト別の微調整（共通見た目を保ちつつ既存レイアウト幅を尊重） */
+select.ui-select.training-pos-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+select.ui-select.profile-compare-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+select.ui-select.squad-num-select {
+  padding: 0 22px 0 8px;
+  background-position: right 6px center;
+  font-size: 11.5px;
+}
+
+select.ui-select.slider-club-select {
+  padding: 0 24px 0 8px;
+  background-position: right 7px center;
+}
+
+select.ui-select.market-select {
+  height: var(--ctrl-h-sm);
+  padding: 0 24px 0 8px;
+  font-size: 11.5px;
+  background-position: right 7px center;
+}
+
+/* 移籍市場フィルタバー内の入力欄・特徴ピッカーボタンを .ui-select と統一 */
+.market-filter-bar .market-range-input,
+.market-filter-bar .market-search-input,
+.market-filter-bar .market-trait-picker-btn {
+  height: var(--ctrl-h-sm);
+  background-color: var(--ctrl-bg-inset);
+  border: 1px solid var(--ctrl-border);
+  border-radius: var(--ctrl-radius-sm);
+  color: var(--text-main);
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.market-filter-bar .market-trait-picker-btn {
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.market-filter-bar .market-trait-picker-btn:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-inset-hover);
+  border-color: var(--ctrl-border-hover);
+}
+
+.market-filter-bar .market-trait-picker-btn.has-active {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+@media (max-width: 768px) {
+  select.ui-select.market-select,
+  .market-filter-bar .market-range-input,
+  .market-filter-bar .market-trait-picker-btn {
+    height: var(--ctrl-h-sm) !important;
+    font-size: 11px !important;
+  }
+
+  select.ui-select.slider-club-select {
+    padding: 0 22px 0 7px !important;
+    background-position: right 6px center !important;
+  }
+}
+
+/* --- 6. Phase 3: 個別枠線ボタン・インライン移行分の統一レイヤー --- */
+.btn-block {
+  width: 100%;
+}
+
+.profile-ability-actions .profile-action-btn {
+  padding: 8px 12px;
+  font-weight: 700;
+}
+
+.profile-ability-actions .profile-action-btn.is-grow {
+  flex: 1 1 auto;
+}
+
+.manager-action-btn {
+  padding: 9px 18px;
+  font-weight: 700;
+}
+
+.btn-loan-listing.is-listing-active,
+.btn-transfer-listing.is-listing-active {
+  color: var(--accent-gold);
+  border-color: rgba(245, 158, 11, 0.55);
+  background-color: rgba(245, 158, 11, 0.10);
+}
+
+.btn-loan-listing.is-listing-active:hover:not(:disabled),
+.btn-transfer-listing.is-listing-active:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.offer-card-player-row .offer-player-avatar-wrap {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.offer-card-player-row .offer-player-name-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-main);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* 補助・ナビ・ステッパー系を「単色面＋極薄境界＋統一角丸」へ集約 */
+.btn-cal-nav,
+.btn-slider-arrow,
+.commercial-step-btn,
+.commercial-hero-nav-btn,
+.btn-modal-top-action,
+.btn-office-footer-util,
+.btn-shortlist-icon {
+  background-color: var(--ctrl-bg);
+  border: 1px solid var(--ctrl-border-subtle);
+  border-radius: var(--ctrl-radius-sm);
+  color: var(--text-main);
+  box-shadow: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-cal-nav:hover:not(:disabled),
+.btn-slider-arrow:hover:not(:disabled),
+.commercial-step-btn:hover:not(:disabled),
+.commercial-hero-nav-btn:hover:not(:disabled),
+.btn-modal-top-action:hover:not(:disabled),
+.btn-office-footer-util:hover:not(:disabled),
+.btn-shortlist-icon:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-hover);
+  border-color: var(--ctrl-border);
+}
+
+#settings-modal-overlay .settings-title-return-btn,
+#settings-modal-overlay .settings-sub-back-footer-btn {
+  background-color: var(--ctrl-bg);
+  border: 1px solid var(--ctrl-border);
+  border-radius: var(--ctrl-radius);
+}
+
+#settings-modal-overlay .settings-title-return-btn:hover,
+#settings-modal-overlay .settings-sub-back-footer-btn:hover {
+  background-color: var(--ctrl-bg-hover);
+  border-color: var(--border-focus);
+}
+
+/* 主要実行系（個別クラスの 4px 角丸を共通 --ctrl-radius-sm へ統一） */
+.btn-hire-manager,
+.btn-hire-coach-slot,
+.btn-sign-coach,
+.btn-cal-today,
+.btn-sponsor-manage,
+.btn-offer-accept {
+  border-radius: var(--ctrl-radius-sm);
+  box-shadow: none;
+}
+
+/* 明確な枠線（拒否・降格・逆提示のみ）を共通トーンへ統一 */
+.btn-offer-reject,
+.btn-demote-youth {
+  background-color: transparent !important;
+  color: var(--danger-red) !important;
+  border: 1px solid rgba(231, 76, 60, 0.45) !important;
+  border-radius: var(--ctrl-radius-sm);
+}
+
+.btn-offer-reject:hover:not(:disabled),
+.btn-demote-youth:hover:not(:disabled) {
+  background-color: rgba(231, 76, 60, 0.14) !important;
+  border-color: rgba(231, 76, 60, 0.72) !important;
+  color: #fca5a5 !important;
+}
+
+.btn-offer-counter {
+  background-color: var(--ctrl-bg-inset) !important;
+  color: var(--accent-gold) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+  border-radius: var(--ctrl-radius-sm);
+}
+
+.btn-offer-counter:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: var(--accent-gold) !important;
+}
+
+/* 選択チップ・プリセット・トグル群の角丸・面トーン統一（2px/4px廃止） */
+.btn-filter-tag,
+.btn-dealtype,
+.market-trait-chip-btn,
+.stadium-3d-hud-btn {
+  border-radius: var(--ctrl-radius-sm);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-filter-tag {
+  background-color: var(--ctrl-bg-inset) !important;
+  border-color: var(--ctrl-border-subtle) !important;
+}
+
+.btn-filter-tag:hover:not(:disabled) {
+  background-color: var(--ctrl-bg) !important;
+  border-color: var(--ctrl-border) !important;
+}
+
+.btn-filter-tag.active {
+  background-color: rgba(46, 204, 113, 0.14) !important;
+  border-color: rgba(46, 204, 113, 0.48) !important;
+  color: var(--accent-green) !important;
+}
+
+/* DESIGN.md §6.2 準拠: 古いグラデーション背景ボタンを単色フラットへ統一 */
+.btn-side-bench-drawer {
+  background: var(--ctrl-bg-inset) !important;
+  border: 1px solid rgba(46, 204, 113, 0.55) !important;
+  border-radius: var(--ctrl-radius) 0 0 var(--ctrl-radius) !important;
+  box-shadow: none !important;
+}
+
+.btn-precheck-quick {
+  background: var(--ctrl-bg) !important;
+  border: 1px solid var(--ctrl-border) !important;
+  border-radius: var(--ctrl-radius) !important;
+  box-shadow: none !important;
+}
+
+.btn-precheck-quick:hover:not(:disabled) {
+  background: var(--ctrl-bg-hover) !important;
+  border-color: var(--border-focus) !important;
+}
+
+/* ==========================================================================
+   Phase 5: 汎用カスタムピッカー（UiSelectPicker: トリガー / PCポップオーバー / モバイルシート）
+   ========================================================================== */
+button.ui-select-trigger {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: var(--ctrl-h-sm);
+  padding: 0 26px 0 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-main);
+  background-color: var(--ctrl-bg-inset);
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%238a94a0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 11px 11px;
+  border: 1px solid var(--ctrl-border);
+  border-radius: var(--ctrl-radius-sm);
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+  box-shadow: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+button.ui-select-trigger.mono {
+  font-family: var(--font-mono);
+}
+
+button.ui-select-trigger .ui-select-trigger-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.ui-select-trigger:hover:not(:disabled) {
+  background-color: var(--ctrl-bg-inset-hover);
+  border-color: var(--ctrl-border-hover);
+}
+
+button.ui-select-trigger:focus-visible,
+button.ui-select-trigger.is-open {
+  border-color: var(--accent-green);
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%232ecc71' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 15 12 9 18 15'%3E%3C/polyline%3E%3C/svg%3E");
+  outline: none;
+}
+
+button.ui-select-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.ui-select-trigger.ui-select-xs,
+button.ui-select-trigger.comm-filter-select {
+  height: var(--ctrl-h-xs);
+  padding: 0 24px 0 8px;
+  font-size: 11.5px;
+  background-position: right 7px center;
+}
+
+button.ui-select-trigger.market-select {
+  height: var(--ctrl-h-sm);
+  padding: 0 24px 0 8px;
+  font-size: 11.5px;
+  background-position: right 7px center;
+}
+
+button.ui-select-trigger.role-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 26px 0 9px;
+  font-size: 12px;
+}
+
+button.ui-select-trigger.profile-compare-select,
+button.ui-select-trigger.training-pos-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+button.ui-select-trigger.squad-num-select {
+  width: 108px;
+  min-width: 108px;
+  max-width: 108px;
+  padding: 0 22px 0 8px;
+  background-position: right 6px center;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+button.ui-select-trigger.slider-club-select {
+  max-width: 180px;
+  padding: 0 24px 0 8px;
+  background-position: right 7px center;
+  font-size: 12px;
+}
+
+button.ui-select-trigger.prestige-statue-select-compact {
+  width: 100%;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+#team-subview-standings button.ui-select-trigger[data-ui-picker-for="standings-comp-select"] {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  button.ui-select-trigger.squad-num-select {
+    width: 96px;
+    min-width: 96px;
+    max-width: 96px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ui-header-select-group button.ui-select-trigger[data-ui-picker-for="stats-comp-select"] {
+    flex: 1.75 1 0;
+  }
+  .ui-header-select-group button.ui-select-trigger[data-ui-picker-for="stats-category-select"] {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 768px) {
+  button.ui-select-trigger.market-select {
+    width: 100% !important;
+    height: var(--ctrl-h-sm) !important;
+    font-size: 11px !important;
+  }
+  .market-filter-bar .filter-group.filter-group-range button.ui-select-trigger.market-range-select {
+    flex: 1 1 0;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: var(--ctrl-h-sm) !important;
+    font-size: 11px !important;
+  }
+  button.ui-select-trigger.slider-club-select {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 165px !important;
+    height: var(--ctrl-h-sm) !important;
+    font-size: 11.5px !important;
+    padding: 0 22px 0 7px !important;
+    background-position: right 6px center !important;
+  }
+}
+
+/* PC: アンカー型ドロップダウン・ポップオーバー */
+.ui-select-popover {
+  position: fixed;
+  z-index: 45000;
+  background-color: #1a1d20;
+  border: 1px solid var(--ctrl-border-hover);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ui-select-popover.hidden {
+  display: none !important;
+}
+
+/* モバイル: 単層ボトムシート（DESIGN.md §3.7 準拠） */
+.ui-select-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45000;
+  background-color: rgba(10, 12, 16, 0.68);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
+
+.ui-select-sheet-overlay.hidden {
+  display: none !important;
+}
+
+.ui-select-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(76dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
+  background-color: #1a1d20;
+  border-top: 1px solid var(--ctrl-border);
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ui-select-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.ui-select-sheet-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 検索バー（15件以上の選択肢で自動表示） */
+.ui-select-search-wrap {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background-color: #161a1e;
+  flex-shrink: 0;
+}
+
+.ui-select-search-input {
+  width: 100%;
+  height: var(--ctrl-h-sm);
+  padding: 0 10px;
+  background-color: #1a1d20;
+  color: var(--text-main);
+  border: 1px solid var(--ctrl-border);
+  border-radius: var(--ctrl-radius-sm);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ui-select-search-input:focus {
+  border-color: var(--accent-green);
+}
+
+.ui-select-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* 選択肢フラットリスト（DESIGN.md §3.1 枠線カード禁止準拠） */
+.ui-select-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.ui-select-popover .ui-select-list {
+  max-height: min(320px, 52vh);
+}
+
+.ui-select-sheet .ui-select-list {
+  padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+}
+
+.ui-select-group-label {
+  padding: 8px 12px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background-color: #161a1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  letter-spacing: 0.03em;
+}
+
+.ui-select-option {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 36px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.ui-select-option.is-mono {
+  font-family: var(--font-mono);
+}
+
+.ui-select-sheet .ui-select-option {
+  min-height: 44px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+}
+
+.ui-select-option:last-child {
+  border-bottom: none;
+}
+
+.ui-select-option:hover:not(:disabled),
+.ui-select-option.is-focused:not(:disabled) {
+  background-color: var(--ctrl-bg);
+}
+
+.ui-select-option.is-selected {
+  background-color: rgba(46, 204, 113, 0.10);
+  color: var(--accent-green);
+  font-weight: 800;
+}
+
+.ui-select-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ui-select-option-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-option-check {
+  flex-shrink: 0;
+  color: var(--accent-green);
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-select-empty {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   タブ・セグメント 2系統統一レイヤー（DESIGN.md §4.1 準拠）
+   系統1: 下線フラットタブ（ボトムナビ配下5画面のサブタブ＋モーダル上部セクション切替）
+   系統2: 凹トレイ・セグメント（約束序列基準: #161a1eトレイ + #313842浮き面 + 緑文字）
+   ========================================================================== */
+
+/* --- 系統1: 下線フラットタブ統一 --- */
+
+/* 1-A. ボトムナビ配下4画面のサブタブ（大会・編成・移籍・経営）を下線フラットへ統一
+   ※ モバイル固定配置・半透明すりガラス背景・高さ40pxはそのまま維持 */
+.roster-subnav-bar,
+.team-subnav-bar,
+.market-subnav-bar,
+.facilities-subnav-bar {
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 4px !important;
+  gap: 0 !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+
+@media (max-width: 768px) {
+  body:not(.main-menu-active) #view-team .team-subnav-bar,
+  body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+  body:not(.main-menu-active) #view-market .market-subnav-bar,
+  body:not(.main-menu-active) #view-facilities .facilities-subnav-bar {
+    border: none !important;
+    border-radius: var(--radius-control) !important;
+    padding: 0 4px !important;
+    gap: 0 !important;
+  }
+}
+
+.roster-subtab-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transition: color 0.14s ease, border-color 0.14s ease !important;
+}
+
+.roster-subtab-btn:hover {
+  background: transparent !important;
+  color: var(--text-main) !important;
+}
+
+.roster-subtab-btn.active {
+  background: transparent !important;
+  color: var(--accent-green) !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+/* 1-B. 試合サマリー上部タブも緑枠ピルから下線フラットへ統一 */
+.summary-subnav-bar {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 4px !important;
+  gap: 0 !important;
+  min-height: 38px;
+}
+
+.summary-subnav-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  padding: 8px 6px !important;
+  box-shadow: none !important;
+}
+
+.summary-subnav-btn:hover {
+  background: transparent !important;
+  color: var(--text-main) !important;
+}
+
+.summary-subnav-btn.active {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+/* 1-C. 既存の下線フラットタブ群の選択文字色・角丸0を完全統一 */
+.profile-tab-btn,
+.commercial-subtab-btn,
+.season-hub-tab-btn,
+.gm-prop-mode-tab,
+.sponsor-slot-tab,
+.glossary-cat-tab,
+.intro-country-btn,
+.intro-league-btn,
+.office-comm-tab,
+#negotiation-modal .btn-dealtype {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#player-profile-modal .profile-tab-btn.active,
+#club-detail-modal .profile-tab-btn.active,
+.commercial-subtab-btn.active,
+.season-hub-tab-btn.active,
+.gm-prop-mode-tab.is-active,
+.sponsor-slot-tab.is-active,
+.glossary-cat-tab.active,
+.intro-country-btn.active,
+.intro-league-btn.active,
+.office-comm-tab.active,
+#negotiation-modal .btn-dealtype.active {
+  background: transparent !important;
+  color: var(--accent-green) !important;
+  border-bottom: 2px solid var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+/* --- 系統2: 凹トレイ・セグメント統一（約束序列基準） --- */
+
+/* 2-A. 交渉モーダル: 延長年数 / 契約年数 / 買取OP / 逆提示プリセット */
+.neg-years-group,
+.neg-buyopt-toggle-group,
+.counter-preset-btns {
+  display: flex !important;
+  align-items: stretch !important;
+  width: 100%;
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+}
+
+.neg-years-group .btn-neg-year,
+.neg-buyopt-toggle-group .btn-neg-year,
+.counter-preset-btns .btn-counter-preset {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 30px !important;
+  padding: 5px 6px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.neg-years-group .btn-neg-year:hover:not(:disabled):not(.active),
+.neg-buyopt-toggle-group .btn-neg-year:hover:not(:disabled):not(.active),
+.counter-preset-btns .btn-counter-preset:hover:not(:disabled):not(.active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.neg-years-group .btn-neg-year.active,
+.neg-buyopt-toggle-group .btn-neg-year.active,
+.counter-preset-btns .btn-counter-preset.active {
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  border: none !important;
+}
+
+/* 2-B. 設定モーダル全セグメント（イベント演出・3D画質・観戦位置・オーナーズルール） */
+#settings-modal-overlay .settings-seg-group,
+.settings-seg-group {
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+#settings-modal-overlay .settings-seg-btn,
+.settings-seg-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+
+#settings-modal-overlay .settings-seg-btn:hover:not(:disabled):not(.is-active),
+.settings-seg-btn:hover:not(:disabled):not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+#settings-modal-overlay .settings-seg-btn.is-active,
+.settings-seg-btn.is-active {
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+/* 2-C. 画面内の第3階層・表示モード切替（財務内・編成プリセット・オファー・日程・スタッツ・特徴AND/OR・トロフィー） */
+.finance-inner-tabs,
+.squad-preset-bar.ui-inline-subtabs,
+.market-offers-header .offers-toggle-group,
+.schedule-view-toggle,
+.pstat-mode-toggle,
+.market-trait-mode-group,
+.tr-scope-switch {
+  background-color: var(--ctrl-bg-inset) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+body:not(.main-menu-active) #view-facilities .finance-inner-tabs,
+body:not(.main-menu-active) #view-roster .squad-preset-bar.ui-inline-subtabs,
+body:not(.main-menu-active) #view-market .offers-toggle-group,
+body:not(.main-menu-active) #view-team .pstat-mode-toggle {
+  background: rgba(22, 26, 30, 0.84) !important;
+  background-color: rgba(22, 26, 30, 0.84) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+}
+
+.finance-inner-tab-btn,
+.squad-preset-bar .squad-preset-btn.euro-phase-btn,
+.market-offers-header .btn-offers-toggle,
+.btn-view-toggle,
+.pstat-mode-btn,
+.market-trait-mode-btn,
+.tr-scope-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.finance-inner-tab-btn:hover:not(:disabled):not(.active),
+.squad-preset-bar .squad-preset-btn.euro-phase-btn:hover:not(:disabled):not(.active),
+.market-offers-header .btn-offers-toggle:hover:not(:disabled):not(.active),
+.btn-view-toggle:hover:not(:disabled):not(.active),
+.pstat-mode-btn:hover:not(:disabled):not(.active),
+.market-trait-mode-btn:hover:not(:disabled):not(.active),
+.tr-scope-btn:hover:not(:disabled):not(.active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.finance-inner-tab-btn.active,
+.squad-preset-bar .squad-preset-btn.euro-phase-btn.active,
+.cd-squad-preset-bar .squad-preset-btn.euro-phase-btn.active,
+.market-offers-header .btn-offers-toggle.active,
+.btn-view-toggle.active,
+.pstat-mode-btn.active,
+.market-trait-mode-btn.active,
+.tr-scope-btn.active {
+  background: var(--ctrl-bg-hover) !important;
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  border: none !important;
 }
