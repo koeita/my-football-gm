@@ -2603,6 +2603,21 @@ function loadGameFromStorage(targetSlot = null) {
 
     migrateLegacyClubsData();
 
+    // 既存セーブ救済：過去バージョンでソフト上限を超えて肥大化したCPUクラブ（例：50名登録）を安全に適正人数へ整理
+    if (typeof trimCpuClubExcessPlayers === 'function' && typeof getAllManagedLeagueClubs === 'function') {
+      const managedClubs = getAllManagedLeagueClubs();
+      for (const c of managedClubs) {
+        if (!c || c.isPlayer || !Array.isArray(c.players)) continue;
+        const softCap = typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(c) : 27;
+        const activeLen = typeof getClubActiveSquadPlayers === 'function'
+          ? getClubActiveSquadPlayers(c).length
+          : c.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)).length;
+        if (activeLen > softCap + 3) {
+          trimCpuClubExcessPlayers(c, softCap, { allowRecent: true, silent: true });
+        }
+      }
+    }
+
     // 既存セーブデータの大会別スタッツ・消化済み試合記録に残存する旧カタカナ仮想選手名をアルファベット名へ自動変換
     if (gameState.competitionStats && typeof gameState.competitionStats === 'object') {
       for (const bucket of Object.values(gameState.competitionStats)) {

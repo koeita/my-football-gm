@@ -8914,6 +8914,8 @@ function processSeasonEnd(isSkipped = false, options = null) {
       if (!club.isPlayer && p.contractYears === 0 && !p.preContract && !preContractIds.has(p.id)) {
         const isLoanedPlayer = Boolean(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut));
         const activeGksRemaining = (club.players || []).filter(pl => pl && !pl.isRetired && pl.pos === 'GK' && !expiredDepartures.has(pl.id)).length;
+        const cpuSoftCap = typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(club) : 27;
+        const isOverSoftCap = remainingPoolCount > cpuSoftCap;
         const canReleaseForTrim = (remainingPoolCount >= 25 || ((club.funds || 0) < 0 && remainingPoolCount >= 22))
           && ((p.age || 25) >= 28 || remainingPoolCount >= 26)
           && !(p.pos === 'GK' && activeGksRemaining <= 2);
@@ -8923,6 +8925,7 @@ function processSeasonEnd(isSkipped = false, options = null) {
           !(p.pos === 'GK' && activeGksRemaining <= 2) &&
           remainingPoolCount >= 20 &&
           (
+            isOverSoftCap ||
             (canReleaseForTrim && Math.random() < 0.65) ||
             (gameState.expiredMarketPool.length < 8 && Math.random() < 0.35)
           )
@@ -9054,6 +9057,9 @@ function processSeasonEnd(isSkipped = false, options = null) {
     }
     if (!club.isPlayer && typeof replenishCpuSquadOffseason === 'function') {
       replenishCpuSquadOffseason(club, usedCpuNames);
+    }
+    if (!club.isPlayer && typeof trimCpuClubExcessPlayers === 'function') {
+      trimCpuClubExcessPlayers(club, null, { allowRecent: true, silent: true });
     }
     ensureValidSquadAndStarters(club, playerRetirementLogs);
     if (club.isPlayer && typeof syncPlayerClubStatsToHallOfFame === 'function') {
@@ -15464,6 +15470,10 @@ function completeIncomingSaleToBuyer(playerClub, target, buyerClubId, fee, wageM
       if (Array.isArray(buyer.players) && buyer.players.length < buyerLimit && !buyer.players.some(p => p.id === target.id)) {
         buyer.players.push(target);
       }
+      if (typeof trimCpuClubExcessPlayers === 'function') {
+        const buyerSoftCap = typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(buyer) : 27;
+        trimCpuClubExcessPlayers(buyer, buyerSoftCap + 1, { protectPlayerId: target.id, silent: true });
+      }
       if (typeof ensureClubSquadNumbers === 'function') ensureClubSquadNumbers(buyer);
       ensureValidSquadAndStarters(buyer);
       if (typeof autoSelectStarters === 'function') {
@@ -16679,6 +16689,10 @@ function transferYouthToSuitorClub(playerClub, youth, suitorClub, compensationFe
       youth.squadNumber = pickAvailableSquadNumber(youth.pos, destNums);
     }
     suitorClub.players.push(youth);
+    if (typeof trimCpuClubExcessPlayers === 'function') {
+      const suitorSoftCap = typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(suitorClub) : 27;
+      trimCpuClubExcessPlayers(suitorClub, suitorSoftCap + 1, { protectPlayerId: youth.id, silent: true });
+    }
     if (typeof ensureValidSquadAndStarters === 'function') ensureValidSquadAndStarters(suitorClub);
   } else {
     releaseYouthToFreeMarket(playerClub, youth, { silent: true });
@@ -31665,13 +31679,52 @@ function resolveClubDetailData(clubIdOrName) {
     const formKey = (domClub.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[domClub.formation]) ? domClub.formation : '4-3-3';
     const formationObj = (typeof FORMATIONS !== 'undefined' && FORMATIONS[formKey]) ? FORMATIONS[formKey] : null;
 
-    // スタメン11名の解決（assignedPos / slotIndex 優先、不足時は自動補完）
-    let starters = activePlayers.filter(p => p.isStarter);
-    if (starters.length < 11) {
-      const rest = activePlayers.filter(p => !p.isStarter).sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
-      starters = [...starters, ...rest.slice(0, Math.max(0, 11 - starters.length))];
+    // スタメン11名の解決（確定済みの slotIndex / assignedPos を最優先し、空き枠のみ大域最適マッチングで補完）
+    let slottedDomesticStarters = [];
+    if (formationObj && Array.isArray(formationObj.slots) && formationObj.slots.length > 0) {
+      const slots = formationObj.slots;
+      const bySlotIdx = new Map();
+      const usedIds = new Set();
+      const starterPool = activePlayers.filter(p => p.isStarter);
+
+      // 1) slotIndex が一致する確定スタメンをそのまま配置
+      for (const p of starterPool) {
+        if (typeof p.slotIndex === 'number' && !bySlotIdx.has(p.slotIndex)) {
+          const matchedSlot = slots.find(s => s && s.slotIndex === p.slotIndex);
+          if (matchedSlot) {
+            bySlotIdx.set(p.slotIndex, { player: p, slot: matchedSlot });
+            usedIds.add(p.id);
+          }
+        }
+      }
+      // 2) slotIndex 未設定だが assignedPos があるスタメンを対応空き枠へ配置
+      for (const p of starterPool) {
+        if (usedIds.has(p.id) || !p.assignedPos) continue;
+        const matchedSlot = slots.find(s => s && !bySlotIdx.has(s.slotIndex) && s.pos === p.assignedPos);
+        if (matchedSlot) {
+          bySlotIdx.set(matchedSlot.slotIndex, { player: p, slot: matchedSlot });
+          usedIds.add(p.id);
+        }
+      }
+      // 3) 空きスロットが残る場合は未配置選手から大域最適マッチングで補完
+      const remainingSlots = slots.filter(s => s && !bySlotIdx.has(s.slotIndex));
+      if (remainingSlots.length > 0) {
+        const remainingPool = activePlayers.filter(p => !usedIds.has(p.id));
+        const filled = _pickBestElevenForSlots(remainingPool, { slots: remainingSlots });
+        for (const item of filled) {
+          if (item && item.player && item.slot && !bySlotIdx.has(item.slot.slotIndex)) {
+            bySlotIdx.set(item.slot.slotIndex, item);
+            usedIds.add(item.player.id);
+          }
+        }
+      }
+      slottedDomesticStarters = slots
+        .map(s => bySlotIdx.get(s.slotIndex))
+        .filter(Boolean);
     }
-    starters = starters.slice(0, 11);
+    const starters = slottedDomesticStarters.length > 0
+      ? slottedDomesticStarters
+      : activePlayers.filter(p => p.isStarter).slice(0, 11);
 
     const rawTacKey = domClub.tactic || domClub.tacticalStyle || 'possession';
     const normTacKey = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(rawTacKey) : rawTacKey;
@@ -31941,21 +31994,50 @@ function _pickBestElevenForSlots(players, formationObj) {
   if (slots.length === 0) {
     return [...players].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
   }
+
+  // 本体のハンガリアン法（大域的最適二部マッチング）を最優先で使用し、高OVR選手の異ポジション吸込みを防止
+  if (typeof findOptimalAssignment === 'function' && players.length >= slots.length) {
+    try {
+      const assigned = findOptimalAssignment(players, slots, 'league', {
+        isCpuTurnover: false,
+        ignoreIntlDuty: true,
+        turnoverLevelOverride: 0
+      });
+      if (assigned && typeof assigned === 'object') {
+        const mapped = [];
+        for (let i = 0; i < slots.length; i++) {
+          if (assigned[i]) mapped.push({ player: assigned[i], slot: slots[i] });
+        }
+        if (mapped.length === slots.length) return mapped;
+      }
+    } catch (_e) {
+      // フォールバックへ
+    }
+  }
+
+  // フォールバック（選手数不足時など）：本適性→サブ適性→近接→適性外のティア優先で割り当て
   const used = new Set();
   const picked = [];
+  const fitTierBonus = (fitInfo, isMainFallback) => {
+    const t = fitInfo && fitInfo.type;
+    if (t === 'main' || isMainFallback) return 1000;
+    if (t === 'sub') return 500;
+    if (t === 'semi' || t === 'adjacent') return 100;
+    return -500;
+  };
   for (const slot of slots) {
     let best = null;
-    let bestScore = -1;
+    let bestScore = -1e9;
+    const isGkSlot = slot.pos === 'GK';
     for (const p of players) {
       if (!p || used.has(p.id)) continue;
-      const ovr = getPlayerOverallRating(p);
-      const fitInfo = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slot.pos) : null;
-      const fit = (fitInfo && typeof fitInfo.factor === 'number') ? fitInfo.factor : ((p.primaryPosition || p.pos) === slot.pos ? 1.0 : 0.8);
-      const isGkSlot = slot.pos === 'GK';
       const isGkPlayer = (p.primaryPosition || p.pos) === 'GK';
       if (isGkSlot && !isGkPlayer) continue;
       if (!isGkSlot && isGkPlayer) continue;
-      const sc = ovr * fit;
+      const ovr = getPlayerOverallRating(p);
+      const fitInfo = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slot.pos) : null;
+      const fit = (fitInfo && typeof fitInfo.factor === 'number') ? fitInfo.factor : ((p.primaryPosition || p.pos) === slot.pos ? 1.0 : 0.8);
+      const sc = fitTierBonus(fitInfo, (p.primaryPosition || p.pos) === slot.pos) + ovr * fit;
       if (sc > bestScore) {
         bestScore = sc;
         best = p;
@@ -50588,6 +50670,100 @@ function generateCupMatchNews(compName, oppClub, isHome, myScore, oppScore, user
 /**
  * 移籍市場期間中の他クラブ間・欧州クラブ移籍ニュースを自動生成
  */
+/**
+ * CPUクラブの適正登録人数上限（ソフト上限）を返す
+ * プレイヤーのハード上限 MAX_SQUAD_SIZE(50) まで無制限に肥大化するのを防ぐ
+ */
+function getCpuSquadSoftCap(club) {
+  if (!club) return 27;
+  const divKey = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  if (divKey === 'd4' || divKey === 'd3') return 25;
+  if (divKey === 'd2') return 26;
+  const isTopEuro = Boolean((club.targetRank && club.targetRank <= 6) || (club.reputation || 0) >= 5600);
+  return isTopEuro ? 29 : 27;
+}
+
+/**
+ * 上限超過したCPUクラブの余剰控え選手を安全に整理する
+ * （スタメン・レンタル中・進行中オファー対象・事前合意・GK最低2名は必ず保護）
+ */
+function trimCpuClubExcessPlayers(club, targetCap = null, options = {}) {
+  if (!club || club.isPlayer || !Array.isArray(club.players)) return 0;
+  const cap = Math.max(22, (targetCap != null && Number.isFinite(Number(targetCap))) ? Number(targetCap) : getCpuSquadSoftCap(club));
+  const getActive = (c) => (typeof getClubActiveSquadPlayers === 'function'
+    ? getClubActiveSquadPlayers(c)
+    : (c.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)));
+
+  const activeBefore = getActive(club);
+  if (activeBefore.length <= cap) return 0;
+
+  const protectedIds = new Set();
+  if (options && options.protectPlayerId) protectedIds.add(options.protectPlayerId);
+  if (typeof gameState !== 'undefined' && gameState) {
+    (gameState.outgoingOffers || []).forEach(o => { if (o && o.playerId) protectedIds.add(o.playerId); });
+    (gameState.incomingOffers || []).forEach(o => { if (o && o.playerId) protectedIds.add(o.playerId); });
+    (gameState.preContractPlayers || []).forEach(p => { if (p && p.id) protectedIds.add(p.id); });
+    (gameState.targetShortlist || []).forEach(pid => { if (pid) protectedIds.add(pid); });
+  }
+
+  let excess = activeBefore.length - cap;
+  let gkCount = activeBefore.filter(p => (p.primaryPosition || p.pos) === 'GK').length;
+  const allowRecent = Boolean(options && options.allowRecent);
+
+  const candidates = activeBefore
+    .filter(p => {
+      if (!p || p.isStarter || protectedIds.has(p.id)) return false;
+      if (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)) return false;
+      if (p.preContract) return false;
+      if (!allowRecent && typeof isPlayerJustJoinedWindow === 'function' && isPlayerJustJoinedWindow(p)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      // 低OVR・出場少・契約短・高齢の控え選手から優先的に整理
+      const ovrA = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65;
+      const ovrB = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65;
+      const scoreA = ovrA + Math.min(6, (a.appearances || 0) * 0.25) + ((a.contractYears || 0) * 1.2) - Math.max(0, (a.age || 25) - 29) * 1.1;
+      const scoreB = ovrB + Math.min(6, (b.appearances || 0) * 0.25) + ((b.contractYears || 0) * 1.2) - Math.max(0, (b.age || 25) - 29) * 1.1;
+      return scoreA - scoreB;
+    });
+
+  const removedIds = new Set();
+  for (const p of candidates) {
+    if (excess <= 0) break;
+    const isGk = (p.primaryPosition || p.pos) === 'GK';
+    if (isGk && gkCount <= 2) continue;
+    removedIds.add(p.id);
+    if (isGk) gkCount--;
+    excess--;
+
+    // フリー市場へ一部のみ循環（市場肥大防止のため上限80名かつOVR62以上）
+    if (typeof gameState !== 'undefined' && gameState) {
+      if (!Array.isArray(gameState.transferMarket)) gameState.transferMarket = [];
+      const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 60;
+      if (ovr >= 62 && gameState.transferMarket.length < 80 && !gameState.transferMarket.some(x => x && x.id === p.id)) {
+        p.lastClubName = club.name;
+        p.lastClubId = club.id;
+        p.clubId = null;
+        p.isFreeAgent = true;
+        p.contractYears = 0;
+        p.transferFee = 0;
+        p.isStarter = false;
+        p.isBench = false;
+        p.assignedPos = null;
+        p.slotIndex = null;
+        gameState.transferMarket.push(p);
+      }
+    }
+  }
+
+  if (removedIds.size > 0) {
+    club.players = club.players.filter(p => p && !removedIds.has(p.id));
+    if (typeof ensureValidSquadAndStarters === 'function') ensureValidSquadAndStarters(club);
+    if (typeof autoSelectStarters === 'function') autoSelectStarters(club);
+  }
+  return removedIds.size;
+}
+
 function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
   if (!dayObj || !dayObj.windowOpen) return null;
 
@@ -50730,7 +50906,11 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
   } else if (openThin.length > 0) {
     buyer = openThin[randInt(0, Math.min(2, openThin.length - 1))];
   } else {
-    const eligibleBuyers = allCpuClubs.filter(c => c.players.length < maxSquad && isNotPsrBanned(c));
+    const eligibleBuyers = allCpuClubs.filter(c => {
+      if (!isNotPsrBanned(c) || c.players.length >= maxSquad) return false;
+      const softCap = typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(c) : 27;
+      return getActive(c).length < softCap;
+    });
     if (eligibleBuyers.length === 0) return null;
     // 資金余剰のある上位・中堅クラブが積極的に補強に動くよう重み付け
     const richBuyers = eligibleBuyers.filter(c => (c.funds || 0) >= 20000);
@@ -50878,14 +51058,16 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     }
   }
 
-  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得（ビッグクラブは上位主力・有望若手を優先・宿敵間の直接移籍は原則回避）
+  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得（ソフト上限超過クラブを優先的に売り手化）
   const sellers = allCpuClubs.filter(c => {
     if (c.id === buyer.id || getActive(c).length <= softTargetActive) return false;
     if (typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(buyer.name, c.name) && Math.random() >= 0.006) return false;
     return true;
   });
   if (sellers.length > 0) {
-    const seller = sellers[randInt(0, sellers.length - 1)];
+    const bloatedSellers = sellers.filter(c => getActive(c).length > (typeof getCpuSquadSoftCap === 'function' ? getCpuSquadSoftCap(c) : 27));
+    const sellerPool = (bloatedSellers.length > 0 && Math.random() < 0.65) ? bloatedSellers : sellers;
+    const seller = sellerPool[randInt(0, sellerPool.length - 1)];
     let candidates = getActive(seller).filter(p => {
       const ovr = getPlayerOverallRating(p);
       const age = p.age || 25;
