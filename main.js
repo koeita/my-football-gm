@@ -42952,7 +42952,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         : [];
 
       const existingHtml = existingPartners.map(sp => `
-        <div class="sponsor-option-row is-selected">
+        <div class="sponsor-option-row is-contracted">
           ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
           <div class="sponsor-option-main">
             <div class="sponsor-option-top">
@@ -43024,7 +43024,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           <span class="mono">契約中 · 残${sp.yearsRemaining}年</span>
         </div>
         <div class="sponsor-options-list">
-          <div class="sponsor-option-row is-selected">
+          <div class="sponsor-option-row is-contracted">
             ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
             <div class="sponsor-option-main">
               <div class="sponsor-option-top">
@@ -43061,8 +43061,10 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             return `
               <div class="sponsor-option-row ${isSel ? 'is-selected' : ''}"
                    data-sponsor-pick="${o.id}"
-                   role="button"
+                   role="radio"
+                   aria-checked="${isSel ? 'true' : 'false'}"
                    tabindex="0">
+                <span class="sponsor-pick-check is-radio ${isSel ? 'is-checked' : ''}" aria-hidden="true">${isSel ? '✓' : ''}</span>
                 ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(o, o.sector)}</div>` : ''}
                 <div class="sponsor-option-main">
                   <div class="sponsor-option-top">
@@ -43101,7 +43103,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             return `<div class="sponsor-option-row" style="opacity:0.65;"><div class="sponsor-option-main"><div class="sponsor-option-top"><span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span><span class="sponsor-option-name text-muted">未契約</span></div></div></div>`;
           }
           return existingPartners.map(sp => `
-            <div class="sponsor-option-row is-selected">
+            <div class="sponsor-option-row is-contracted">
               ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
               <div class="sponsor-option-main">
                 <div class="sponsor-option-top">
@@ -43125,7 +43127,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           return `<div class="sponsor-option-row" style="opacity:0.65;"><div class="sponsor-option-main"><div class="sponsor-option-top"><span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span><span class="sponsor-option-name text-muted">未契約</span></div></div></div>`;
         }
         return `
-          <div class="sponsor-option-row is-selected">
+          <div class="sponsor-option-row is-contracted">
             ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
             <div class="sponsor-option-main">
               <div class="sponsor-option-top">
