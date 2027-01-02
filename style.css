@@ -56329,3 +56329,386 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 @keyframes matchLoadSpin {
   to { transform: rotate(360deg); }
 }
+
+/* ==========================================================================
+   得点時・画面上部ブロードキャストカットイン演出（ピッチ中央3D非遮蔽・DESIGN.md準拠）
+   ========================================================================== */
+#match-pitch-goal-broadcast.match-goal-broadcast.is-top-cutin {
+  position: fixed !important;
+  inset: auto 0 auto 0 !important;
+  top: calc(max(env(safe-area-inset-top, 0px), 12px) + 50px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 28;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 12px;
+  background: transparent !important;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: min(620px, calc(100vw - 24px));
+  min-height: 68px;
+  background-color: rgba(22, 26, 30, 0.95);
+  border-top: 3px solid var(--goal-accent, var(--accent-green));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  box-sizing: border-box;
+  animation: goalCutinSlideLeft 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-bar.is-away {
+  animation-name: goalCutinSlideRight;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-sweep {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--goal-primary, var(--accent-green));
+  opacity: 0.22;
+  pointer-events: none;
+  transform-origin: left center;
+  animation: goalCutinSweep 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-bar.is-away .goal-cutin-sweep {
+  transform-origin: right center;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-lead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  padding: 8px 14px;
+  background-color: var(--goal-primary, var(--accent-green));
+  color: var(--goal-band-text, #ffffff);
+  flex-shrink: 0;
+  gap: 1px;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-word {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-min {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-media {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 2px 6px 12px;
+  flex-shrink: 0;
+  animation: goalCutinItemIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap canvas,
+.match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap img,
+.match-goal-broadcast.is-top-cutin .goal-cutin-emblem {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap canvas,
+.match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap img {
+  width: 52px;
+  height: 52px;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-emblem-wrap {
+  position: absolute;
+  right: -2px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-body {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 12px 10px 10px;
+  gap: 2px;
+  animation: goalCutinItemIn 0.30s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-club {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-drama {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: var(--accent-gold);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-scorer {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-scorer .goal-fx-num {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--goal-accent, var(--accent-green));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-scorer .goal-fx-player-name {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-meta-label {
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-score {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 18px;
+  background-color: #121417;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-score-sep {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-score-num.is-scorer-side {
+  color: var(--goal-accent, var(--accent-green));
+  display: inline-block;
+  animation: goalCutinScorePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.match-goal-broadcast.is-top-cutin .goal-cutin-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--goal-accent, var(--accent-green));
+  transform-origin: left center;
+  animation: goalCutinTimer var(--goal-dur, 4000ms) linear forwards;
+  pointer-events: none;
+  z-index: 3;
+}
+
+@keyframes goalCutinSlideLeft {
+  0% { opacity: 0; transform: translateX(-48px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes goalCutinSlideRight {
+  0% { opacity: 0; transform: translateX(48px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes goalCutinSweep {
+  0% { transform: scaleX(1); opacity: 0.34; }
+  100% { transform: scaleX(0); opacity: 0; }
+}
+
+@keyframes goalCutinItemIn {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes goalCutinScorePop {
+  0% { transform: scale(1.45); opacity: 0.5; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes goalCutinTimer {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
+@media (max-width: 540px) {
+  #match-pitch-goal-broadcast.match-goal-broadcast.is-top-cutin {
+    top: calc(max(env(safe-area-inset-top, 0px), 10px) + 54px) !important;
+    padding: 0 8px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-bar {
+    width: calc(100vw - 16px);
+    min-height: 56px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-lead {
+    min-width: 68px;
+    padding: 6px 9px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-word {
+    font-size: 22px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-min {
+    font-size: 11px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-media {
+    padding: 4px 0 4px 8px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap canvas,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-avatar-wrap img {
+    width: 40px;
+    height: 40px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-emblem {
+    width: 16px;
+    height: 16px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-body {
+    padding: 6px 8px 8px 8px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-club {
+    font-size: 10.5px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-tag,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-drama {
+    font-size: 10px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-scorer .goal-fx-num {
+    font-size: 14px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-scorer .goal-fx-player-name {
+    font-size: 17px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-sub {
+    font-size: 10px;
+    gap: 6px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-score {
+    padding: 0 10px;
+    font-size: 22px;
+    gap: 4px;
+  }
+  .match-goal-broadcast.is-top-cutin .goal-cutin-score-sep {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-goal-broadcast.is-top-cutin .goal-cutin-bar,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-sweep,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-media,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-body,
+  .match-goal-broadcast.is-top-cutin .goal-cutin-score-num.is-scorer-side {
+    animation: none !important;
+  }
+}
