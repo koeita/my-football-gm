@@ -22762,6 +22762,103 @@ function getRatingTierInfo(val) {
   return { pillClass: 'rat-low', textClass: 'rat-text-low', text: num.toFixed(2) };
 }
 
+let _returnToRosterBulkMenu = false;
+
+function consumeReturnToRosterBulkMenu() {
+  if (!_returnToRosterBulkMenu) return false;
+  _returnToRosterBulkMenu = false;
+  if (typeof document === 'undefined') return false;
+  const btn = document.getElementById('btn-open-roster-bulk-menu');
+  const rosterView = document.getElementById('view-roster');
+  const playersSub = document.getElementById('roster-subview-players');
+  if (!btn || !rosterView || rosterView.classList.contains('hidden') || (playersSub && playersSub.classList.contains('hidden'))) {
+    return false;
+  }
+  const openAgain = () => {
+    if (typeof openRosterBulkActionMenu === 'function') {
+      openRosterBulkActionMenu(btn);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(openAgain);
+  else setTimeout(openAgain, 0);
+  return true;
+}
+
+function openRosterBulkActionMenu(anchorBtn) {
+  const clubNow = getPlayerClub();
+  if (!clubNow || typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
+  const btn = anchorBtn || (typeof document !== 'undefined' ? document.getElementById('btn-open-roster-bulk-menu') : null);
+  const activeNow = (clubNow.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const expNow = activeNow.filter(p =>
+    (p.contractYears || 0) <= 1 && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture && !p.contractRefused
+  ).length;
+  const numEdit = typeof canEditSquadNumbers === 'function'
+    ? canEditSquadNumbers(clubNow, { isNewArrival: false })
+    : { ok: false };
+  const sellCount = activeNow.filter(p => p.transferListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
+  const loanListCount = activeNow.filter(p => p.isLoanListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
+  const listedTotal = sellCount + loanListCount;
+  const loanInPlayers = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoan);
+  const loanOutNow = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut);
+  const loanContractTotal = loanInPlayers.length + loanOutNow.length;
+  const hasActionableLoan = loanInPlayers.some(p => {
+    const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, clubNow) : { isTimingOk: false, fee: 0 };
+    return bo.fee > 0 && bo.isTimingOk;
+  }) || loanOutNow.some(p => {
+    const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, clubNow) : { ok: false };
+    return rc.ok;
+  });
+  UiActionMenu.open({
+    anchor: btn,
+    title: '一括管理',
+    align: 'left',
+    items: [
+      {
+        id: 'bulk-renewal',
+        label: '一括契約更新',
+        status: expNow > 0 ? `対象 ${expNow}名` : '対象なし',
+        tone: expNow > 0 ? 'accent' : 'muted',
+        disabled: expNow === 0,
+        onSelect: () => {
+          _returnToRosterBulkMenu = true;
+          if (typeof openBulkPlayerRenewalModal === 'function') openBulkPlayerRenewalModal();
+        }
+      },
+      {
+        id: 'bulk-squad-numbers',
+        label: '背番号を一括管理',
+        status: numEdit.ok ? '変更可能' : '閲覧のみ',
+        tone: numEdit.ok ? 'accent' : 'muted',
+        onSelect: () => {
+          _returnToRosterBulkMenu = true;
+          if (typeof openSquadNumberManagerModal === 'function') openSquadNumberManagerModal();
+        }
+      },
+      {
+        id: 'bulk-transfer-listing',
+        label: '売却・レンタルリスト管理',
+        status: listedTotal > 0 ? `売却 ${sellCount} · レンタル ${loanListCount}` : '登録なし',
+        tone: listedTotal > 0 ? 'accent' : 'muted',
+        onSelect: () => {
+          _returnToRosterBulkMenu = true;
+          if (typeof openTransferListingManagerModal === 'function') openTransferListingManagerModal();
+        }
+      },
+      {
+        id: 'bulk-loan-contracts',
+        label: 'レンタル契約管理（買取OP・呼戻）',
+        status: loanContractTotal > 0 ? `加入 ${loanInPlayers.length} · 貸出 ${loanOutNow.length}` : '該当なし',
+        tone: hasActionableLoan ? 'accent' : 'muted',
+        disabled: loanContractTotal === 0,
+        onSelect: () => {
+          _returnToRosterBulkMenu = true;
+          if (typeof openLoanContractManagerModal === 'function') openLoanContractManagerModal();
+        }
+      }
+    ]
+  });
+}
+
 function renderRoster() {
   const playerClub = getPlayerClub();
   renderTacticalManagerBanner();
@@ -22877,73 +22974,8 @@ function renderRoster() {
     bulkMenuBtn.dataset.bulkMenuBound = '1';
     bulkMenuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const clubNow = getPlayerClub();
-      if (!clubNow || typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
-      const activeNow = (clubNow.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-      const expNow = activeNow.filter(p =>
-        (p.contractYears || 0) <= 1 && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture && !p.contractRefused
-      ).length;
-      const numEdit = typeof canEditSquadNumbers === 'function'
-        ? canEditSquadNumbers(clubNow, { isNewArrival: false })
-        : { ok: false };
-      const sellCount = activeNow.filter(p => p.transferListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
-      const loanListCount = activeNow.filter(p => p.isLoanListed && !(p.loanStatus && p.loanStatus.isLoan)).length;
-      const listedTotal = sellCount + loanListCount;
-      const loanInPlayers = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoan);
-      const loanOutNow = (clubNow.players || []).filter(p => p && !p.isRetired && p.loanStatus && p.loanStatus.isLoanOut);
-      const loanContractTotal = loanInPlayers.length + loanOutNow.length;
-      const hasActionableLoan = loanInPlayers.some(p => {
-        const bo = typeof canExerciseLoanBuyOption === 'function' ? canExerciseLoanBuyOption(p, clubNow) : { isTimingOk: false, fee: 0 };
-        return bo.fee > 0 && bo.isTimingOk;
-      }) || loanOutNow.some(p => {
-        const rc = typeof canRecallLoanOutPlayer === 'function' ? canRecallLoanOutPlayer(p, clubNow) : { ok: false };
-        return rc.ok;
-      });
-      UiActionMenu.open({
-        anchor: bulkMenuBtn,
-        title: '一括管理',
-        align: 'left',
-        items: [
-          {
-            id: 'bulk-renewal',
-            label: '一括契約更新',
-            status: expNow > 0 ? `対象 ${expNow}名` : '対象なし',
-            tone: expNow > 0 ? 'accent' : 'muted',
-            disabled: expNow === 0,
-            onSelect: () => {
-              if (typeof openBulkPlayerRenewalModal === 'function') openBulkPlayerRenewalModal();
-            }
-          },
-          {
-            id: 'bulk-squad-numbers',
-            label: '背番号を一括管理',
-            status: numEdit.ok ? '変更可能' : '閲覧のみ',
-            tone: numEdit.ok ? 'accent' : 'muted',
-            onSelect: () => {
-              if (typeof openSquadNumberManagerModal === 'function') openSquadNumberManagerModal();
-            }
-          },
-          {
-            id: 'bulk-transfer-listing',
-            label: '売却・レンタルリスト管理',
-            status: listedTotal > 0 ? `売却 ${sellCount} · レンタル ${loanListCount}` : '登録なし',
-            tone: listedTotal > 0 ? 'accent' : 'muted',
-            onSelect: () => {
-              if (typeof openTransferListingManagerModal === 'function') openTransferListingManagerModal();
-            }
-          },
-          {
-            id: 'bulk-loan-contracts',
-            label: 'レンタル契約管理（買取OP・呼戻）',
-            status: loanContractTotal > 0 ? `加入 ${loanInPlayers.length} · 貸出 ${loanOutNow.length}` : '該当なし',
-            tone: hasActionableLoan ? 'accent' : 'muted',
-            disabled: loanContractTotal === 0,
-            onSelect: () => {
-              if (typeof openLoanContractManagerModal === 'function') openLoanContractManagerModal();
-            }
-          }
-        ]
-      });
+      _returnToRosterBulkMenu = false;
+      openRosterBulkActionMenu(bulkMenuBtn);
     });
   }
   const expFilterBtn = document.getElementById('btn-roster-filter-expiring');
@@ -63080,6 +63112,9 @@ function ensureSquadNumberManagerModalDom() {
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
+    if (typeof consumeReturnToRosterBulkMenu === 'function' && consumeReturnToRosterBulkMenu()) {
+      return;
+    }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
     } else if (typeof setBodyModalLock === 'function') {
@@ -63255,6 +63290,9 @@ function ensureTransferListingManagerModalDom() {
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
+    if (typeof consumeReturnToRosterBulkMenu === 'function' && consumeReturnToRosterBulkMenu()) {
+      return;
+    }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
     } else if (typeof setBodyModalLock === 'function') {
@@ -63420,6 +63458,9 @@ function ensureLoanContractManagerModalDom() {
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
+    if (typeof consumeReturnToRosterBulkMenu === 'function' && consumeReturnToRosterBulkMenu()) {
+      return;
+    }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
     } else if (typeof setBodyModalLock === 'function') {
@@ -63547,6 +63588,7 @@ function openLoanContractManagerModal() {
         e.stopPropagation();
         if (btn.disabled) return;
         const pid = btn.dataset.loanMgrBuyopt;
+        _returnToRosterBulkMenu = false;
         overlay.classList.add('hidden');
         if (typeof openExerciseLoanBuyOptionModal === 'function') {
           openExerciseLoanBuyOptionModal(pid);
@@ -63559,6 +63601,7 @@ function openLoanContractManagerModal() {
         e.stopPropagation();
         if (btn.disabled) return;
         const pid = btn.dataset.loanMgrRecall;
+        _returnToRosterBulkMenu = false;
         overlay.classList.add('hidden');
         if (typeof openRecallLoanOutModal === 'function') {
           openRecallLoanOutModal(pid);
@@ -63875,6 +63918,28 @@ const BOTTOM_SHEET_FIXED_DRAG_SELECTOR = [
 
 let _isProgrammaticBottomSheetClose = false;
 
+function playModalSlideDownAndClose(overlay, finalizeFn) {
+  const run = typeof finalizeFn === 'function' ? finalizeFn : () => {};
+  if (!overlay || overlay.classList.contains('hidden')) {
+    run();
+    return;
+  }
+  if (overlay.classList.contains('is-modal-slide-closing')) return;
+  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    run();
+    return;
+  }
+  overlay.classList.add('is-modal-slide-closing');
+  if (overlay._modalSlideCloseTimer) clearTimeout(overlay._modalSlideCloseTimer);
+  overlay._modalSlideCloseTimer = setTimeout(() => {
+    overlay._modalSlideCloseTimer = null;
+    overlay.classList.remove('is-modal-slide-closing');
+    run();
+  }, 185);
+}
+
 function resetBottomSheetScrollPositions(overlay) {
   if (!overlay) return;
   overlay.scrollTop = 0;
@@ -63910,6 +63975,7 @@ function clearBottomSheetInlineState(overlay, card) {
   if (card) {
     if (card.style.transform) card.style.transform = '';
     if (card.style.transition) card.style.transition = '';
+    if (card.style.opacity) card.style.opacity = '';
   }
 }
 
@@ -64119,8 +64185,9 @@ function initMobileBottomSheetGestures() {
     overlay.style.backdropFilter = '';
     overlay.style.webkitBackdropFilter = '';
 
-    card.style.transition = `transform ${durationMs}ms ease-out`;
+    card.style.transition = `transform ${durationMs}ms ease-out, opacity ${durationMs}ms ease-out`;
     card.style.transform = `translate3d(0, ${Math.ceil(cardHeight + 24)}px, 0)`;
+    card.style.opacity = '0';
 
     let finished = false;
     const done = () => {
@@ -64136,7 +64203,7 @@ function initMobileBottomSheetGestures() {
     overlay._bsCloseTimer = setTimeout(done, durationMs + 30);
   }
 
-  // スワイプ直後の背面タップ貫通（ゴーストクリック）防止 + 上部背景タップ閉鎖（キャプチャフェーズで一元処理）
+  // スワイプ直後の背面タップ貫通（ゴーストクリック）防止 + ×ボタン・背景タップ統一閉じアニメーション（キャプチャフェーズで一元処理）
   document.addEventListener('click', (e) => {
     if (_isProgrammaticBottomSheetClose) return;
     if (Date.now() < ignoreClickUntil) {
@@ -64145,19 +64212,56 @@ function initMobileBottomSheetGestures() {
       return;
     }
     const target = e.target;
+
+    // 1. 全画面・ボトムシートの × ボタンクリック：下方向スライド＆フェードアウトしてから実クローズを実行
+    const closeBtn = target && target.closest ? target.closest('.btn-modal-close:not(:disabled)') : null;
+    if (closeBtn && e.isTrusted) {
+      const overlay = closeBtn.closest('.modal-overlay:not(.hidden)');
+      if (overlay && overlay.id !== 'app-dialog-modal' && overlay.id !== 'skip-confirm-modal' && !overlay.classList.contains('is-modal-slide-closing')) {
+        // 設定モーダルのサブパネル表示中は親へ戻るだけなのでアニメーションせず通す
+        if (overlay.id === 'settings-modal-overlay' && typeof isSettingsSubpanelOpen === 'function' && isSettingsSubpanelOpen()) {
+          return;
+        }
+        // 未保存確認ダイアログが出る編集モーダルは dirty 時は確認を優先する
+        if (overlay.id === 'club-identity-modal' && typeof isClubIdentityDirty === 'function' && isClubIdentityDirty()) {
+          return;
+        }
+        if (overlay.id === 'player-editor-modal' && typeof isPlayerEditorDirty === 'function' && isPlayerEditorDirty()) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        ignoreClickUntil = Date.now() + 240;
+        playModalSlideDownAndClose(overlay, () => {
+          _isProgrammaticBottomSheetClose = true;
+          try {
+            closeBtn.click();
+          } finally {
+            _isProgrammaticBottomSheetClose = false;
+          }
+        });
+        return;
+      }
+    }
+
+    // 2. 背景（.modal-overlay 自身）タップによる閉じ：スライドインの逆再生で下へ降りながら閉じる
     if (!target || !target.classList || !target.classList.contains('modal-overlay')) return;
     if (!isMobileBottomSheetOverlayActive(target)) return;
 
-    // 既存個別clickリスナーとの二重実行を防ぐためここで止めて統一閉じる処理を実行
+    // 未保存確認ダイアログが出る編集モーダルは確認を優先する
+    if (target.id === 'club-identity-modal' && typeof isClubIdentityDirty === 'function' && isClubIdentityDirty()) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof requestCloseClubIdentityModal === 'function') requestCloseClubIdentityModal();
+      return;
+    }
+
     e.preventDefault();
     e.stopPropagation();
-    const card = target.querySelector('.modal-card');
     ignoreClickUntil = Date.now() + 260;
-    if (card) {
-      animateCloseOverlay(target, card, 0);
-    } else {
+    playModalSlideDownAndClose(target, () => {
       closeBottomSheetModalOverlay(target);
-    }
+    });
   }, true);
 
   // 定例会モーダル等を含む全モーダルで、内部スクロール以外のドラッグによるモーダル自体・背景の縦移動を防止
@@ -65204,7 +65308,12 @@ async function requestCloseClubIdentityModal() {
       _clubIdentityCloseConfirming = false;
     }
   }
-  closeClubIdentityModal();
+  const modalEl = document.getElementById('club-identity-modal');
+  if (modalEl && !modalEl.classList.contains('hidden') && !modalEl.classList.contains('is-modal-slide-closing') && typeof playModalSlideDownAndClose === 'function') {
+    playModalSlideDownAndClose(modalEl, () => closeClubIdentityModal());
+  } else {
+    closeClubIdentityModal();
+  }
   return true;
 }
 
@@ -66191,6 +66300,9 @@ function closeBulkRenewalModal() {
   const modal = document.getElementById('bulk-renewal-modal');
   const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
   if (modal) modal.classList.add('hidden');
+  if (wasOpen && typeof consumeReturnToRosterBulkMenu === 'function' && consumeReturnToRosterBulkMenu()) {
+    return;
+  }
   if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
@@ -70061,7 +70173,12 @@ async function requestClosePlayerEditorModal() {
       _playerEditorCloseConfirming = false;
     }
   }
-  closePlayerEditorModal();
+  const modalEl = document.getElementById('player-editor-modal');
+  if (modalEl && !modalEl.classList.contains('hidden') && !modalEl.classList.contains('is-modal-slide-closing') && typeof playModalSlideDownAndClose === 'function') {
+    playModalSlideDownAndClose(modalEl, () => closePlayerEditorModal());
+  } else {
+    closePlayerEditorModal();
+  }
   return true;
 }
 
@@ -70574,7 +70691,7 @@ const UiSelectPicker = (() => {
         attachMobileSheetSwipeClose(sheetOverlayEl, sheetOverlayEl.querySelector('.ui-select-sheet'), {
           scrollSelector: '.ui-select-list',
           fixedHeaderSelector: '.ui-select-sheet-header, .ui-select-search-wrap',
-          onClose: () => close(false)
+          onClose: () => close(false, { immediate: true })
         });
       }
     }
@@ -70756,10 +70873,17 @@ const UiSelectPicker = (() => {
       close(true);
       return;
     }
-    if (activeSelect) close(false);
+    if (activeSelect) close(false, { immediate: true });
 
     ensureContainers();
     bindGlobalListeners();
+    if (sheetOverlayEl) {
+      if (sheetOverlayEl._sheetCloseTimer) {
+        clearTimeout(sheetOverlayEl._sheetCloseTimer);
+        sheetOverlayEl._sheetCloseTimer = null;
+      }
+      sheetOverlayEl.classList.remove('is-sheet-anim-closing', 'is-sheet-dragging', 'is-sheet-settling', 'is-sheet-closing');
+    }
 
     activeSelect = sel;
     activeTrigger = trigger;
@@ -70802,7 +70926,7 @@ const UiSelectPicker = (() => {
     }
   }
 
-  function close(restoreFocus = false) {
+  function close(restoreFocus = false, opts = {}) {
     const prevTrigger = activeTrigger;
     const prevMode = activeMode;
     activeSelect = null;
@@ -70814,10 +70938,32 @@ const UiSelectPicker = (() => {
       prevTrigger.setAttribute('aria-expanded', 'false');
     }
     if (popoverEl) popoverEl.classList.add('hidden');
-    if (sheetOverlayEl) sheetOverlayEl.classList.add('hidden');
-    if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
-      setBodyModalLock(false);
+
+    const finalizeSheetHide = () => {
+      if (sheetOverlayEl) {
+        if (sheetOverlayEl._sheetCloseTimer) {
+          clearTimeout(sheetOverlayEl._sheetCloseTimer);
+          sheetOverlayEl._sheetCloseTimer = null;
+        }
+        sheetOverlayEl.classList.remove('is-sheet-anim-closing', 'is-sheet-dragging', 'is-sheet-settling', 'is-sheet-closing');
+        sheetOverlayEl.classList.add('hidden');
+      }
+      if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
+        const hasOtherModal = typeof document !== 'undefined' && Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+        if (!hasOtherModal) setBodyModalLock(false);
+      }
+    };
+
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prevMode === 'sheet' && sheetOverlayEl && !sheetOverlayEl.classList.contains('hidden') && !(opts && opts.immediate) && !reduced) {
+      sheetOverlayEl.classList.add('is-sheet-anim-closing');
+      if (sheetOverlayEl._sheetCloseTimer) clearTimeout(sheetOverlayEl._sheetCloseTimer);
+      sheetOverlayEl._sheetCloseTimer = setTimeout(finalizeSheetHide, 175);
+    } else {
+      finalizeSheetHide();
     }
+
     if (restoreFocus && prevTrigger && typeof prevTrigger.focus === 'function' && !isMobile()) {
       prevTrigger.focus({ preventScroll: true });
     }
@@ -70933,7 +71079,7 @@ const UiActionMenu = (() => {
         attachMobileSheetSwipeClose(sheetOverlayEl, sheetOverlayEl.querySelector('.ui-action-menu-sheet'), {
           scrollSelector: '.ui-action-menu-list',
           fixedHeaderSelector: '.ui-action-menu-header',
-          onClose: () => close(false)
+          onClose: () => close(false, { immediate: true })
         });
       }
     }
@@ -71035,7 +71181,7 @@ const UiActionMenu = (() => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (item.disabled) return;
-        close(false);
+        close(false, { immediate: true });
         if (typeof item.onSelect === 'function') {
           item.onSelect();
         }
@@ -71053,13 +71199,20 @@ const UiActionMenu = (() => {
       close(true);
       return;
     }
-    if (activeMode) close(false);
+    if (activeMode) close(false, { immediate: true });
     if (typeof UiSelectPicker !== 'undefined' && UiSelectPicker && typeof UiSelectPicker.close === 'function') {
-      UiSelectPicker.close(false);
+      UiSelectPicker.close(false, { immediate: true });
     }
 
     ensureContainers();
     bindGlobalListeners();
+    if (sheetOverlayEl) {
+      if (sheetOverlayEl._sheetCloseTimer) {
+        clearTimeout(sheetOverlayEl._sheetCloseTimer);
+        sheetOverlayEl._sheetCloseTimer = null;
+      }
+      sheetOverlayEl.classList.remove('is-sheet-anim-closing', 'is-sheet-dragging', 'is-sheet-settling', 'is-sheet-closing');
+    }
 
     activeAnchor = anchor;
     activeMode = isMobile() ? 'sheet' : 'popover';
@@ -71085,7 +71238,7 @@ const UiActionMenu = (() => {
     }
   }
 
-  function close(restoreFocus = false) {
+  function close(restoreFocus = false, opts = {}) {
     const prevAnchor = activeAnchor;
     const prevMode = activeMode;
     activeAnchor = null;
@@ -71096,12 +71249,33 @@ const UiActionMenu = (() => {
       prevAnchor.setAttribute('aria-expanded', 'false');
     }
     if (popoverEl) popoverEl.classList.add('hidden');
-    if (sheetOverlayEl) sheetOverlayEl.classList.add('hidden');
-    if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
-      const hasOtherModal = typeof document !== 'undefined' && Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
-      if (!hasOtherModal) setBodyModalLock(false);
+
+    const finalizeSheetHide = () => {
+      if (sheetOverlayEl) {
+        if (sheetOverlayEl._sheetCloseTimer) {
+          clearTimeout(sheetOverlayEl._sheetCloseTimer);
+          sheetOverlayEl._sheetCloseTimer = null;
+        }
+        sheetOverlayEl.classList.remove('is-sheet-anim-closing', 'is-sheet-dragging', 'is-sheet-settling', 'is-sheet-closing');
+        sheetOverlayEl.classList.add('hidden');
+      }
+      if (prevMode === 'sheet' && typeof setBodyModalLock === 'function') {
+        const hasOtherModal = typeof document !== 'undefined' && Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+        if (!hasOtherModal) setBodyModalLock(false);
+      }
+    };
+
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prevMode === 'sheet' && sheetOverlayEl && !sheetOverlayEl.classList.contains('hidden') && !(opts && opts.immediate) && !reduced) {
+      sheetOverlayEl.classList.add('is-sheet-anim-closing');
+      if (sheetOverlayEl._sheetCloseTimer) clearTimeout(sheetOverlayEl._sheetCloseTimer);
+      sheetOverlayEl._sheetCloseTimer = setTimeout(finalizeSheetHide, 175);
+    } else {
+      finalizeSheetHide();
     }
-    if (restoreFocus && prevAnchor && typeof prevAnchor.focus === 'function') {
+
+    if (restoreFocus && prevAnchor && typeof prevAnchor.focus === 'function' && !isMobile()) {
       prevAnchor.focus();
     }
   }
@@ -71143,6 +71317,7 @@ function attachMobileSheetSwipeClose(overlayEl, sheetEl, options = {}) {
     overlayEl.style.transition = '';
     sheetEl.style.transform = '';
     sheetEl.style.transition = '';
+    sheetEl.style.opacity = '';
   };
 
   const resetTrack = () => {
@@ -71220,8 +71395,9 @@ function attachMobileSheetSwipeClose(overlayEl, sheetEl, options = {}) {
     if (shouldClose) {
       overlayEl.classList.remove('is-sheet-dragging', 'is-sheet-settling');
       overlayEl.classList.add('is-sheet-closing');
-      sheetEl.style.transition = 'transform 0.17s ease-out';
+      sheetEl.style.transition = 'transform 0.17s ease-out, opacity 0.17s ease-out';
       sheetEl.style.transform = `translate3d(0, ${Math.ceil(sheetH + 24)}px, 0)`;
+      sheetEl.style.opacity = '0';
       overlayEl.style.transition = 'background-color 0.17s ease-out';
       overlayEl.style.backgroundColor = 'rgba(10, 12, 16, 0)';
       closeTimer = setTimeout(() => {

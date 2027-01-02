@@ -37851,6 +37851,37 @@ body::-webkit-scrollbar,
   }
 }
 
+@keyframes bottomSheetSlideDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+}
+
+/* 全画面・全ボトムシート共通：閉じ時の下方向スライド＆フェードアウト */
+.modal-overlay.is-modal-slide-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: background-color 0.18s ease-out !important;
+}
+
+.modal-overlay.is-modal-slide-closing > .modal-card {
+  animation: bottomSheetSlideDown 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay.is-modal-slide-closing > .modal-card {
+    animation: none !important;
+  }
+}
+
 /* 全モーダルカードの角丸を統一（全画面試合モーダルは除く） */
 .modal-card:not(.match-event-modal-card) {
   border-radius: var(--radius-modal, 18px);
@@ -57632,6 +57663,17 @@ button.ui-select-trigger.prestige-statue-select-compact {
   animation: none !important;
 }
 
+.ui-select-sheet-overlay.is-sheet-anim-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  transition: background-color 0.17s ease-out !important;
+}
+
+.ui-select-sheet-overlay.is-sheet-anim-closing > .ui-select-sheet {
+  animation: bottomSheetSlideDown 0.17s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
 .ui-select-sheet-header {
   display: flex;
   align-items: center;
@@ -58132,6 +58174,17 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   animation: none !important;
 }
 
+.ui-action-menu-sheet-overlay.is-sheet-anim-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  transition: background-color 0.17s ease-out !important;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-anim-closing > .ui-action-menu-sheet {
+  animation: bottomSheetSlideDown 0.17s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
 .ui-action-menu-header {
   display: flex;
   align-items: center;
@@ -58145,7 +58198,9 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 
 @media (prefers-reduced-motion: reduce) {
   .ui-select-sheet,
-  .ui-action-menu-sheet {
+  .ui-action-menu-sheet,
+  .ui-select-sheet-overlay.is-sheet-anim-closing > .ui-select-sheet,
+  .ui-action-menu-sheet-overlay.is-sheet-anim-closing > .ui-action-menu-sheet {
     animation: none !important;
   }
 }
