@@ -42313,33 +42313,33 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
     : { homeTheme: { inlineVars: '' }, awayTheme: { inlineVars: '' } };
 
   body.innerHTML = `
-    <!-- クラブ対決カード -->
-    <div class="scout-matchup-card">
+    <!-- クラブ対決ヘッダー（マッチサマリー .is-flat-summary 準拠） -->
+    <div class="scout-matchup-card is-flat-scout">
       <div class="scout-team-col home" style="${scoutThemes.homeTheme.inlineVars || ''}">
         <div class="scout-team-title-wrap club-link-trigger" data-open-club-id="${homeClubObj.id || ''}" data-open-club-name="${homeClubObj.name || ''}" title="${homeClubObj.name || ''} の詳細を表示">
-          ${getClubEmblemSvg(homeClubObj, 28, 'scout-emblem')}
-          <span class="scout-team-name mono ${homeTeamIsPlayer ? 'accent-green' : ''}" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">
+          ${getClubEmblemSvg(homeClubObj, 24, 'scout-emblem')}
+          <span class="scout-team-name mono">
             ${getClubShortCode(homeClubObj)}
           </span>
         </div>
+        <span class="scout-team-role mono">HOME</span>
         <span class="scout-team-meta mono">
           ${homeTeamIsPlayer ? myMetaText : oppMetaText}
         </span>
       </div>
       <div class="scout-vs-center">
-        <span class="scout-vs-badge">VS</span>
-        <span class="scout-venue-pill mono ${isHome ? 'fixture-venue-home' : 'fixture-venue-away'}">
-          ${isHome ? 'HOME 開催' : 'AWAY 遠征'}
-        </span>
-        <span class="mono" style="font-size:10.5px; color:#8a94a0;">${dateStr}</span>
+        <span class="scout-vs-badge mono">VS</span>
+        <span class="scout-venue-sub mono">${dateStr}</span>
+        <span class="scout-venue-sub mono">${isHome ? 'HOME 開催' : 'AWAY 遠征'}</span>
       </div>
       <div class="scout-team-col away" style="${scoutThemes.awayTheme.inlineVars || ''}">
         <div class="scout-team-title-wrap club-link-trigger" data-open-club-id="${awayClubObj.id || ''}" data-open-club-name="${awayClubObj.name || ''}" title="${awayClubObj.name || ''} の詳細を表示">
-          <span class="scout-team-name mono ${awayTeamIsPlayer ? 'accent-green' : ''}" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">
+          <span class="scout-team-name mono">
             ${getClubShortCode(awayClubObj)}
           </span>
-          ${getClubEmblemSvg(awayClubObj, 28, 'scout-emblem')}
+          ${getClubEmblemSvg(awayClubObj, 24, 'scout-emblem')}
         </div>
+        <span class="scout-team-role mono">AWAY</span>
         <span class="scout-team-meta mono">
           ${awayTeamIsPlayer ? myMetaText : oppMetaText}
         </span>
@@ -42347,16 +42347,16 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
     </div>
 
     <!-- 相手チーム戦術 ＆ 戦力 数値プレート -->
-    <div class="ui-plate-grid" style="margin: 10px 0 6px;">
-      <div class="ui-stat-plate is-highlight">
+    <div class="ui-plate-grid scout-plate-grid" style="margin: 10px 0 4px;">
+      <div class="ui-stat-plate">
         <span class="ui-plate-label">相手戦術</span>
-        <span class="ui-plate-val accent-green" style="font-size:13.5px;">${tacticLabel}</span>
+        <span class="ui-plate-val" style="font-size:13.5px;">${tacticLabel}</span>
       </div>
       <div class="ui-stat-plate">
         <span class="ui-plate-label">基本陣形</span>
         <span class="ui-plate-val">${formation}</span>
       </div>
-      <div class="ui-stat-plate is-gold">
+      <div class="ui-stat-plate">
         <span class="ui-plate-label">平均戦力</span>
         <span class="ui-plate-val ${getOvrTextClass(avgOvr)}">OVR ${avgOvr}</span>
       </div>
@@ -42365,7 +42365,7 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
     <!-- 直近フォーム＆戦術所見（左見出し・右詳細） -->
     <div class="scout-analysis-panel ui-kv-list">
       <div class="ui-kv-row">
-        <div class="ui-kv-label accent-cyan-bar">直近5戦</div>
+        <div class="ui-kv-label">直近5戦</div>
         <div class="ui-kv-content" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
           <div class="scout-form-badges">${formBadgesHtml}</div>
           <span class="mono wage-nowrap" style="font-size:11.5px; color:#cbd5e1;">得点 <strong>${avgGfText}</strong> / 失点 <strong class="text-danger">${avgGaText}</strong></span>
@@ -42379,11 +42379,11 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
       </div>
     </div>
 
-    <!-- 相手チーム想定スタメン（クラブ詳細と同一の作戦ボード） -->
-    <div class="scout-squad-panel">
+    <!-- 相手チーム想定スタメン（クラブ詳細と同一のフラット作戦ボード） -->
+    <div class="scout-squad-panel is-flat-scout">
       <div class="scout-panel-header">
         <span class="scout-panel-title">想定スタメン (11名)</span>
-        <span class="mono" style="font-size:11px; color:var(--text-muted);">登録選手数: ${oppPlayers.length}名</span>
+        <span class="mono" style="font-size:11px; color:var(--text-muted);">登録選手: ${oppPlayers.length}名</span>
       </div>
       ${squadBoardHtml}
     </div>
