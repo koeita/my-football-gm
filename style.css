@@ -33764,7 +33764,10 @@ button.hof-record-name {
 /* ==========================================
    背番号管理モーダル・個別設定モーダル（フラット設計）
    ========================================== */
-#squad-number-modal-overlay {
+#squad-number-modal-overlay,
+#listing-manager-modal-overlay,
+#loan-manager-modal-overlay,
+#bulk-renewal-modal {
   z-index: 33400 !important;
 }
 
@@ -37840,12 +37843,43 @@ body::-webkit-scrollbar,
 
 @keyframes bottomSheetSlideUp {
   from {
-    opacity: 0.7;
-    transform: translateY(24px);
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bottomSheetSlideDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+}
+
+/* 全画面・全ボトムシート共通：閉じ時の下方向スライド＆フェードアウト */
+.modal-overlay.is-modal-slide-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: background-color 0.18s ease-out !important;
+}
+
+.modal-overlay.is-modal-slide-closing > .modal-card {
+  animation: bottomSheetSlideDown 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay.is-modal-slide-closing > .modal-card {
+    animation: none !important;
   }
 }
 
@@ -37879,6 +37913,8 @@ body::-webkit-scrollbar,
   #club-identity-modal.modal-overlay,
   #save-slots-modal.modal-overlay,
   #squad-number-modal-overlay.modal-overlay,
+  #listing-manager-modal-overlay.modal-overlay,
+  #loan-manager-modal-overlay.modal-overlay,
   #single-squad-num-modal-overlay.modal-overlay,
   #trophy-room-modal.modal-overlay,
   #trophy-detail-modal.modal-overlay,
@@ -37919,6 +37955,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -37937,7 +37975,7 @@ body::-webkit-scrollbar,
     border-bottom: none !important;
     max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
     padding-bottom: 0 !important;
-    animation: bottomSheetSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
   }
 
@@ -38015,6 +38053,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .club-identity-hero-wrap,
   #save-slots-modal .profile-top-club-bar,
   #squad-number-modal-overlay .modal-header,
+  #listing-manager-modal-overlay .modal-header,
+  #loan-manager-modal-overlay .modal-header,
   #single-squad-num-modal-overlay .modal-header,
   #trophy-room-modal .profile-modal-header,
   #trophy-detail-modal .profile-modal-header {
@@ -38047,6 +38087,8 @@ body::-webkit-scrollbar,
   #monetization-shop-modal .shop-modal-body,
   #player-editor-modal .player-editor-body,
   #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
   #single-squad-num-modal-overlay .single-squad-num-body,
   #trophy-room-modal .modal-body,
   #trophy-detail-modal .modal-body {
@@ -38070,6 +38112,8 @@ body::-webkit-scrollbar,
   #global-club-editor-modal .modal-card::before,
   #club-identity-modal .modal-card::before,
   #squad-number-modal-overlay .modal-card::before,
+  #listing-manager-modal-overlay .modal-card::before,
+  #loan-manager-modal-overlay .modal-card::before,
   #single-squad-num-modal-overlay .modal-card::before,
   #trophy-room-modal .modal-card::before,
   #trophy-detail-modal .modal-card::before,
@@ -38127,6 +38171,8 @@ body::-webkit-scrollbar,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -52661,6 +52707,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #global-club-editor-modal .modal-card,
   #club-identity-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
+  #listing-manager-modal-overlay .modal-card,
+  #loan-manager-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
@@ -52691,6 +52739,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #global-club-editor-modal .info-popup-header,
   #club-identity-modal .info-popup-header,
   #squad-number-modal-overlay .modal-header,
+  #listing-manager-modal-overlay .modal-header,
+  #loan-manager-modal-overlay .modal-header,
   #single-squad-num-modal-overlay .modal-header,
   #trophy-room-modal .profile-modal-header,
   #trophy-detail-modal .profile-modal-header,
@@ -52707,13 +52757,13 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     gap: 8px !important;
     padding: 7px 14px !important;
     min-height: 42px !important;
-    background: #1c2024 !important;
     border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
     border-top-left-radius: 20px !important;
     border-top-right-radius: 20px !important;
     border-bottom: none !important;
     flex-shrink: 0 !important;
     touch-action: none !important;
+    background: #161a1f !important;
   }
 
   #save-slots-modal .profile-top-club-bar,
@@ -52782,6 +52832,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #player-editor-modal .info-popup-title,
   #initial-staff-setup-modal .info-popup-title,
   #squad-number-modal-overlay .modal-title,
+  #listing-manager-modal-overlay .modal-title,
+  #loan-manager-modal-overlay .modal-title,
   #single-squad-num-modal-overlay .modal-title {
     font-size: 13.5px !important;
     font-weight: 800 !important;
@@ -54936,6 +54988,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #trophy-room-modal.modal-overlay,
   body #trophy-detail-modal.modal-overlay,
   body #squad-number-modal-overlay.modal-overlay,
+  body #listing-manager-modal-overlay.modal-overlay,
+  body #loan-manager-modal-overlay.modal-overlay,
   body #past-match-modal.modal-overlay,
   body #fixture-preview-modal.modal-overlay,
   body #skip-to-date-modal.modal-overlay,
@@ -54967,6 +55021,8 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   body #trophy-room-modal.modal-overlay > .modal-card,
   body #trophy-detail-modal.modal-overlay > .modal-card,
   body #squad-number-modal-overlay.modal-overlay > .modal-card,
+  body #listing-manager-modal-overlay.modal-overlay > .modal-card,
+  body #loan-manager-modal-overlay.modal-overlay > .modal-card,
   body #past-match-modal.modal-overlay > .modal-card,
   body #fixture-preview-modal.modal-overlay > .modal-card,
   body #skip-to-date-modal.modal-overlay > .modal-card,
@@ -55963,14 +56019,14 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     max-height: min(64dvh, 450px) !important;
   }
 
-  /* 中央モーダルも統一スリムヘッダー（#1c2024・横線なし・padding 7px 14px・min-height 42px）を遵守 */
+  /* 中央モーダルも統一スリムヘッダー（#161a1f・横線なし・padding 7px 14px・min-height 42px）を遵守 */
   body #settings-modal-overlay .profile-modal-header,
   body #skip-confirm-modal .info-popup-header,
   body #board-crisis-modal .info-popup-header,
   body #gm-job-offer-modal .profile-top-club-bar,
   body #trophy-detail-modal .profile-modal-header,
   body #initial-staff-setup-modal .info-popup-header {
-    background: #1c2024 !important;
+    background: #161a1f !important;
     border-top: none !important;
     border-bottom: none !important;
     border-top-left-radius: 18px !important;
@@ -55999,10 +56055,12 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 
   /* ------------------------------------------------------------------------
      Tier 2: 全画面モーダル群（作業・編集・総括・一覧専用画面：fixed inset:0 完全密着）
+     ※ #club-identity-modal は全クラブ編集（.is-global-fullscreen）時のみ全画面、
+        自チーム編集時は通常ボトムシートとして表示する
      ------------------------------------------------------------------------ */
   body #match-precheck-modal.modal-overlay,
   body #global-club-editor-modal.modal-overlay,
-  body #club-identity-modal.modal-overlay,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen,
   body #player-editor-modal.modal-overlay,
   body #season-summary-hub-modal.modal-overlay,
   body #trophy-room-modal.modal-overlay,
@@ -56010,14 +56068,14 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     align-items: stretch !important;
     justify-content: stretch !important;
     padding: 0 !important;
-    background-color: #14171b !important;
+    background-color: var(--sheet-bg, #161a1f) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
 
   body #match-precheck-modal.modal-overlay > .modal-card,
   body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen > .modal-card,
   body #player-editor-modal.modal-overlay > .modal-card,
   body #season-summary-hub-modal.modal-overlay > .modal-card,
   body #trophy-room-modal.modal-overlay > .modal-card,
@@ -56034,12 +56092,22 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
-    animation: fullscreenFadeIn 0.15s ease-out !important;
+    animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  body #match-precheck-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #global-club-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen.is-modal-nav-silent > .modal-card,
+  body #player-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #season-summary-hub-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #trophy-room-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #records-modal-overlay.modal-overlay.is-modal-nav-silent > .modal-card {
+    animation: none !important;
   }
 
   body #match-precheck-modal .precheck-modal-header,
   body #global-club-editor-modal .info-popup-header,
-  body #club-identity-modal .info-popup-header,
+  body #club-identity-modal.is-global-fullscreen .info-popup-header,
   body #player-editor-modal .info-popup-header,
   body #season-summary-hub-modal .info-popup-header,
   body #trophy-room-modal .profile-modal-header,
@@ -56052,7 +56120,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-right: 14px !important;
     padding-bottom: 7px !important;
     min-height: 42px !important;
-    background: #1c2024 !important;
+    background: #161a1f !important;
     flex-shrink: 0 !important;
     touch-action: manipulation !important;
   }
@@ -56065,7 +56133,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     overflow: hidden !important;
   }
 
-  /* スクロール型全画面モーダル6種：旧 max-height(85vh-54px / 85vh-110px) 制約を完全解除 */
+  /* スクロール型全画面モーダル＋自チームボトムシート時のエンブレム編集本文 */
   body #global-club-editor-modal .global-club-editor-body,
   body #club-identity-modal .club-identity-modal-body,
   body #player-editor-modal .player-editor-body,
@@ -56089,7 +56157,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 24px) !important;
   }
 
-  /* フッター付き全画面4種：実フッタークラスすべてにセーフエリア余白＋横線なしを適用 */
+  /* フッター付き全画面＆自チームエンブレム編集ボトムシート：セーフエリア余白＋横線なし */
   body #match-precheck-modal .precheck-modal-footer,
   body #global-club-editor-modal .global-club-editor-footer,
   body #club-identity-modal .club-identity-modal-footer,
@@ -57545,7 +57613,7 @@ button.ui-select-trigger.prestige-statue-select-compact {
 .ui-select-popover {
   position: fixed;
   z-index: 45000;
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border: 1px solid var(--ctrl-border-hover);
   border-radius: var(--radius-md);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
@@ -57579,13 +57647,35 @@ button.ui-select-trigger.prestige-statue-select-compact {
   width: 100%;
   max-width: 560px;
   max-height: min(76dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border-top: 1px solid var(--ctrl-border);
   border-radius: 20px 20px 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+  will-change: transform;
+}
+
+.ui-select-sheet-overlay.is-sheet-entering > .ui-select-sheet {
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-select-sheet-overlay.is-sheet-dragging > .ui-select-sheet,
+.ui-select-sheet-overlay.is-sheet-settling > .ui-select-sheet,
+.ui-select-sheet-overlay.is-sheet-closing > .ui-select-sheet {
+  animation: none !important;
+}
+
+.ui-select-sheet-overlay.is-sheet-anim-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  transition: background-color 0.17s ease-out !important;
+}
+
+.ui-select-sheet-overlay.is-sheet-anim-closing > .ui-select-sheet {
+  animation: bottomSheetSlideDown 0.17s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
 }
 
 .ui-select-sheet-header {
@@ -57594,8 +57684,9 @@ button.ui-select-trigger.prestige-statue-select-compact {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
   flex-shrink: 0;
+  touch-action: none;
 }
 
 .ui-select-sheet-title {
@@ -58019,20 +58110,6 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   border: none !important;
 }
 
-/* ==========================================================================
-   全画面プッシュ遷移（右スライドイン ＋ 左端/ヘッダー右スワイプ閉じ）
-   対象: #club-identity-modal / #player-editor-modal / #global-club-editor-modal /
-         #trophy-room-modal / #records-modal-overlay
-   ========================================================================== */
-@keyframes fullscreenPushIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 /* 編集フッターの左端キャンセルボタン整列 */
 .club-identity-modal-footer #btn-cancel-club-identity,
 .player-editor-footer #btn-cancel-player-editor {
@@ -58043,55 +58120,738 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   display: none !important;
 }
 
-@media (max-width: 768px) {
-  body #global-club-editor-modal.modal-overlay,
-  body #club-identity-modal.modal-overlay,
-  body #player-editor-modal.modal-overlay,
-  body #trophy-room-modal.modal-overlay,
-  body #records-modal-overlay.modal-overlay {
-    background-color: rgba(10, 12, 16, var(--push-backdrop-alpha, 0.38)) !important;
-  }
+/* ==========================================================================
+   共通アクションメニュー（UiActionMenu: PCポップオーバー / モバイルシート）
+   ========================================================================== */
+.ui-action-menu-popover {
+  position: fixed;
+  z-index: 45000;
+  min-width: 224px;
+  max-width: min(320px, calc(100vw - 16px));
+  background-color: #161a1f;
+  border: 1px solid var(--ctrl-border-hover);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
 
-  body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
-  body #player-editor-modal.modal-overlay > .modal-card,
-  body #trophy-room-modal.modal-overlay > .modal-card,
-  body #records-modal-overlay.modal-overlay > .modal-card {
-    background-color: #161a1f;
-  }
+.ui-action-menu-popover.hidden {
+  display: none !important;
+}
 
-  body #global-club-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #club-identity-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #player-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #trophy-room-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #records-modal-overlay.modal-overlay:not(.is-modal-nav-silent) > .modal-card {
-    animation: fullscreenPushIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
-    will-change: transform;
-  }
+.ui-action-menu-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45000;
+  background-color: rgba(10, 12, 16, 0.68);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
 
-  body #global-club-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #club-identity-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #player-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #trophy-room-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #records-modal-overlay.modal-overlay.is-modal-nav-silent > .modal-card,
-  body .modal-overlay.is-push-dragging > .modal-card,
-  body .modal-overlay.is-push-closing > .modal-card,
-  body .modal-overlay.is-push-settling > .modal-card {
-    animation: none !important;
-  }
+.ui-action-menu-sheet-overlay.hidden {
+  display: none !important;
+}
 
-  body .modal-overlay.is-push-dragging > .modal-card,
-  body .modal-overlay.is-push-closing > .modal-card {
-    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.48) !important;
-  }
+.ui-action-menu-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(72dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
+  background-color: #161a1f;
+  border-top: 1px solid var(--ctrl-border);
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  will-change: transform;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-entering > .ui-action-menu-sheet {
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-dragging > .ui-action-menu-sheet,
+.ui-action-menu-sheet-overlay.is-sheet-settling > .ui-action-menu-sheet,
+.ui-action-menu-sheet-overlay.is-sheet-closing > .ui-action-menu-sheet {
+  animation: none !important;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-anim-closing {
+  pointer-events: none !important;
+  background-color: rgba(10, 12, 16, 0) !important;
+  transition: background-color 0.17s ease-out !important;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-anim-closing > .ui-action-menu-sheet {
+  animation: bottomSheetSlideDown 0.17s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
+/* 一括管理などから子モーダルを開いている間、メニュー本体を消さずに背面へ待機させる */
+.ui-action-menu-sheet-overlay.is-under-child-modal,
+.ui-action-menu-popover.is-under-child-modal {
+  z-index: 33000 !important;
+  pointer-events: none !important;
+}
+
+/* 一括管理メニューの上から開いた子モーダルは二重暗幕を抑える */
+.modal-overlay.is-over-action-menu {
+  background-color: rgba(10, 12, 16, 0.24) !important;
+}
+
+.ui-action-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 10px 16px;
+  border-bottom: none;
+  flex-shrink: 0;
+  touch-action: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
-  body #player-editor-modal.modal-overlay > .modal-card,
-  body #trophy-room-modal.modal-overlay > .modal-card,
-  body #records-modal-overlay.modal-overlay > .modal-card {
+  .ui-select-sheet-overlay.is-sheet-entering > .ui-select-sheet,
+  .ui-action-menu-sheet-overlay.is-sheet-entering > .ui-action-menu-sheet,
+  .ui-select-sheet-overlay.is-sheet-anim-closing > .ui-select-sheet,
+  .ui-action-menu-sheet-overlay.is-sheet-anim-closing > .ui-action-menu-sheet {
     animation: none !important;
+  }
+}
+
+.ui-action-menu-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-action-menu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.ui-action-menu-sheet .ui-action-menu-list {
+  padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+}
+
+.ui-action-menu-divider {
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.12);
+  margin: 2px 0;
+}
+
+.ui-action-menu-item {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 40px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.ui-action-menu-sheet .ui-action-menu-item {
+  min-height: 48px;
+  padding: 12px 16px;
+  font-size: 13.5px;
+}
+
+.ui-action-menu-item:last-child {
+  border-bottom: none;
+}
+
+.ui-action-menu-item:hover:not(:disabled),
+.ui-action-menu-item:focus-visible:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+.ui-action-menu-item:active:not(:disabled) {
+  background-color: rgba(46, 204, 113, 0.12);
+}
+
+.ui-action-menu-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ui-action-menu-item.is-danger .ui-action-menu-item-label {
+  color: #f87171;
+}
+
+.ui-action-menu-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.ui-action-menu-item-status {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-action-menu-item-status.is-accent {
+  color: var(--accent-green);
+}
+
+.ui-action-menu-item-status.is-gold {
+  color: #f39c12;
+}
+
+.ui-action-menu-item-status.is-danger {
+  color: #f87171;
+}
+
+/* ==========================================================================
+   選手一覧 一括管理ボタン ＆ 売却・レンタル一括管理シート
+   ========================================================================== */
+.roster-bulk-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-bulk-menu-btn .roster-bulk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: rgba(46, 204, 113, 0.22);
+  color: var(--accent-green);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roster-bulk-menu-btn .roster-bulk-badge.hidden {
+  display: none !important;
+}
+
+.roster-bulk-menu-caret {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.listing-mgr-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.listing-mgr-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.listing-mgr-summary strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.listing-mgr-filter-seg {
+  flex-shrink: 0;
+}
+
+.listing-mgr-filter-seg .ui-seg-btn {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.listing-mgr-row {
+  gap: 6px;
+}
+
+.listing-mgr-row .squad-num-player-btn {
+  overflow: hidden;
+  gap: 6px;
+}
+
+.listing-mgr-sub {
+  gap: 6px;
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listing-mgr-ovr {
+  font-weight: 800;
+}
+
+.listing-mgr-seg {
+  flex-shrink: 0;
+}
+
+.listing-mgr-seg .ui-seg-btn {
+  min-width: 38px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.loan-mgr-action-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.loan-mgr-club-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loan-mgr-dir-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.listing-mgr-locked-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.listing-mgr-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 選手プロフィール下部アクション整理（主ボタン ＋ 管理メニューボタン） */
+.profile-ability-actions.is-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.profile-ability-actions.is-compact-bar .profile-primary-action-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile-more-menu-btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .listing-mgr-row .squad-num-pos {
+    width: 24px;
+    min-width: 24px;
+    font-size: 10.5px;
+  }
+  .listing-mgr-row .squad-num-player-btn .table-avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .listing-mgr-sub {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .listing-mgr-seg .ui-seg-btn {
+    min-width: 34px;
+    padding: 0 5px;
+    font-size: 10.5px;
+  }
+}
+
+/* ==========================================================================
+   モバイル全ボトムシート：旧 max-height 制約解除 ＆ 最下部セーフエリア余白確保
+   ========================================================================== */
+@media (max-width: 768px) {
+  #player-profile-modal .profile-modal-body,
+  #club-detail-modal .club-detail-body,
+  #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body,
+  #negotiation-modal .negotiation-modal-body,
+  #incoming-offer-modal .negotiation-modal-body,
+  #manager-hire-modal .manager-modal-body,
+  #coach-hire-modal .coach-modal-body,
+  #secretary-select-modal .info-popup-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #commercial-setup-modal .commercial-modal-body,
+  #gm-job-market-modal .job-market-body,
+  #monetization-shop-modal .shop-modal-body,
+  #past-match-modal .modal-body,
+  #fixture-preview-modal .modal-body,
+  #skip-report-modal .info-popup-body,
+  #skip-to-date-modal .info-popup-body,
+  #save-slots-modal .save-slots-body,
+  #info-popup-modal .info-popup-body,
+  #bulk-renewal-modal .bulk-renewal-body,
+  #trophy-detail-modal .trophy-detail-modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  /* 固定フッターを持たないスクロール型ボトムシートの最下部余白（ホームインジケータ回避） */
+  #player-profile-modal .profile-modal-body,
+  #club-detail-modal .club-detail-body:not(.is-squad-tab),
+  #club-detail-modal .cd-squad-table-wrap,
+  #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body,
+  #manager-hire-modal .manager-modal-body,
+  #coach-hire-modal .coach-modal-body,
+  #secretary-select-modal .info-popup-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #commercial-setup-modal .commercial-modal-body,
+  #gm-job-market-modal .job-market-body,
+  #monetization-shop-modal .shop-modal-body,
+  #past-match-modal .modal-body,
+  #fixture-preview-modal .modal-body,
+  #skip-report-modal .info-popup-body,
+  #skip-to-date-modal .info-popup-body,
+  #save-slots-modal .save-slots-body,
+  #info-popup-modal .info-popup-body,
+  #trophy-detail-modal .trophy-detail-modal-body {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 36px) !important;
+  }
+
+  #club-detail-modal .club-detail-body.is-squad-tab {
+    padding-bottom: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   ボトムシート・全画面モーダル・ピッカー統一サーフェス（基準色: #161a1f）
+   ※ 試合演出(#match-event-modal)・秘書演出(#gm-modal-overlay)・初期クラブ選択は除外
+   ========================================================================== */
+:root {
+  --sheet-bg: #161a1f;
+}
+
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) > .modal-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-top-club-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-subnav-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-pitch-wrap,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .cd-squad-controls,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .negotiation-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .manager-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .coach-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .squad-num-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .single-squad-num-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .job-market-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .shop-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .save-slots-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .staff-setup-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .player-editor-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .trophy-room-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .trophy-detail-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .season-hub-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) #neg-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .player-editor-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .settings-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .skip-confirm-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .initial-staff-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-footer {
+  background-color: var(--sheet-bg) !important;
+}
+
+/* ボトムシート・モーダルヘッダー直下の横区切り線を撤廃し、統一サーフェスでシームレスに見せる */
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-top-club-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-header,
+.ui-select-sheet-header,
+.ui-action-menu-header {
+  border-bottom: none !important;
+}
+
+/* ボトムシート内部の浮いて見える色分け帯・塗りつぶしを撤廃し --sheet-bg (#161a1f) へ統一 */
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-sticky-top,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-sticky-top .commercial-summary-strip,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-sticky-top .commercial-subnav,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-setup-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-locked-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-subnav,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-hero-wrap,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-status,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-payout-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-modal-list-scroll,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-option-row.is-selected,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .neg-budget-strip,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-summary,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-country-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-controls,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .records-subnav-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .job-market-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .season-hub-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .summary-subnav-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .fixture-preview-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-mode-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-manager-strip,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-swap-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-picker-drawer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-picker-head,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .gm-prop-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .neg-dealtype-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .skip-date-summary-wrap,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .season-hub-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .season-summary-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .shop-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .secretary-modal-live-brief,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .tr-summary-hero,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .records-stat-box,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .settings-row,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-slot-tabs,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-slot-summary,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-hero-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-tactics-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-starters-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-player-row,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-yearly-table-wrap,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-yearly-table th,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .cd-squad-table thead th,
+#save-slots-modal .save-slots-modal-card,
+#save-slots-modal .profile-top-club-bar,
+#save-slots-modal .save-slots-body,
+.ui-select-search-wrap,
+.ui-select-group-label {
+  background: var(--sheet-bg) !important;
+  background-color: var(--sheet-bg) !important;
+}
+
+.modal-overlay .neg-budget-strip {
+  border: none !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 6px 2px 10px !important;
+}
+
+.modal-overlay .sponsor-option-row.is-selected {
+  border-radius: 0 !important;
+}
+
+.modal-overlay .sponsor-option-row {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+/* ==========================================================================
+   スカウティングレポート (#fixture-preview-modal)：マッチサマリー準拠フラットUI
+   ========================================================================== */
+#fixture-preview-modal .scout-matchup-card.is-flat-scout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 2px 14px !important;
+  margin-bottom: 6px !important;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-col {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 3px 9px !important;
+  gap: 2px !important;
+  min-width: 0;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-col.home {
+  align-items: flex-start !important;
+  text-align: left !important;
+  border-left: 3px solid var(--team-tint-border, #2ecc71) !important;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-col.away {
+  align-items: flex-end !important;
+  text-align: right !important;
+  border-right: 3px solid var(--team-tint-border, #64748b) !important;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-name {
+  color: #f0f3f6 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-role {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-team-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-vs-center {
+  padding: 0 6px !important;
+  gap: 2px !important;
+  min-width: 72px;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-vs-badge {
+  color: #f0f3f6 !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+#fixture-preview-modal .scout-matchup-card.is-flat-scout .scout-venue-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+#fixture-preview-modal .scout-plate-grid .ui-stat-plate {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 2px !important;
+}
+
+#fixture-preview-modal .scout-squad-panel.is-flat-scout {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 12px 0 0 !important;
+}
+
+#fixture-preview-modal .scout-squad-panel.is-flat-scout .scout-panel-header {
+  border-bottom: none !important;
+  padding-bottom: 4px !important;
+  margin-bottom: 6px !important;
+}
+
+#fixture-preview-modal .scout-squad-panel.is-flat-scout .club-detail-pitch-stage {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+@media (max-width: 768px) {
+  #fixture-preview-modal .fixture-preview-footer {
+    border-top: none !important;
+    padding: 10px 14px calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 14px) !important;
   }
 }

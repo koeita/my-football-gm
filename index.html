@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20270102_1425">
+  <link rel="stylesheet" href="style.css?v=20270102_1710">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -782,8 +782,11 @@
             <div class="roster-panel-title-wrap">
               <h2 class="panel-title">登録選手</h2>
               <span class="roster-total-count mono accent-green" id="roster-total-count" title="トップチーム登録合計人数（上限50名）">合計 0/50名</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-squad-numbers">背番号</button>
-              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-open-bulk-player-renewal">一括契約更新</button>
+              <button type="button" class="btn btn-secondary btn-sm roster-bulk-menu-btn" id="btn-open-roster-bulk-menu" aria-haspopup="menu" aria-expanded="false">
+                <span>一括管理</span>
+                <span class="roster-bulk-badge hidden" id="roster-bulk-badge"></span>
+                <svg class="roster-bulk-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
             </div>
             <div class="team-power-badges">
               <span class="power-badge">陣形 <strong class="mono" id="roster-formation-label">4-3-3</strong></span>
@@ -819,7 +822,6 @@
                   <th class="col-num" data-roster-sort-col="contract">契約残</th>
                   <th class="col-num" data-roster-sort-col="val">市場価値</th>
                   <th class="col-num" data-roster-sort-col="wage">週給</th>
-                  <th class="col-action">契約</th>
                 </tr>
               </thead>
               <tbody id="roster-tbody">
@@ -1069,7 +1071,6 @@
                   <th class="col-num" data-sort-col="fee">市場価値</th>
                   <th class="col-num" data-sort-col="wage">週給</th>
                   <th class="col-num" data-sort-col="contract">契約残</th>
-                  <th class="col-action">交渉 / 候補</th>
                 </tr>
               </thead>
               <tbody id="market-tbody">
@@ -1084,8 +1085,12 @@
       <div class="market-subview hidden" id="market-subview-shortlist" role="tabpanel">
         <div class="panel">
           <div class="panel-header">
-            <div>
+            <div class="roster-panel-title-wrap">
               <h2 class="panel-title">獲得ターゲット</h2>
+              <button type="button" class="btn btn-secondary btn-sm roster-bulk-menu-btn" id="btn-open-shortlist-bulk-menu" aria-haspopup="menu" aria-expanded="false">
+                <span>一括管理</span>
+                <svg class="roster-bulk-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
             </div>
             <div class="team-power-badges">
               <span class="power-badge">登録件数 <strong class="mono" id="shortlist-summary-count">0件</strong></span>
@@ -1106,7 +1111,6 @@
                   <th class="col-num">市場価値</th>
                   <th class="col-num">現在週給</th>
                   <th class="col-num">契約残</th>
-                  <th class="col-action">アクション</th>
                 </tr>
               </thead>
               <tbody id="shortlist-tbody">
@@ -1271,7 +1275,6 @@
                   <th class="col-num col-youth-ovr">OVR</th>
                   <th class="col-num col-youth-pot">POT</th>
                   <th class="col-num col-youth-wage">週給</th>
-                  <th class="col-action">操作</th>
                 </tr>
               </thead>
               <tbody id="youth-squad-tbody">
@@ -3024,6 +3027,6 @@
   <script src="gm-cinema-events.js?v=20261230_2208"></script>
   <script src="stadium-3d.js?v=20270102_0140"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
-  <script src="main.js?v=20270102_1425"></script>
+  <script src="main.js?v=20270102_1702"></script></script></script></script>
 </body>
 </html>
