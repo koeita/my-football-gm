@@ -22256,7 +22256,23 @@ body {
 }
 
 .sponsor-option-row.is-selected {
-  background: rgba(46, 204, 113, 0.10);
+  background: var(--bg-row-player, rgba(46, 204, 113, 0.10));
+}
+
+.sponsor-option-row.is-selected:hover {
+  background: rgba(46, 204, 113, 0.14);
+}
+
+.sponsor-option-row.is-selected .sponsor-option-name {
+  color: var(--accent-green);
+}
+
+.sponsor-option-row.is-contracted {
+  cursor: default;
+}
+
+.sponsor-option-row.is-contracted:hover {
+  background: transparent;
 }
 
 .sponsor-option-row.is-limit-dimmed {
@@ -22276,6 +22292,10 @@ body {
   color: #0b130e;
   flex-shrink: 0;
   transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.sponsor-pick-check.is-radio {
+  border-radius: 50%;
 }
 
 .sponsor-pick-check.is-checked {
@@ -45251,6 +45271,18 @@ body:not(.main-menu-active) .tab-view {
 #save-slots-modal .save-slot-row.is-tap-row:active {
   background: rgba(255, 255, 255, 0.05) !important;
 }
+#save-slots-modal .save-slot-row.is-active {
+  background: rgba(46, 204, 113, 0.09) !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+#save-slots-modal .save-slot-row.is-active.is-tap-row:hover,
+#save-slots-modal .save-slot-row.is-active.is-tap-row:active {
+  background: rgba(46, 204, 113, 0.14) !important;
+}
+#save-slots-modal .save-slot-row.is-active .save-slot-index {
+  color: var(--accent-green) !important;
+}
 #save-slots-modal .save-slot-row.is-empty {
   opacity: 0.55;
 }
@@ -51548,8 +51580,8 @@ body:not(.main-menu-active) #view-market .market-panel {
 
 /* パネル内側のサブカード・ツールバー・日カード等は二重に濃くならない薄めの半透明に統一 */
 body:not(.main-menu-active) #view-office .matchday-card-preview,
-body:not(.main-menu-active) #view-office .day-card,
-body:not(.main-menu-active) #view-office .day-card.has-market-window,
+body:not(.main-menu-active) #view-office .day-card:not(.is-today):not(.is-matchday),
+body:not(.main-menu-active) #view-office .day-card.has-market-window:not(.is-today):not(.is-matchday),
 body:not(.main-menu-active) #view-roster .tactical-manager-banner,
 body:not(.main-menu-active) #view-roster .club-detail-pitch-footer.tb-pitch-footer,
 body:not(.main-menu-active) #view-roster .ui-inline-subtabs,
@@ -58676,7 +58708,6 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-payout-bar,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-modal-footer,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-modal-list-scroll,
-.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-option-row.is-selected,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .neg-budget-strip,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .bulk-renewal-summary,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .global-club-country-tabs,
@@ -58688,7 +58719,7 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .fixture-preview-footer,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-mode-tabs,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-manager-strip,
-.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-swap-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-swap-card:not(.is-picker-open):not(:hover),
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-picker-drawer,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-picker-head,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .gm-prop-footer,
@@ -58700,13 +58731,13 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .secretary-modal-live-brief,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .tr-summary-hero,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .records-stat-box,
-.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .settings-row,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .settings-row:not(.settings-row-action),
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-slot-tabs,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .sponsor-slot-summary,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .precheck-hero-card,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .precheck-tactics-bar,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .precheck-starters-card,
-.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .precheck-player-row,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .precheck-player-row:not(.is-warn),
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .profile-yearly-table-wrap,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .profile-yearly-table th,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay):not(.gm-cinema-overlay):not(#gm-cinema-event-modal):not(#gm-onboarding-modal) .cd-squad-table thead th,
@@ -58731,8 +58762,8 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 .modal-overlay .sponsor-option-row {
-  padding-left: 2px;
-  padding-right: 2px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 /* ==========================================================================
