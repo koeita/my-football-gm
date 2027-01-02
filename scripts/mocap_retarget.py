@@ -427,8 +427,71 @@ def _bake_world_frames_to_action(
         pb_hips = tgt_arm.pose.bones["Hips"]
         pb_hips.location = hips_rest_mat.transposed() @ hips_delta_world
 
+        bpy.context.view_layer.update()
+
+        # Chibi head-clearance pass: gently deflect UpperArm outward only if ForeArm/Hand enters the enlarged ~2.9-head ellipsoid
+        pb_head = tgt_arm.pose.bones.get("Head")
+        if pb_head is not None:
+            head_local_c = Vector((0.0, 0.086, 0.0))
+            rx, ry, rz = 0.095, 0.102, 0.096  # Head ellipsoid (scale 1.32) + hand radius margin
+            for side_sign, ua_name, fa_name, ha_name in (
+                ( 1.0, "UpperArm_L", "ForeArm_L", "Hand_L"),
+                (-1.0, "UpperArm_R", "ForeArm_R", "Hand_R"),
+            ):
+                pb_ua = tgt_arm.pose.bones.get(ua_name)
+                pb_fa = tgt_arm.pose.bones.get(fa_name)
+                pb_ha = tgt_arm.pose.bones.get(ha_name)
+                if not (pb_ua and pb_fa and pb_ha):
+                    continue
+                for _it in range(10):
+                    head_mat = pb_head.matrix
+                    head_inv = head_mat.inverted()
+                    head_c_w = head_mat @ head_local_c
+                    head_left_w = (head_mat.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+                    pts = (pb_fa.tail, (pb_ha.head + pb_ha.tail) * 0.5, pb_ha.tail)
+                    worst_ed = 99.0
+                    worst_pt = None
+                    for pt in pts:
+                        loc = (head_inv @ pt) - head_local_c
+                        ed = math.sqrt((loc.x / rx) ** 2 + (loc.y / ry) ** 2 + (loc.z / rz) ** 2)
+                        if ed < worst_ed:
+                            worst_ed = ed
+                            worst_pt = pt
+                    if worst_ed >= 1.02 or worst_pt is None:
+                        break
+                    sh_pos = pb_ua.head
+                    arm_v = worst_pt - sh_pos
+                    if arm_v.length < 1e-4:
+                        break
+                    arm_u = arm_v.normalized()
+                    away = worst_pt - head_c_w
+                    # Add gentle outward lateral bias so arms swing cleanly outside the head
+                    away_dir = (away + head_left_w * (side_sign * 0.045)).normalized()
+                    axis_w = arm_u.cross(away_dir)
+                    if axis_w.length < 1e-4:
+                        axis_w = arm_u.cross(head_left_w * side_sign)
+                    if axis_w.length < 1e-4:
+                        break
+                    axis_w.normalize()
+                    step_rad = min(0.22, max(0.05, (1.03 - worst_ed) * 0.65))
+                    r_delta_w = Matrix.Rotation(step_rad, 3, axis_w)
+                    ua_world_rot = pb_ua.matrix.to_3x3().normalized()
+                    r_new_w = r_delta_w @ ua_world_rot
+                    parent_b = pb_ua.parent
+                    r_rest = tgt_rest_mats[ua_name]
+                    if parent_b is None:
+                        r_expected = r_rest
+                    else:
+                        p_rot = parent_b.matrix.to_3x3().normalized()
+                        r_expected = p_rot @ tgt_rest_mats[parent_b.name].transposed() @ r_rest
+                    q_new = (r_expected.transposed() @ r_new_w).to_quaternion().normalized()
+                    if ua_name in prev_quats and q_new.dot(prev_quats[ua_name]) < 0.0:
+                        q_new = -q_new
+                    pb_ua.rotation_quaternion = q_new
+                    prev_quats[ua_name] = q_new.copy()
+                    bpy.context.view_layer.update()
+
         if ground_clamp or ground_snap:
-            bpy.context.view_layer.update()
             min_foot_z = 999.0
             for fn in ("Foot_L", "Foot_R"):
                 pbf = tgt_arm.pose.bones.get(fn)

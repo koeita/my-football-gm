@@ -45,7 +45,7 @@ PREVIEW_PNG = os.path.join(ROOT_DIR, "_tmp_player_preview.png")
 #    Head matches stadium-3d.js shapeHeadGeo() at scale 0.89 for zero-gap hair/face fit
 # ==============================================================================
 HIP_X = 0.040
-SHOULDER_X = 0.068
+SHOULDER_X = 0.070
 SHOULDER_Z = 0.330
 ARM_DROP_DEG = 48.0  # Relaxed athletic A-pose (minimizes shoulder fold & armpit pinch in idle/run)
 ARM_DROP_RAD = math.radians(ARM_DROP_DEG)
@@ -60,11 +60,11 @@ Z_HIP = 0.214
 Z_HIPS_ROOT = 0.224
 Z_SPINE = 0.264
 Z_CHEST = 0.310
-Z_NECK_BASE = 0.350
-Z_HEAD_BASE = 0.362
-Z_HEAD_CENTER = 0.440
-Z_HEAD_TOP = 0.517
-HEAD_DECOR_SCALE = 1.18  # 3.2-head chibi diorama proportion (shared 1:1 with stadium-3d.js headDecorGroup)
+Z_NECK_BASE = 0.348
+Z_HEAD_BASE = 0.356
+Z_HEAD_CENTER = 0.442
+Z_HEAD_TOP = 0.528
+HEAD_DECOR_SCALE = 1.32  # ~2.9-head stylized chibi proportion (shared 1:1 with stadium-3d.js headDecorGroup)
 
 
 def clear_scene():
@@ -674,13 +674,13 @@ def build_player_meshes(mats):
     _merge_bmesh_tagged(bm, bm_shorts, PART_SHORTS, tag_layer)
     bm_shorts.free()
 
-    # 3. NECK + HEAD + EARS (Head exact match to stadium-3d.js HEAD_DECOR_SCALE=0.89)
+    # 3. NECK + SCULPTED HEAD (Cheeks, Jawline, Small 3D Nose, Ears + Low-Distortion Front Face UV)
     bm_hn = bmesh.new()
     neck_profile = [
-        (0.334, 0.028, 0.026,  0.000),  # Embedded cleanly inside collar
-        (0.349, 0.024, 0.023, -0.001),  # Collar base
-        (0.362, 0.023, 0.023, -0.001),  # Short chibi neck
-        (0.384, 0.025, 0.024, -0.001),  # Embedded smoothly into 3.2-head jaw
+        (0.332, 0.028, 0.026,  0.000),  # Embedded cleanly inside collar
+        (0.347, 0.024, 0.023, -0.001),  # Collar base
+        (0.358, 0.023, 0.023, -0.001),  # Short chibi neck
+        (0.382, 0.026, 0.025, -0.001),  # Embedded smoothly into ~2.9-head jaw
     ]
     neck_rings = [make_ellipse_ring(0.0, cy, z, rx, ry, n=16) for (z, rx, ry, cy) in neck_profile]
     add_lofted_tube(
@@ -694,36 +694,83 @@ def build_player_meshes(mats):
         mat_cap_top=mat_idx["Mat_Skin"],
     )
 
-    res_head = bmesh.ops.create_uvsphere(bm_hn, u_segments=20, v_segments=14, radius=0.062)
+    res_head = bmesh.ops.create_uvsphere(bm_hn, u_segments=24, v_segments=16, radius=0.062)
     head_vert_set = set(res_head["verts"])
+    head_orig_dir = {}
     for v in res_head["verts"]:
         p = getattr(v, "co")
         vx = p.x
         vy = p.z
-        vz = -p.y
-        ny = max(-1.0, min(1.0, vy / 0.065))
-        chin_taper = (1.0 - 0.16 * (-ny) * (-ny)) if ny < 0 else (1.0 - 0.03 * ny)
-        side_taper = 0.94 * chin_taper
-        depth_taper = (1.03 if vz < 0 else 0.99) * chin_taper
-        vx *= side_taper * HEAD_DECOR_SCALE
-        vy *= (1.09 if ny < 0 else 1.05) * HEAD_DECOR_SCALE
-        vz *= depth_taper * HEAD_DECOR_SCALE
-        p.x = vx
-        p.y = -vz
-        p.z = Z_HEAD_CENTER + vy
+        vz = -p.y  # Three.js forward (+Z)
+        r0 = max(1e-4, math.sqrt(vx * vx + vy * vy + vz * vz))
+        nx, ny, nz = vx / r0, vy / r0, vz / r0
+        head_orig_dir[v] = (nx, ny, nz)
+
+        # Natural chibi head sculpt (shared 1:1 with stadium-3d.js shapeHeadGeo):
+        # Soft cheeks, tapered chin/jawline, gentle eye-plane flattening, subtle 3D nose
+        chin_taper = (1.0 - 0.19 * (-ny) * (-ny)) if ny < 0 else (1.0 - 0.025 * ny)
+        side_taper = 0.955 * chin_taper
+        depth_taper = (1.03 if nz < 0 else 0.985) * chin_taper
+
+        front_mask = max(0.0, nz)
+        cheek_y = math.exp(-(((ny + 0.24) / 0.34) ** 2))
+        cheek_x = math.exp(-(((abs(nx) - 0.56) / 0.32) ** 2))
+        cheek_bulge = 0.0030 * front_mask * cheek_y * cheek_x
+
+        chin_tip = (
+            0.0022
+            * (front_mask ** 1.5)
+            * math.exp(-(((ny + 0.78) / 0.22) ** 2))
+            * math.exp(-((nx / 0.36) ** 2))
+        )
+        eye_flat = (
+            0.0014
+            * (front_mask ** 2.0)
+            * math.exp(-(((ny - 0.08) / 0.22) ** 2))
+            * math.exp(-((nx / 0.55) ** 2))
+        )
+        nose_prot = (
+            0.0046
+            * (front_mask ** 3.0)
+            * math.exp(-(((ny + 0.14) / 0.13) ** 2))
+            * math.exp(-((nx / 0.125) ** 2))
+        )
+
+        sx_sign = 1.0 if nx >= 0 else -1.0
+        vx_s = (vx * side_taper + sx_sign * cheek_bulge * 0.65) * HEAD_DECOR_SCALE
+        vy_s = (vy * (1.06 if ny < 0 else 1.04) - chin_tip * 0.35) * HEAD_DECOR_SCALE
+        vz_s = (vz * depth_taper + cheek_bulge * 0.55 + chin_tip * 0.85 - eye_flat + nose_prot) * HEAD_DECOR_SCALE
+
+        p.x = vx_s
+        p.y = -vz_s
+        p.z = Z_HEAD_CENTER + vy_s
+
+    # Assign dedicated low-distortion planar-style front UV region for head faces
+    uv_hn = bm_hn.loops.layers.uv.verify()
     for f in bm_hn.faces:
         if all(v in head_vert_set for v in f.verts):
             f.material_index = mat_idx["Mat_Skin"]
             f.smooth = True
+            for lp in f.loops:
+                nx, ny, nz = head_orig_dir.get(lp.vert, (0.0, 0.0, 1.0))
+                if nz >= 0.0:
+                    u = 0.5 + nx * 0.36
+                    v_uv = 0.5 + ny * 0.38
+                else:
+                    u = 0.08 if nx < 0 else 0.92
+                    v_uv = 0.5 + ny * 0.35
+                lp[uv_hn].uv = (max(0.01, min(0.99, u)), max(0.01, min(0.99, v_uv)))
 
     for side in (1, -1):
-        res_ear = bmesh.ops.create_icosphere(bm_hn, subdivisions=1, radius=0.0115 * HEAD_DECOR_SCALE)
+        res_ear = bmesh.ops.create_icosphere(bm_hn, subdivisions=1, radius=0.0112 * HEAD_DECOR_SCALE)
         ear_set = set(res_ear["verts"])
         for v in res_ear["verts"]:
             p = getattr(v, "co")
-            p.x = p.x * 0.54 + side * (0.0555 * HEAD_DECOR_SCALE)
-            p.y = p.y * 0.78 + 0.002
-            p.z = p.z * 1.15 + (Z_HEAD_CENTER - 0.003)
+            # Slight backward flare for natural chibi ear placement
+            ex = p.x * 0.52 + side * (0.0568 * HEAD_DECOR_SCALE)
+            ey = p.y * 0.76 + 0.003 * HEAD_DECOR_SCALE
+            ez = p.z * 1.16 + (Z_HEAD_CENTER - 0.004 * HEAD_DECOR_SCALE)
+            p.x, p.y, p.z = ex, ey, ez
         for f in bm_hn.faces:
             if all(v in ear_set for v in f.verts):
                 f.material_index = mat_idx["Mat_Skin"]
@@ -1075,11 +1122,13 @@ def bake_vertex_ao(body_obj, glove_obj, long_sleeve_obj, arm_hand_tips, body_par
             if z < 0.164 and r_leg < 0.037:
                 ao *= 0.82
         elif tag == PART_HEAD_NECK:
-            ao *= 1.0 - 0.24 * smoothstep(0.368, 0.348, z)
-            under_chin = gauss(z, 0.382, 0.015) * smoothstep(0.044, 0.010, -y)
-            ao *= 1.0 - 0.12 * under_chin
-            ear_prox = gauss(z, Z_HEAD_CENTER - 0.002, 0.015) * gauss(y, 0.004, 0.014) * smoothstep(0.044, 0.054, ax)
-            ao *= 1.0 - 0.10 * ear_prox
+            # Brighter face/head AO so skin tone never gets muddy in shadow
+            ao *= 1.0 - 0.16 * smoothstep(0.364, 0.344, z)
+            under_chin = gauss(z, 0.376, 0.014) * smoothstep(0.048, 0.012, -y)
+            ao *= 1.0 - 0.06 * under_chin
+            ear_prox = gauss(z, Z_HEAD_CENTER - 0.004, 0.015) * gauss(y, 0.004, 0.014) * smoothstep(0.058, 0.072, ax)
+            ao *= 1.0 - 0.06 * ear_prox
+            ao = max(0.84, ao)
         elif tag in (PART_ARM_L, PART_ARM_R):
             side = 1 if tag == PART_ARM_L else -1
             sh_pos, arm_dir, fwd_v, up_v = arm_hand_tips[side]
