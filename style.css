@@ -52757,13 +52757,13 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     gap: 8px !important;
     padding: 7px 14px !important;
     min-height: 42px !important;
-    background: #1c2024 !important;
     border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
     border-top-left-radius: 20px !important;
     border-top-right-radius: 20px !important;
     border-bottom: none !important;
     flex-shrink: 0 !important;
     touch-action: none !important;
+    background: #161a1f !important;
   }
 
   #save-slots-modal .profile-top-club-bar,
@@ -56019,14 +56019,14 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     max-height: min(64dvh, 450px) !important;
   }
 
-  /* 中央モーダルも統一スリムヘッダー（#1c2024・横線なし・padding 7px 14px・min-height 42px）を遵守 */
+  /* 中央モーダルも統一スリムヘッダー（#161a1f・横線なし・padding 7px 14px・min-height 42px）を遵守 */
   body #settings-modal-overlay .profile-modal-header,
   body #skip-confirm-modal .info-popup-header,
   body #board-crisis-modal .info-popup-header,
   body #gm-job-offer-modal .profile-top-club-bar,
   body #trophy-detail-modal .profile-modal-header,
   body #initial-staff-setup-modal .info-popup-header {
-    background: #1c2024 !important;
+    background: #161a1f !important;
     border-top: none !important;
     border-bottom: none !important;
     border-top-left-radius: 18px !important;
@@ -56120,7 +56120,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-right: 14px !important;
     padding-bottom: 7px !important;
     min-height: 42px !important;
-    background: #1c2024 !important;
+    background: #161a1f !important;
     flex-shrink: 0 !important;
     touch-action: manipulation !important;
   }
@@ -57613,7 +57613,7 @@ button.ui-select-trigger.prestige-statue-select-compact {
 .ui-select-popover {
   position: fixed;
   z-index: 45000;
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border: 1px solid var(--ctrl-border-hover);
   border-radius: var(--radius-md);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
@@ -57647,7 +57647,7 @@ button.ui-select-trigger.prestige-statue-select-compact {
   width: 100%;
   max-width: 560px;
   max-height: min(76dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border-top: 1px solid var(--ctrl-border);
   border-radius: 20px 20px 0 0;
   display: flex;
@@ -58125,7 +58125,7 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   z-index: 45000;
   min-width: 224px;
   max-width: min(320px, calc(100vw - 16px));
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border: 1px solid var(--ctrl-border-hover);
   border-radius: var(--radius-md);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
@@ -58158,7 +58158,7 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   width: 100%;
   max-width: 560px;
   max-height: min(72dvh, calc(100dvh - var(--safe-top, 0px) - 56px));
-  background-color: #1a1d20;
+  background-color: #161a1f;
   border-top: 1px solid var(--ctrl-border);
   border-radius: 20px 20px 0 0;
   display: flex;
@@ -58573,4 +58573,62 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   #trophy-detail-modal .trophy-detail-modal-body {
     padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 36px) !important;
   }
+}
+
+/* ==========================================================================
+   ボトムシート・全画面モーダル・ピッカー統一サーフェス（基準色: #161a1f）
+   ※ 試合演出(#match-event-modal)・秘書演出(#gm-modal-overlay)・初期クラブ選択は除外
+   ========================================================================== */
+:root {
+  --sheet-bg: #161a1f;
+}
+
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) > .modal-card,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-top-club-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-subnav-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-pitch-wrap,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .cd-squad-controls,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .negotiation-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .manager-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .coach-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .sponsor-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .squad-num-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .single-squad-num-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .job-market-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .shop-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .save-slots-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .staff-setup-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .player-editor-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .trophy-room-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .trophy-detail-modal-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .season-hub-body,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) #neg-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .player-editor-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .precheck-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .settings-modal-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .skip-confirm-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .initial-staff-footer,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-footer {
+  background-color: var(--sheet-bg) !important;
 }
