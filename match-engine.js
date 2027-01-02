@@ -15746,9 +15746,19 @@ function playSimPitchMatchOn3d(options = {}) {
     const isOutcomeEv = (t) => (t === 'goal' || t === 'save' || t === 'post' || t === 'block' || t === 'shot_miss');
     const buildEvWin = (ev, sec, minStart = 0, maxEnd = totalSec) => {
       const isSetPieceStart = ev.type === 'free_kick' || ev.type === 'penalty' || ev.type === 'corner';
-      const pre = isSetPieceStart
+      let pre = isSetPieceStart
         ? (ev.type === 'corner' ? 3.2 : 2.4)
         : calcUnifiedPreSec(sec);
+      // 相手のピンチ阻止・自陣奪取からのカウンターやハイプレス奪取は、起点（セーブ・ブロック・奪取直前）まで遡って丸ごと1クリップで映す
+      if (!isSetPieceStart && ev.counterOriginT != null && (ev.isCounter || ev.isHighPressWin)) {
+        const leadBeforeOrigin = ev.fromOppDanger ? 3.2 : (ev.isCounter ? 2.2 : 1.8);
+        const spanFromOrigin = (sec - Number(ev.counterOriginT)) + leadBeforeOrigin;
+        if (spanFromOrigin > pre && spanFromOrigin <= 16.0) {
+          pre = spanFromOrigin;
+        } else if (spanFromOrigin > 16.0) {
+          pre = 16.0;
+        }
+      }
       let post = 2.2;
       if (ev.type === 'goal') post = 4.4;
       else if (ev.type === 'corner') post = 7.4;
@@ -15800,17 +15810,23 @@ function playSimPitchMatchOn3d(options = {}) {
         let score = 0;
         if (ev.type === 'save') {
           score = (ev.isBigSave || ev.saveKind === 'parry') ? 86 : 30;
+          if (ev.skillTrait) score += 8;
         } else if (ev.type === 'free_kick') {
           score = 68;
         } else if (ev.type === 'block') {
           score = ev.inBox ? 56 : 20;
+          if (ev.isLowBlock) score += 10;
+          if (ev.skillTrait) score += 8;
         } else if (ev.type === 'corner') {
           score = 46;
         } else if (ev.type === 'shot') {
           const oppGx = ev.side === 'home' ? pitchWRef : 0;
           const distG = (ev.x != null && ev.y != null) ? Math.hypot(ev.x - oppGx, ev.y - (pitchHRef / 2)) : 18;
-          const kindBonus = (ev.shotKind === 'volley' || ev.shotKind === 'chip' || ev.shotKind === 'breakaway' || ev.shotKind === 'one_touch' || ev.shotKind === 'rebound' || ev.shotKind === 'header' || ev.shotKind === 'cutin' || ev.shotKind === 'close') ? 16 : 0;
-          score = 24 + kindBonus + Math.max(0, 22 - distG);
+          const kindBonus = (ev.shotKind === 'volley' || ev.shotKind === 'chip' || ev.shotKind === 'breakaway' || ev.shotKind === 'one_touch' || ev.shotKind === 'rebound' || ev.shotKind === 'header' || ev.shotKind === 'cutin' || ev.shotKind === 'finesse' || ev.shotKind === 'close') ? 18 : 0;
+          const curveBonus = (ev.curved || ev.shotKind === 'cutin' || ev.shotKind === 'finesse') ? 14 : 0;
+          const counterBonus = (ev.isCounter && ev.fromOppDanger) ? 24 : (ev.isCounter ? 14 : (ev.isHighPressWin ? 10 : 0));
+          const traitBonus = ev.skillTrait ? 8 : 0;
+          score = 24 + kindBonus + curveBonus + counterBonus + traitBonus + Math.max(0, 22 - distG);
         }
         // 終盤（75分以降）の見せ場を優先しやすいよう軽微なボーナス
         if (sec >= 75 * 60) score += 8;
@@ -15880,9 +15896,22 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
-  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, block: 2, post: 2, save: 2, shot_miss: 2, corner: 3, goal: 4 };
+  const commTypeOrder = { counter_start: 0, feint: 0, penalty: 0, free_kick: 0, shot: 1, block: 2, post: 2, save: 2, shot_miss: 2, corner: 3, goal: 4 };
+  const isSecInAnyHighlightWin = (s) => {
+    if (!highlightMode || highlightWindows.length === 0) return true;
+    for (let wi = 0; wi < highlightWindows.length; wi++) {
+      if (s >= highlightWindows[wi][0] - 0.5 && s <= highlightWindows[wi][1] + 0.5) return true;
+    }
+    return false;
+  };
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'post' || e.type === 'block' || e.type === 'shot_miss' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
+    .filter(e => {
+      if (e.type === 'counter_start' || e.type === 'feint') {
+        const s = e.t != null ? Number(e.t) : Number(e.minute || 0) * 60;
+        return isSecInAnyHighlightWin(s);
+      }
+      return e.type === 'goal' || e.type === 'save' || e.type === 'post' || e.type === 'block' || e.type === 'shot_miss' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty';
+    })
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => {
       if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
@@ -16125,10 +16154,37 @@ function playSimPitchMatchOn3d(options = {}) {
           || (e.side === 'away' && prevA < prevH && simCommAwayGoals > simCommHomeGoals);
         let msg;
         if (minNum >= 85 && (isEqualizer || isComeback || isFirst)) {
+          msg = e.isCounter
+            ? `GOAL!! 終盤に電光石火のカウンター完結！${sideLabel} ${actor}が劇的な一撃を沈めた！`
+            : pickTpl([
+                `GOAL!! ${sideLabel} ${actor}が終盤に劇的な一撃！スタジアムが沸く！`,
+                `GOAL!! 土壇場で${sideLabel} ${actor}がネットを揺らした！`
+              ], seed);
+        } else if (e.isCounter && e.fromOppDanger) {
           msg = pickTpl([
-            `GOAL!! ${sideLabel} ${actor}が終盤に劇的な一撃！スタジアムが沸く！`,
-            `GOAL!! 土壇場で${sideLabel} ${actor}がネットを揺らした！`
+            `GOAL!! ピンチを凌いで電光石火のカウンター完結！${sideLabel} ${actor}が一気に仕留めた！`,
+            `GOAL!! 相手の決定機から完璧なロングカウンター！${sideLabel} ${actor}が鮮やかに沈めた！`
           ], seed);
+        } else if (e.isCounter) {
+          msg = pickTpl([
+            `GOAL!! 高速カウンター炸裂！${sideLabel} ${actor}が相手守備を切り裂いてネットを揺らす！`,
+            `GOAL!! 電光石火の速攻！${sideLabel} ${actor}が鮮やかなフィニッシュで沈めた！`
+          ], seed);
+        } else if (e.isHighPressWin) {
+          msg = pickTpl([
+            `GOAL!! 前線からのハイプレスで奪い切り、${sideLabel} ${actor}がそのまま流し込んだ！`,
+            `GOAL!! 高い位置での即時奪回からショートカウンター！${sideLabel} ${actor}が決め切る！`
+          ], seed);
+        } else if ((e.shotKind === 'cutin' || e.shotKind === 'finesse') && e.curved) {
+          msg = e.shotKind === 'cutin'
+            ? pickTpl([
+                `GOAL!! 鮮やかなカットインからファーへ巻いた！${sideLabel} ${actor}の極上コントロールシュートが突き刺さる！`,
+                `GOAL!! 美しい弧を描いてファーサイドネットへ！${sideLabel} ${actor}が得意のカットインで沈めた！`
+              ], seed)
+            : pickTpl([
+                `GOAL!! 完璧なコントロールカーブ！${sideLabel} ${actor}がファーの隅へ美しく巻き込んだ！`,
+                `GOAL!! GKの指先を越えてファーへ落ちる芸術弾！${sideLabel} ${actor}が鮮やかにネットを揺らす！`
+              ], seed);
         } else if (isFirst) {
           msg = pickTpl([
             `GOAL!! 均衡を破る先制点！${sideLabel} ${actor}が鮮やかに沈めた！`,
@@ -16145,10 +16201,12 @@ function playSimPitchMatchOn3d(options = {}) {
             `GOAL!! ついにリードを奪った！${sideLabel} ${actor}の見事なフィニッシュ！`
           ], seed);
         } else if (e.shotKind === 'volley') {
-          msg = pickTpl([
-            `GOAL!! ${sideLabel} ${actor}が豪快なダイレクトボレーを突き刺した！`,
-            `GOAL!! 鮮やかなボレー弾！${sideLabel} ${actor}がネットを揺らす！`
-          ], seed);
+          msg = e.skillTrait === 'アクロバティックシュート'
+            ? `GOAL!! 圧巻のアクロバティックボレー！${sideLabel} ${actor}が豪快にネットへ叩き込んだ！`
+            : pickTpl([
+                `GOAL!! ${sideLabel} ${actor}が豪快なダイレクトボレーを突き刺した！`,
+                `GOAL!! 鮮やかなボレー弾！${sideLabel} ${actor}がネットを揺らす！`
+              ], seed);
         } else if (e.shotKind === 'chip') {
           msg = pickTpl([
             `GOAL!! 芸術的なチップシュート！${sideLabel} ${actor}がGKの頭上を越して沈めた！`,
@@ -16177,6 +16235,41 @@ function playSimPitchMatchOn3d(options = {}) {
           ], seed);
         }
         appendLiveCommentary(minLabel, msg, 'commentary-goal');
+      } else if (e.type === 'counter_start') {
+        let msg;
+        if (e.fromOppDanger && e.originType === 'save') {
+          msg = pickTpl([
+            `ピンチを防いだ${sideLabel} GK ${actor}から一気に前線へ！電光石火のカウンター発動！`,
+            `${sideLabel} GK ${actor}のセーブを起点に速攻へ転じる！前線が一斉に駆け上がる！`
+          ], seed);
+        } else if (e.fromOppDanger) {
+          msg = pickTpl([
+            `相手の決定機を奪い返した！${sideLabel} ${actor}を起点に一気にカウンターへ！`,
+            `ピンチから一転！${sideLabel}、ボールを奪い切って高速カウンター発動！`
+          ], seed);
+        } else if (e.tactic === 'parkthebus') {
+          msg = pickTpl([
+            `全員で敷いた堅固なブロックで跳ね返し、${sideLabel}が鋭いカウンターへ転じる！`,
+            `分厚い守備網でボールを奪い切った${sideLabel}、一気に前線へ縦パスを狙う！`
+          ], seed);
+        } else {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がボールを奪い返す！素早い切り替えからカウンター発動！`,
+            `ボール奪取から一気に加速！${sideLabel}が前線のスペースへ駆け上がる！`
+          ], seed);
+        }
+        appendLiveCommentary(minLabel, msg, '');
+      } else if (e.type === 'feint') {
+        const msg = e.feintAct === 'double_touch'
+          ? pickTpl([
+              `${sideLabel} ${actor}が華麗なダブルタッチで相手DFを剥がした！`,
+              `キレのあるダブルタッチ！${sideLabel} ${actor}が1対1を鮮やかに突破！`
+            ], seed)
+          : pickTpl([
+              `${sideLabel} ${actor}、鋭いシザースフェイントでDFを振り切る！`,
+              `華麗なシザース突破！${sideLabel} ${actor}がマークを外して前へ運ぶ！`
+            ], seed);
+        appendLiveCommentary(minLabel, msg, '');
       } else if (e.type === 'post') {
         const isBar = e.hitPart === 'crossbar';
         const msg = isBar
@@ -16204,27 +16297,38 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       } else if (e.type === 'block') {
-        const msg = pickTpl([
-          `決死のシュートブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
-          `体を投げ出した！ ${sideLabel} ${actor}が間一髪でシュートをブロック！`
-        ], seed);
+        const msg = e.isLowBlock
+          ? pickTpl([
+              `全員で敷いた堅固な守備ブロック！${sideLabel} ${actor}がシュートコースを完全に塞ぐ！`,
+              `分厚い守備網を敷く${sideLabel}、${actor}がエリア内で体を張ってブロック！`
+            ], seed)
+          : (e.skillTrait === 'ブロッカー'
+            ? `危機察知が光る${sideLabel} ${actor}、体を投げ出して決死のシュートブロック！`
+            : pickTpl([
+                `決死のシュートブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
+                `体を投げ出した！ ${sideLabel} ${actor}が間一髪でシュートをブロック！`
+              ], seed));
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.55 });
           playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.48 });
         }
       } else if (e.type === 'save') {
-        const msg = e.saveKind === 'parry'
-          ? pickTpl([
-              `${sideLabel} GK ${actor}が横っ飛びで弾き出した！ビッグセーブ！`,
-              `${sideLabel} GK ${actor}が指先で弾くファインセーブ！`,
-              `決定機を阻止！${sideLabel} GK ${actor}が力強くパンチングで弾き返す！`
-            ], seed)
-          : pickTpl([
-              `${sideLabel} GK ${actor}が鋭い反応でしっかりキャッチ！`,
-              `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
-              `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
-            ], seed);
+        const msg = e.skillTrait === '1対1の守護神'
+          ? `1対1の決定機を完璧に塞いだ！${sideLabel} GK ${actor}の圧巻の飛び出しセーブ！`
+          : (e.skillTrait === '守護神の反射神経'
+            ? `驚異の反射神経！${sideLabel} GK ${actor}がスーパーセーブでゴールを死守！`
+            : (e.saveKind === 'parry'
+              ? pickTpl([
+                  `${sideLabel} GK ${actor}が横っ飛びで弾き出した！ビッグセーブ！`,
+                  `${sideLabel} GK ${actor}が指先で弾くファインセーブ！`,
+                  `決定機を阻止！${sideLabel} GK ${actor}が力強くパンチングで弾き返す！`
+                ], seed)
+              : pickTpl([
+                  `${sideLabel} GK ${actor}が鋭い反応でしっかりキャッチ！`,
+                  `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
+                  `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
+                ], seed)));
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.62 });
@@ -16290,13 +16394,28 @@ function playSimPitchMatchOn3d(options = {}) {
         } else if (e.shotKind === 'cutin') {
           msg = e.curved
             ? pickTpl([
-                `${sideLabel} ${actor}がサイドからカットインして強烈なカーブシュート！`,
-                `鋭い切り返しから巻いた一撃！${sideLabel} ${actor}がファーの隅を狙う！`
+                `${sideLabel} ${actor}がサイドから鋭くカットイン！ファーへ大きく巻くコントロールシュート！`,
+                `内へ切れ込んでファーの隅を狙う！${sideLabel} ${actor}の美しいコントロールカーブ！`
               ], seed)
             : pickTpl([
                 `${sideLabel} ${actor}がサイドからカットインしてファーを狙うコントロールシュート！`,
-                `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで右足を振り抜く！`
+                `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで足を振り抜く！`
               ], seed);
+        } else if (e.shotKind === 'finesse') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}、ファーサイドへ大きく巻くコントロールシュート！`,
+            `エリア角から絶妙なカーブ軌道！${sideLabel} ${actor}がファーの隅を狙い澄ます！`
+          ], seed);
+        } else if (e.isCounter && e.fromOppDanger) {
+          msg = pickTpl([
+            `相手のピンチを凌いで一気にカウンター！${sideLabel} ${actor}がフィニッシュへ持ち込む！`,
+            `電光石火のロングカウンター！${sideLabel} ${actor}がゴールへ襲いかかる！`
+          ], seed);
+        } else if (e.isHighPressWin) {
+          msg = pickTpl([
+            `前線からのハイプレスで奪い切った！${sideLabel} ${actor}がすかさずシュート！`,
+            `高い位置でのボール奪取からショートカウンター！${sideLabel} ${actor}が振り抜く！`
+          ], seed);
         } else if (e.shotKind === 'header') {
           msg = pickTpl([
             `${sideLabel} ${actor}が高い打点で合わせるヘディングシュート！`,

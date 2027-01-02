@@ -234,7 +234,7 @@
 
 2. **タップ領域とタッチ操作安定性**
    - 閉じるボタン `.btn-modal-close` は見た目 `28px` でも `::after { inset: -7px; }` により実質 `42px` 以上のタップ領域を確保しています。新規の小型アイコンボタンでも同様の判定拡大または十分な余白を持たせます。
-   - 選手一覧テーブルやリスト内ボタンでは、`:hover { transform: translateY(-1px); }` のようなタップ時の位置ズレや不要な行ハイライトを入れないこと（`-webkit-tap-highlight-color: transparent` 適用）。
+   - 選手一覧テーブルやリスト内ボタンでは、`:hover { transform: translateY(-1px); }` のようなタップ時の位置ズレや不要な行ハイライトを入れないこと（`-webkit-tap-highlight-color: transparent` 適用）。また、iOS Safari / WKWebView でタップ後に仮想 `:hover` が居座る（sticky hover）のを防ぐため、ボタン・選択肢・ピッカーの `:hover` 演出は必ず `@media (hover: hover) and (pointer: fine)` に限定し、タッチ操作の押下フィードバックは `:active` のみで行うこと。
    - `touch-action: manipulation` によりダブルタップズームを抑止し、縦スクロール領域には `touch-action: pan-y; overscroll-behavior: contain;` を指定します。
 
 3. **セーフエリアとビューポート高さ**
