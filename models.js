@@ -2982,21 +2982,27 @@ function generateInitialCareerStats(pos, age, isStarter = false, approxPower = 7
     return { appearances: apps, goals };
   }
 
-  let appsPerYear = randInt(16, 28);
+  let appsPerYear = randInt(12, 25);
   let cupBonus = randInt(0, 4);
-  if (approxPower >= 80 || (isStarter && approxPower >= 74)) {
-    appsPerYear = randInt(32, 44);
-    cupBonus = randInt(3, 10);
-  } else if (approxPower >= 72 || isStarter) {
-    appsPerYear = randInt(25, 36);
-    cupBonus = randInt(2, 6);
+  if (isStarter) {
+    if (approxPower >= 78) {
+      appsPerYear = randInt(32, 44);
+      cupBonus = randInt(3, 10);
+    } else {
+      appsPerYear = randInt(28, 40);
+      cupBonus = randInt(2, 7);
+    }
+  } else if (approxPower >= 76) {
+    appsPerYear = randInt(18, 30);
+    cupBonus = randInt(1, 5);
   }
   const rawTotalApps = activeYears * appsPerYear + cupBonus;
   const totalApps = Math.max(activeYears * 6, Math.min(activeYears * 48, Math.round(rawTotalApps * availFactor)));
 
-  // 攻撃的ポジションほど能力（approxPower）に応じた得点力差を明確化（公式戦キャリア平均ペースとして算出）
-  const atkScale = clamp(0.76 + (approxPower - 70) * 0.026, 0.65, 1.38);
-  const midScale = clamp(0.82 + (approxPower - 70) * 0.018, 0.74, 1.24);
+  // 同カテゴリ内での得点ペースを基準とし、絶対OVR低下による過度な得点減を防ぐ
+  const starterGoalMod = isStarter ? 0.08 : -0.05;
+  const atkScale = clamp(0.92 + (approxPower - 68) * 0.014 + starterGoalMod, 0.84, 1.32);
+  const midScale = clamp(0.94 + (approxPower - 68) * 0.010 + starterGoalMod * 0.6, 0.86, 1.22);
 
   let goalRate = 0.055;
   if (pos === 'GK') goalRate = 0;
@@ -4259,15 +4265,25 @@ function applyInitialEuropeanDomesticStats(p, curW) {
   const pos = p.primaryPosition || p.pos || 'CM';
   const pOvr = getPlayerOverallRating(p);
   const availFactor = typeof getInjuryAvailabilityFactor === 'function' ? getInjuryAvailabilityFactor(p) : 1.0;
-  const basePlayProb = pOvr >= 80 ? 0.88 : (pOvr >= 75 ? 0.78 : (pOvr >= 70 ? 0.65 : 0.48));
+  const euroCid = p.euroClubId || p.clubId;
+  const euroDef = (typeof findEuropeanClubDefinitionById === 'function' && euroCid)
+    ? findEuropeanClubDefinitionById(euroCid)
+    : null;
+  const clubRefOvr = (euroDef && typeof euroDef.basePower === 'number' && euroDef.basePower > 0)
+    ? (euroDef.basePower + 1.5)
+    : pOvr;
+  const relOvr = clamp(pOvr - clubRefOvr, -10, 12);
+  const basePlayProb = p.isStarter
+    ? clamp(0.84 + relOvr * 0.014, 0.72, 0.94)
+    : (relOvr >= 1 ? 0.64 : (relOvr >= -2 ? 0.50 : 0.34));
   const playProb = clamp(basePlayProb * availFactor, 0.22, 0.96);
   const effectiveW = Math.min(curW, 38);
-  const estApps = Math.max(1, Math.min(42, effectiveW + 2, Math.round(effectiveW * playProb + (pOvr >= 78 && availFactor >= 0.85 ? randInt(0, 2) : 0))));
+  const estApps = Math.max(1, Math.min(42, effectiveW + 2, Math.round(effectiveW * playProb + ((p.isStarter || relOvr >= 3) && availFactor >= 0.85 ? randInt(0, 2) : 0))));
   const gRate = (pos === 'CF' || pos === 'ST') ? 0.42 : (['LW', 'RW', 'WG'].includes(pos) ? 0.28 : (pos === 'AM' ? 0.22 : (['LM', 'RM', 'SM'].includes(pos) ? 0.13 : (pos === 'CM' ? 0.10 : (pos === 'DM' ? 0.06 : (pos === 'GK' ? 0 : 0.055))))));
   const aRate = pos === 'GK' ? 0 : (pos === 'AM' ? 0.22 : (['LW', 'RW', 'WG', 'LM', 'RM', 'SM'].includes(pos) ? 0.18 : (pos === 'CM' ? 0.13 : 0.06)));
   const estGoals = pos === 'GK' ? 0 : Math.max(0, Math.round(estApps * gRate * (0.75 + Math.random() * 0.5)));
   const estAssists = pos === 'GK' ? 0 : Math.max(0, Math.round(estApps * aRate * (0.75 + Math.random() * 0.5)));
-  const avgRt = clamp(6.5 + (pOvr - 68) * 0.038, 6.2, 7.9);
+  const avgRt = clamp(6.6 + relOvr * 0.032 + clamp((pOvr - 68) * 0.012, -0.14, 0.30), 6.2, 7.9);
   p.appearances = (p.appearances || 0) + estApps;
   p.ratedAppearances = (p.ratedAppearances || 0) + estApps;
   p.goals = (p.goals || 0) + estGoals;
@@ -4302,7 +4318,15 @@ function advanceEuropeanTransferListMatchweek() {
     if ((p.appearances || 0) >= maxSeasonApps) return;
     const ovr = getPlayerOverallRating(p);
     const availFactor = typeof getInjuryAvailabilityFactor === 'function' ? getInjuryAvailabilityFactor(p) : 1.0;
-    const basePlayProb = ovr >= 80 ? 0.88 : (ovr >= 75 ? 0.78 : (ovr >= 70 ? 0.65 : 0.45));
+    const euroCid = p.euroClubId || p.clubId;
+    const euroDefObj = (typeof findEuropeanClubDefinitionById === 'function' && euroCid) ? findEuropeanClubDefinitionById(euroCid) : null;
+    const clubRefOvr = (euroDefObj && typeof euroDefObj.basePower === 'number' && euroDefObj.basePower > 0)
+      ? (euroDefObj.basePower + 1.5)
+      : ovr;
+    const relOvr = clamp(ovr - clubRefOvr, -10, 12);
+    const basePlayProb = p.isStarter
+      ? clamp(0.84 + relOvr * 0.014, 0.72, 0.94)
+      : (relOvr >= 1 ? 0.64 : (relOvr >= -2 ? 0.48 : 0.32));
     const playProb = clamp(basePlayProb * availFactor, 0.20, 0.96);
     if (Math.random() > playProb) return;
 
@@ -4311,12 +4335,10 @@ function advanceEuropeanTransferListMatchweek() {
     const aProb = pos === 'GK' ? 0 : (pos === 'AM' ? 0.22 : (['LW', 'RW', 'WG', 'LM', 'RM', 'SM'].includes(pos) ? 0.18 : (pos === 'CM' ? 0.12 : 0.05)));
     const g = (pos !== 'GK' && Math.random() < gProb) ? 1 : 0;
     const a = (pos !== 'GK' && Math.random() < aProb) ? 1 : 0;
-    const rt = clamp(6.3 + (ovr - 68) * 0.035 + (g * 0.65) + (a * 0.4) + (Math.random() * 0.8 - 0.35), 5.8, 9.2);
+    const rt = clamp(6.45 + relOvr * 0.032 + clamp((ovr - 68) * 0.012, -0.14, 0.30) + (g * 0.65) + (a * 0.4) + (Math.random() * 0.8 - 0.35), 5.8, 9.2);
 
     p.appearances = (p.appearances || 0) + 1;
-    const euroCid = p.euroClubId || p.clubId;
     recordPlayerSeasonClubAppearance(p, euroCid);
-    const euroDefObj = (typeof findEuropeanClubDefinitionById === 'function' && euroCid) ? findEuropeanClubDefinitionById(euroCid) : null;
     recordPlayerClubStintDelta(p, euroCid, (euroDefObj && euroDefObj.name) || '欧州クラブ', {
       appearances: 1,
       goals: g,

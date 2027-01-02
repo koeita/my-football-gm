@@ -27546,94 +27546,13 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
       p._transferYear = null;
     } else {
     const history = [];
-    const hadCareerStats = Boolean(p.careerStats && typeof p.careerStats.goals === 'number');
     const careerApps = p.careerStats ? Math.max(p.appearances || 0, p.careerStats.appearances || 0) : (p.appearances || 0);
     const rawCareerGoals = p.careerStats ? Math.max(p.goals || 0, p.careerStats.goals || 0) : (p.goals || 0);
+    const rawCareerAssists = p.careerStats ? Math.max(p.assists || 0, p.careerStats.assists || 0) : (p.assists || 0);
 
-    if (!p.careerStats) p.careerStats = { appearances: careerApps, goals: rawCareerGoals, assists: 0 };
+    if (!p.careerStats) p.careerStats = { appearances: careerApps, goals: rawCareerGoals, assists: rawCareerAssists };
 
     const proneScore = typeof ensurePlayerInjuryProneness === 'function' ? ensurePlayerInjuryProneness(p) : 50;
-    const availFactor = typeof getInjuryAvailabilityFactor === 'function' ? getInjuryAvailabilityFactor(proneScore) : 1.0;
-
-    let totalPastApps = Math.max(0, careerApps - (p.appearances || 0));
-    const rawMinAppsPerYear = baseOvr >= 82 ? 35 : (baseOvr >= 75 ? 29 : (baseOvr >= 68 ? 22 : 15));
-    const minAppsPerYear = Math.max(9, Math.round(rawMinAppsPerYear * availFactor));
-    if (pastSeasonsCount > 0 && totalPastApps < pastSeasonsCount * Math.max(7, minAppsPerYear - 5)) {
-      const minExpectedPastApps = pastSeasonsCount * (minAppsPerYear + (absHash % 7));
-      totalPastApps = minExpectedPastApps;
-      p.careerStats.appearances = totalPastApps + (p.appearances || 0);
-    }
-
-    let totalPastGoals = Math.max(0, rawCareerGoals - (p.goals || 0));
-    // 大卒・遅咲きデビュー等で過去プロ年数が想定より少ない場合、初期生成された過大な通算試合数を年数相応にスケーリング
-    if (pastSeasonsCount > 0) {
-      const capPerYear = Math.max(24, Math.round((baseOvr >= 82 ? 38 : (baseOvr >= 75 ? 35 : 31)) * availFactor));
-      const maxCareerPastApps = pastSeasonsCount * capPerYear;
-      if (totalPastApps > maxCareerPastApps) {
-        const shrinkRatio = maxCareerPastApps / Math.max(1, totalPastApps);
-        totalPastApps = Math.max(pastSeasonsCount * 6, Math.round(totalPastApps * shrinkRatio));
-        p.careerStats.appearances = totalPastApps + (p.appearances || 0);
-        if (totalPastGoals > 0) {
-          totalPastGoals = Math.max(0, Math.round(totalPastGoals * shrinkRatio));
-          p.careerStats.goals = totalPastGoals + (p.goals || 0);
-        }
-        if (typeof p.careerStats.assists === 'number' && p.careerStats.assists > (p.assists || 0)) {
-          const pastAst = p.careerStats.assists - (p.assists || 0);
-          p.careerStats.assists = Math.max(0, Math.round(pastAst * shrinkRatio)) + (p.assists || 0);
-        }
-      }
-    }
-    // 旧セーブ等で怪我しやすさ未反映の過大な過去出場数が入っている場合は稼働率で整合させる
-    if (pastSeasonsCount > 0 && proneScore >= 60) {
-      const maxReasonablePastApps = pastSeasonsCount * (Math.round(42 * availFactor) + 2);
-      if (totalPastApps > maxReasonablePastApps) {
-        const scaleRatio = maxReasonablePastApps / Math.max(1, totalPastApps);
-        totalPastApps = Math.max(pastSeasonsCount * 6, Math.round(totalPastApps * scaleRatio));
-        p.careerStats.appearances = totalPastApps + (p.appearances || 0);
-        if (totalPastGoals > 0) {
-          totalPastGoals = Math.max(0, Math.round(totalPastGoals * scaleRatio));
-          p.careerStats.goals = totalPastGoals + (p.goals || 0);
-        }
-        if (typeof p.careerStats.assists === 'number' && p.careerStats.assists > (p.assists || 0)) {
-          const pastAst = p.careerStats.assists - (p.assists || 0);
-          p.careerStats.assists = Math.max(0, Math.round(pastAst * scaleRatio)) + (p.assists || 0);
-        }
-      }
-    }
-    if (pastSeasonsCount > 0 && primaryPos !== 'GK' && (!hadCareerStats || (totalPastGoals === 0 && (pastSeasonsCount >= 2 || totalPastApps >= 18)))) {
-      const atkScale = clamp(0.76 + (baseOvr - 70) * 0.026, 0.65, 1.38);
-      const midScale = clamp(0.82 + (baseOvr - 70) * 0.018, 0.74, 1.24);
-      let gRate = 0.055;
-      if (primaryPos === 'CB' || primaryPos === 'LB' || primaryPos === 'RB' || primaryPos === 'SB' || primaryPos === 'LWB' || primaryPos === 'RWB' || primaryPos === 'DF') gRate = 0.055;
-      else if (primaryPos === 'DM') gRate = 0.06;
-      else if (primaryPos === 'CM') gRate = 0.095 * midScale;
-      else if (primaryPos === 'LM' || primaryPos === 'RM' || primaryPos === 'SM' || primaryPos === 'MF') gRate = 0.125 * midScale;
-      else if (primaryPos === 'AM') gRate = 0.21 * atkScale;
-      else if (primaryPos === 'LW' || primaryPos === 'RW' || primaryPos === 'WG') gRate = 0.27 * atkScale;
-      else if (primaryPos === 'CF' || primaryPos === 'ST') gRate = 0.45 * atkScale;
-      else if (primaryPos === 'FW') gRate = 0.34 * atkScale;
-      const jitterG = 0.82 + ((absHash % 10) / 25); // 0.82 .. 1.18
-      totalPastGoals = Math.max(0, Math.round(totalPastApps * gRate * jitterG));
-      p.careerStats.goals = totalPastGoals + (p.goals || 0);
-    }
-
-    // キャリア通算アシスト数の取得・決定論的補完（未設定または0補完が必要な場合）
-    if (typeof p.careerStats.assists !== 'number' || (pastSeasonsCount > 0 && p.careerStats.assists === 0 && primaryPos !== 'GK')) {
-      let aRate = 0.02;
-      if (primaryPos === 'GK') aRate = 0;
-      else if (primaryPos === 'CB' || primaryPos === 'DF') aRate = 0.02;
-      else if (primaryPos === 'LB' || primaryPos === 'RB' || primaryPos === 'SB' || primaryPos === 'LWB' || primaryPos === 'RWB') aRate = 0.08;
-      else if (primaryPos === 'DM') aRate = 0.06;
-      else if (primaryPos === 'CM' || primaryPos === 'MF') aRate = 0.12;
-      else if (primaryPos === 'LM' || primaryPos === 'RM' || primaryPos === 'SM') aRate = 0.16;
-      else if (primaryPos === 'AM') aRate = 0.20;
-      else if (primaryPos === 'LW' || primaryPos === 'RW' || primaryPos === 'WG') aRate = 0.18;
-      else if (primaryPos === 'CF' || primaryPos === 'ST' || primaryPos === 'FW') aRate = 0.10;
-      const jitterA = 0.8 + ((absHash % 17) / 40);
-      p.careerStats.assists = primaryPos === 'GK' ? 0 : Math.max(0, Math.round((totalPastApps + (p.appearances || 0)) * aRate * jitterA));
-    }
-    const careerAssists = Math.max(p.assists || 0, p.careerStats.assists || 0);
-    const totalPastAssists = Math.max(0, careerAssists - (p.assists || 0));
 
     // 成長カーブを先に算出し、各時代の推定OVRに応じたリアルな所属クラブ推移（ビッグクラブ渡り歩き含む）を構築
     const curveMeta = (typeof getGrowthCurveMeta === 'function')
@@ -27956,14 +27875,8 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         peakSeasonIdx = pastSeasonsCount - 1;
       }
 
-      // 各年度の重みを計算して出場数・ゴール数・アシスト数を整数配分（怪我しやすさに応じた離脱年の波を反映）
-      const appWeights = [];
-      const goalWeights = [];
-      const assistWeights = [];
+      // 怪我しやすさに応じた離脱年の波を算出
       const injuryHitFactors = [];
-      let sumAppW = 0;
-      let sumGoalW = 0;
-      let sumAssistW = 0;
 
       for (let i = 0; i < pastSeasonsCount; i++) {
         const seasonSeed = (absHash ^ Math.imul(i + 1, 2654435761)) >>> 0;
@@ -28060,14 +27973,84 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
       const shootAttr = Number(attrs.shooting || attrs.finishing || baseOvr) || baseOvr;
       const passAttr = Number(attrs.passing || attrs.vision || baseOvr) || baseOvr;
       const dribAttr = Number(attrs.dribbling || baseOvr) || baseOvr;
-      // 選手の個人能力と固有傾向から、統計分布上の基本分位点（0.10 .. 0.98）を決定
-      const ovrNorm = clamp((baseOvr - 62) / 30, 0, 1);
-      const shootNorm = clamp((shootAttr - 58) / 36, 0, 1);
-      const passNorm = clamp(((passAttr * 0.65 + dribAttr * 0.35) - 58) / 36, 0, 1);
-      const personalGoalBias = (hashRoll01(43) - 0.5) * 0.26;
-      const personalAssistBias = (hashRoll01(47) - 0.5) * 0.26;
-      const baseGoalQuantile = clamp(0.18 + ovrNorm * 0.44 + shootNorm * 0.28 + personalGoalBias, 0.08, 0.98);
-      const baseAssistQuantile = clamp(0.18 + ovrNorm * 0.40 + passNorm * 0.32 + personalAssistBias, 0.08, 0.97);
+
+      // 所属クラブ基準力・ディビジョン試合数スケール・チーム内序列を解決（絶対OVR依存による下位リーグ成績低下を防止）
+      let currentClubObj = null;
+      if (!isCurrentlyFreeAgent) {
+        if (typeof getAllManagedLeagueClubs === 'function') {
+          const allManaged = getAllManagedLeagueClubs();
+          if (p.clubId) currentClubObj = allManaged.find(c => c && c.id === p.clubId) || null;
+          if (!currentClubObj && cleanCurrentClubName) {
+            currentClubObj = allManaged.find(c => c && c.name === cleanCurrentClubName) || null;
+          }
+        }
+        if (!currentClubObj && typeof gameState !== 'undefined' && Array.isArray(gameState.clubs)) {
+          if (p.clubId) currentClubObj = gameState.clubs.find(c => c && c.id === p.clubId) || null;
+          if (!currentClubObj && cleanCurrentClubName) {
+            currentClubObj = gameState.clubs.find(c => c && c.name === cleanCurrentClubName) || null;
+          }
+        }
+      }
+      let euroDefObj = null;
+      if (!currentClubObj && !isCurrentlyFreeAgent && typeof findEuropeanClubDefinitionById === 'function' && (p.euroClubId || p.clubId)) {
+        euroDefObj = findEuropeanClubDefinitionById(p.euroClubId || p.clubId);
+      }
+      if (!currentClubObj && !euroDefObj && !isCurrentlyFreeAgent && typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) && cleanCurrentClubName) {
+        euroDefObj = CLUB_DEFINITIONS.find(c => c && c.name === cleanCurrentClubName) || null;
+      }
+
+      // 所属クラブの基準OVR（クラブ内相対評価の軸：D2〜D4ではbasePowerと実OVRに差があるため実スカッド平均OVRを優先）
+      let clubRefOvr = baseOvr;
+      if (currentClubObj) {
+        const actList = Array.isArray(currentClubObj.players)
+          ? currentClubObj.players.filter(pl => pl && !pl.isRetired && !pl.isYouth)
+          : [];
+        if (actList.length >= 3) {
+          clubRefOvr = actList.reduce((s, pl) => s + getPlayerOverallRating(pl), 0) / actList.length;
+        } else if (typeof currentClubObj.basePower === 'number' && currentClubObj.basePower > 0) {
+          clubRefOvr = currentClubObj.basePower + 1.5;
+        }
+      } else if (euroDefObj && typeof euroDefObj.basePower === 'number' && euroDefObj.basePower > 0) {
+        clubRefOvr = euroDefObj.basePower + 1.5;
+      }
+
+      // 所属クラブの標準年間公式戦数（リーグ試合数＋カップ/欧州大会）
+      let currentClubTeamMatches = 44;
+      if (currentClubObj && typeof estimateClubPreviousSeasonMatches === 'function') {
+        currentClubTeamMatches = estimateClubPreviousSeasonMatches(currentClubObj);
+      } else if (euroDefObj) {
+        const ePow = Number(euroDefObj.basePower) || 64;
+        currentClubTeamMatches = ePow >= 71 ? 49 : 43;
+      }
+      const isLongLeagueClub = currentClubTeamMatches >= 49 && Boolean(currentClubObj && (currentClubObj.division || 'd1') !== 'd1');
+
+      // チーム内での役割・相対実力（絶対OVRではなく所属カテゴリ内での立ち位置で算出）
+      const relOvrCur = clamp(baseOvr - clubRefOvr, -10, 12);
+      const relOvrNorm = clamp((relOvrCur + 6) / 14, 0, 1);
+      // 同一OVR内での攻撃特化度（決定力・パス/ドリブルのポジション内での秀で方）
+      const shootSpecialtyNorm = clamp(((shootAttr - baseOvr) + 6) / 18, 0, 1);
+      const passSpecialtyNorm = clamp((((passAttr * 0.65 + dribAttr * 0.35) - baseOvr) + 6) / 18, 0, 1);
+      // ワールドクラス帯（OVR 79+）のみ緩やかな上位補正を加え、中下位リーグ帯へのペナルティを撤廃
+      const eliteBonus = clamp((baseOvr - 78) / 18, 0, 1) * 0.10;
+      const roleContribBoost = isCurrentlyFreeAgent
+        ? ((hashRoll01(37) - 0.35) * 0.12)
+        : (p.isStarter ? 0.07 : (p.isBench ? -0.04 : -0.10));
+      const personalGoalBias = (hashRoll01(43) - 0.5) * 0.28;
+      const personalAssistBias = (hashRoll01(47) - 0.5) * 0.28;
+      const baseGoalQuantile = clamp(0.22 + relOvrNorm * 0.28 + shootSpecialtyNorm * 0.22 + roleContribBoost + eliteBonus + personalGoalBias, 0.08, 0.98);
+      const baseAssistQuantile = clamp(0.22 + relOvrNorm * 0.26 + passSpecialtyNorm * 0.24 + roleContribBoost + eliteBonus * 0.9 + personalAssistBias, 0.08, 0.97);
+
+      // 選手の基本立ち位置（0.0=リザーブ .. 1.0=不動の主力）
+      let baseStanding = 0.56;
+      if (isCurrentlyFreeAgent) {
+        baseStanding = clamp(0.42 + hashRoll01(39) * 0.38, 0.34, 0.84);
+      } else if (p.isStarter) {
+        baseStanding = clamp(0.74 + (p.squadStatus === 'key' ? 0.08 : 0.02) + clamp(relOvrCur * 0.018, -0.08, 0.12), 0.64, 0.92);
+      } else if (p.isBench) {
+        baseStanding = clamp(0.44 + clamp(relOvrCur * 0.022, -0.12, 0.14), 0.28, 0.62);
+      } else {
+        baseStanding = clamp(0.26 + clamp(relOvrCur * 0.020, -0.10, 0.16), 0.14, 0.48);
+      }
 
       const fallbackGoalQ = {
         GK: { p25: 0, p50: 0, p75: 0, p90: 0, std: 0, zeroGoalRatio: 1.0 },
@@ -28105,34 +28088,56 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
 
         const pastOffset = calcCurveOffset(ageAtSeason);
         const ovrSeasonJitter = isLast ? 0 : (((absHash >> (i % 10)) % 5) - 2) * 0.4;
-        const estOvr = clamp(Math.round(baseOvr + (pastOffset - currentOffset) + ovrSeasonJitter), 50, 95);
+        const estOvr = clamp(Math.round(baseOvr + (pastOffset - currentOffset) + ovrSeasonJitter), 38, 95);
         const loanInfo = loanSeasonMap.get(i) || null;
         const clubAtSeason = loanInfo ? loanInfo.clubName : resolveClubForSeasonIdx(i);
         const justSwitchedClub = Boolean(prevClubForContext && prevClubForContext !== clubAtSeason && !loanInfo);
         prevClubForContext = clubAtSeason;
 
-        // 1. 年間出場試合数の算出（Wikipedia ポジション×年齢帯分布をベースに公式戦換算＋文脈補正）
+        // 当時の立ち位置スコア（0.10 .. 0.95）：現クラブ基準＋年齢成熟度＋全盛期との差（衰えたベテランの過去主力期を再現）
+        const ageMaturityAdj = ageAtSeason <= 18
+          ? -0.20
+          : (ageAtSeason <= 20 ? -0.10 : (ageAtSeason <= 22 ? -0.02 : (ageAtSeason <= 30 ? 0.05 : -0.03)));
+        const pastVsCurrentDelta = estOvr - baseOvr;
+        const pastEraBoost = pastVsCurrentDelta > 0
+          ? clamp(pastVsCurrentDelta * 0.032, 0, 0.24)
+          : clamp(pastVsCurrentDelta * 0.014, -0.16, 0);
+        const inDifferentClub = Boolean(cleanCurrentClubName && clubAtSeason !== cleanCurrentClubName);
+        let seasonStanding = baseStanding + ageMaturityAdj + pastEraBoost;
+        // 移籍前の別クラブ在籍時は、当時の格に見合うクラブに所属していた前提で極端な控え張り付きを緩和
+        if (inDifferentClub && ageAtSeason >= 21 && seasonStanding < 0.52) {
+          seasonStanding = seasonStanding * 0.55 + 0.58 * 0.45;
+        }
+        seasonStanding = clamp(seasonStanding, 0.12, 0.94);
+
+        // 1. 年間出場試合数の算出（Wikipedia ポジション×年齢帯分布をベースに、チーム内序列とリーグ試合数スケールを反映）
         const posBandQ = (perfStats && perfStats.appsByPosAndAgeBand && perfStats.appsByPosAndAgeBand[careerPosGroup] && perfStats.appsByPosAndAgeBand[careerPosGroup][ageBand])
           || (perfStats && perfStats.appsByAgeBand && perfStats.appsByAgeBand[ageBand])
           || { p25: 14, p50: 22, p75: 29, p90: 34 };
-        const seasonOvrNorm = clamp((estOvr - 62) / 28, 0, 1);
-        const appsQuantile = clamp(0.28 + seasonOvrNorm * 0.56 + seasonWaveSigned(i, 53) * 0.16, 0.08, 0.96);
-        // Wikipedia の caps は主にリーグ戦のため、カップ戦・欧州大会込み公式戦スケールへ換算（約 1.32 倍）
-        let rawApps = interpQuantile(posBandQ, appsQuantile) * (estOvr >= 80 ? 1.38 : 1.28);
+        const appsQuantile = clamp(0.14 + seasonStanding * 0.78 + seasonWaveSigned(i, 53) * 0.14, 0.08, 0.97);
+        // リーグ規模・カップ戦込みの公式戦換算倍率（ENG D2〜D4 の46節制や欧州コンペ参加クラブを反映）
+        const seasonMaxApps = isLongLeagueClub ? 52 : (currentClubTeamMatches >= 48 ? 50 : 46);
+        const compScale = isLongLeagueClub
+          ? 1.32
+          : (currentClubTeamMatches >= 48 ? 1.28 : 1.18);
+        let rawApps = interpQuantile(posBandQ, appsQuantile) * compScale;
 
-        // GK特有の二極化（控え期 1〜6試合 vs 正守護神定着 32〜44試合）
+        // GK特有の二極化（控え期 1〜6試合 vs 正守護神定着 30〜46試合）
         if (detailPosKey === 'GK') {
           const gkBackupRatio = (perfStats && perfStats.gkBackupRatioByAgeBand && typeof perfStats.gkBackupRatioByAgeBand[ageBand] === 'number')
             ? perfStats.gkBackupRatioByAgeBand[ageBand]
             : (ageAtSeason <= 20 ? 0.65 : (ageAtSeason <= 22 ? 0.45 : 0.20));
-          const adjBackupRatio = gkEstablishedStarter ? gkBackupRatio * 0.15 : (estOvr >= 80 ? gkBackupRatio * 0.35 : gkBackupRatio);
+          const isStrongGkStarter = Boolean((p.isStarter && ageAtSeason >= 21) || seasonStanding >= 0.68);
+          const adjBackupRatio = gkEstablishedStarter
+            ? gkBackupRatio * 0.15
+            : (isStrongGkStarter ? gkBackupRatio * 0.30 : (p.isStarter === false && !isCurrentlyFreeAgent ? Math.min(0.85, gkBackupRatio * 1.45) : gkBackupRatio));
           if (seasonRoll01(i, 59) < adjBackupRatio) {
             rawApps = 1 + Math.round(seasonRoll01(i, 61) * 6);
           } else {
             gkEstablishedStarter = true;
-            // 下限固定(26)で26/29試合に集中するのを防ぎ、OVR・乱数に応じて自然に分散させる
-            const gkStarterBase = 30 + seasonOvrNorm * 8 + seasonWaveSigned(i, 63) * 5;
-            rawApps = clamp(Math.max(rawApps, gkStarterBase), 28, 45);
+            const gkLeagueAdd = isLongLeagueClub ? 4 : (currentClubTeamMatches >= 48 ? 2 : 0);
+            const gkStarterBase = 30 + gkLeagueAdd + seasonStanding * 8 + seasonWaveSigned(i, 63) * 4;
+            rawApps = clamp(Math.max(rawApps, gkStarterBase), 28, Math.min(49, seasonMaxApps));
           }
         } else {
           // デビュー初年度（i === 0）の控え/ローテ/即主力プロフィールを反映
@@ -28154,38 +28159,41 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         else if (i === subPeakSeasonIdx) rawApps *= 1.05;
         rawApps *= injFactor;
 
-        const apps = clamp(Math.round(rawApps), 1, 50);
+        const apps = clamp(Math.round(rawApps), 1, seasonMaxApps);
 
-        // 2. ゴール数の算出（Wikipedia 詳細ポジション別得点率分布＋能力分位＋好不調の波）
+        // 2. ゴール数の算出（詳細ポジション別得点率分布＋相対実力・決定力特化度＋年齢成熟度＋好不調の波）
+        const maturityProdScale = ageAtSeason <= 18
+          ? 0.80
+          : (ageAtSeason <= 20 ? 0.88 : (ageAtSeason <= 22 ? 0.95 : (ageAtSeason <= 30 ? 1.00 : (ageAtSeason <= 33 ? 0.95 : 0.88))));
         let goals = 0;
         if (detailPosKey !== 'GK' && apps > 0) {
-          const seasonAgeScale = clamp(0.76 + (estOvr - 62) * 0.0085, 0.70, 1.05);
-          const baseGRate = interpQuantile(goalQObj, baseGoalQuantile) * seasonAgeScale;
+          const baseGRate = interpQuantile(goalQObj, baseGoalQuantile) * maturityProdScale;
           const waveG = 1.0 + seasonWaveSigned(i, 79) * (isAttackRole ? 0.30 : 0.40);
           let gRate = Math.max(0, baseGRate * waveG);
+          const isPrimeAttacker = isAttackRole && (p.isStarter || seasonStanding >= 0.62);
           if (i === peakSeasonIdx) {
-            gRate *= (isAttackRole && estOvr >= 76) ? (1.24 + seasonRoll01(i, 83) * 0.12) : 1.22;
+            gRate *= isPrimeAttacker ? (1.24 + seasonRoll01(i, 83) * 0.14) : 1.22;
           } else if (i === subPeakSeasonIdx) {
-            gRate *= (isAttackRole && estOvr >= 76) ? 1.12 : 1.08;
+            gRate *= isPrimeAttacker ? 1.12 : 1.08;
           }
           if (loanInfo) gRate *= 1.06;
           if (justSwitchedClub && seasonRoll01(i, 89) < 0.25) gRate *= 0.82;
           gRate = Math.min(gRate, isAttackRole ? 0.88 : 0.42);
 
           const zeroRatio = typeof goalQObj.zeroGoalRatio === 'number' ? goalQObj.zeroGoalRatio : 0.2;
-          const effZeroChance = (apps <= 12 ? zeroRatio * 1.25 : zeroRatio * 0.50) * (isAttackRole ? 0.50 : 0.85);
+          const effZeroChance = (apps <= 12 ? zeroRatio * 1.25 : zeroRatio * 0.50) * (isAttackRole ? 0.45 : 0.85);
           if (i !== peakSeasonIdx && seasonRoll01(i, 97) < clamp(effZeroChance, 0, 0.58) && baseGRate < 0.14) {
             goals = 0;
           } else {
-            goals = clamp(Math.round(apps * gRate), 0, isAttackRole ? 44 : 18);
+            const maxSeasonGoals = isAttackRole ? (estOvr >= 80 ? 42 : 34) : 16;
+            goals = clamp(Math.round(apps * gRate), 0, maxSeasonGoals);
           }
         }
 
-        // 3. アシスト数の算出（ポジション別アシスト分布＋パス/ドリブル能力＋波）
+        // 3. アシスト数の算出（ポジション別アシスト分布＋相対実力・パス/ドリブル特化度＋波）
         let assists = 0;
         if (detailPosKey !== 'GK' && apps > 0) {
-          const seasonAgeScale = clamp(0.76 + (estOvr - 62) * 0.010, 0.70, 1.14);
-          const baseARate = interpQuantile(assistQObj, baseAssistQuantile) * seasonAgeScale;
+          const baseARate = interpQuantile(assistQObj, baseAssistQuantile) * maturityProdScale;
           const waveA = 1.0 + seasonWaveSigned(i, 103) * 0.38;
           let aRate = Math.max(0, baseARate * waveA);
           if (i === peakSeasonIdx) aRate *= 1.24;
@@ -28194,12 +28202,15 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
           assists = clamp(Math.round(apps * aRate), 0, Math.max(0, Math.round(apps * 0.72)));
         }
 
-        const ovrBonus = (estOvr - 65) * 0.042;
+        const relOvrForRating = clamp(estOvr - clubRefOvr, -10, 12);
+        const ovrBonus = relOvrForRating * 0.036 + clamp((estOvr - 65) * 0.012, -0.14, 0.34);
         const goalContrib = (goals / Math.max(8, apps || 1)) * 0.75;
         const assistContrib = (assists / Math.max(8, apps || 1)) * 0.45;
-        const defPosBonus = (primaryPos === 'GK' || primaryPos === 'CB' || primaryPos === 'DM') ? Math.max(0, (estOvr - 72) * 0.015) : 0;
+        const defPosBonus = (primaryPos === 'GK' || primaryPos === 'CB' || primaryPos === 'DM')
+          ? Math.max(0, relOvrForRating * 0.022 + Math.max(0, (estOvr - 75) * 0.010))
+          : 0;
         const seasonJitter = (((absHash >> (i % 12)) % 9) - 4) * 0.04;
-        const baseR = 6.52 + ovrBonus + goalContrib + assistContrib + defPosBonus + seasonJitter;
+        const baseR = 6.56 + ovrBonus + goalContrib + assistContrib + defPosBonus + seasonJitter;
         const avgR = apps > 0 ? clamp(baseR, 6.20, 8.55).toFixed(2) : 'N/A';
         const momSeed = (absHash ^ Math.imul(i + 1, 1597334677)) >>> 0;
         const estMom = estimateHistoricalSeasonMomCount(apps, goals, assists, avgR, estOvr, momSeed);
