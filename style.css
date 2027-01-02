@@ -58900,14 +58900,19 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
    - 会話パート選択肢：左端3pxアクセントバー＋右端シェブロン＋微細プレート質感＋押下沈み込み
    ========================================================================== */
 
-/* 1. 主CTA（緑：次戦へ進める / 契約延長交渉 / キックオフ / 確認など） */
+/* 1. 主CTA（緑：次戦へ進める / 契約延長交渉 / コーチ招聘 / スポンサー選定 / オファー承諾 / キックオフなど） */
 .btn.btn-primary,
 .btn-office-primary-cta,
 #btn-panel-kickoff,
-.btn-advance-large {
+.btn-advance-large,
+.btn-hire-coach-slot,
+.btn-sponsor-manage,
+.btn-offer-accept,
+.btn-auto-optimal {
   background-color: #2ecc71 !important;
   background-image: linear-gradient(180deg, #39de80 0%, #24b862 100%) !important;
   color: #09150d !important;
+  font-weight: 800 !important;
   border: 1px solid rgba(92, 240, 152, 0.42) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
@@ -58915,10 +58920,22 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   transition: filter 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease, opacity 0.14s ease !important;
 }
 
+.btn-hire-coach-slot {
+  border-radius: var(--ctrl-radius, 8px) !important;
+}
+
+.btn-sponsor-manage {
+  border-radius: var(--ctrl-radius-sm, 6px) !important;
+}
+
 .btn.btn-primary:hover:not(:disabled),
 .btn-office-primary-cta:hover:not(:disabled),
 #btn-panel-kickoff:hover:not(:disabled),
-.btn-advance-large:hover:not(:disabled) {
+.btn-advance-large:hover:not(:disabled),
+.btn-hire-coach-slot:hover:not(:disabled),
+.btn-sponsor-manage:hover:not(:disabled),
+.btn-offer-accept:hover:not(:disabled),
+.btn-auto-optimal:hover:not(:disabled) {
   background-image: linear-gradient(180deg, #45e68b 0%, #29c56b 100%) !important;
   border-color: rgba(110, 245, 165, 0.56) !important;
   box-shadow:
@@ -58929,20 +58946,52 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 .btn.btn-primary:active:not(:disabled),
 .btn-office-primary-cta:active:not(:disabled),
 #btn-panel-kickoff:active:not(:disabled),
-.btn-advance-large:active:not(:disabled) {
+.btn-advance-large:active:not(:disabled),
+.btn-hire-coach-slot:active:not(:disabled),
+.btn-sponsor-manage:active:not(:disabled),
+.btn-offer-accept:active:not(:disabled),
+.btn-auto-optimal:active:not(:disabled) {
   transform: translateY(1px) scale(0.99) !important;
   box-shadow:
     inset 0 2px 3px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
-/* 2. アクセント／ゴールド系CTA（特訓開始 / デッドライン1時間進行 / 一時停止など） */
+/* 3D試合画面フロート主CTA（「試合結果サマリーへ ▶」） */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer {
+  background-color: #2ecc71 !important;
+  background-image: linear-gradient(180deg, #39de80 0%, #24b862 100%) !important;
+  color: #09150d !important;
+  border: 1px solid rgba(92, 240, 152, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.22),
+    0 4px 16px rgba(0, 0, 0, 0.42) !important;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #45e68b 0%, #29c56b 100%) !important;
+}
+
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99) !important;
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 10px rgba(0, 0, 0, 0.36) !important;
+}
+
+/* 2. アクセント／ゴールド系CTA（特訓開始 / 試合へ進む / デッドライン1時間進行 / 一時停止など） */
 .btn.btn-accent,
+.btn-office-primary-cta.is-matchday,
 .btn-office-primary-cta.is-deadline-hourly,
-.btn-office-primary-cta.is-pause {
+.btn-office-primary-cta.is-pause,
+.btn-deadline-advance,
+.btn-office-footer-util.is-deadline-hourly {
   background-color: #f59e0b !important;
   background-image: linear-gradient(180deg, #fcc438 0%, #df8d0a 100%) !important;
   color: #161002 !important;
+  font-weight: 800 !important;
   border: 1px solid rgba(254, 218, 117, 0.48) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.38),
@@ -58951,8 +59000,11 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 .btn.btn-accent:hover:not(:disabled),
+.btn-office-primary-cta.is-matchday:hover:not(:disabled),
 .btn-office-primary-cta.is-deadline-hourly:hover:not(:disabled),
-.btn-office-primary-cta.is-pause:hover:not(:disabled) {
+.btn-office-primary-cta.is-pause:hover:not(:disabled),
+.btn-deadline-advance:hover:not(:disabled),
+.btn-office-footer-util.is-deadline-hourly:hover:not(:disabled) {
   background-image: linear-gradient(180deg, #fdd054 0%, #eb9912 100%) !important;
   border-color: rgba(254, 226, 138, 0.62) !important;
   box-shadow:
@@ -58961,17 +59013,21 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 .btn.btn-accent:active:not(:disabled),
+.btn-office-primary-cta.is-matchday:active:not(:disabled),
 .btn-office-primary-cta.is-deadline-hourly:active:not(:disabled),
-.btn-office-primary-cta.is-pause:active:not(:disabled) {
+.btn-office-primary-cta.is-pause:active:not(:disabled),
+.btn-deadline-advance:active:not(:disabled),
+.btn-office-footer-util.is-deadline-hourly:active:not(:disabled) {
   transform: translateY(1px) scale(0.99) !important;
   box-shadow:
     inset 0 2px 3px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
-/* 3. 危険ソリッド系CTA（.btn-danger-solid / .btn-office-primary-cta.is-danger） */
+/* 3. 危険ソリッド系CTA（.btn-danger-solid / .btn-office-primary-cta.is-danger / 確認ダイアログ危険実行） */
 .btn.btn-danger-solid,
-.btn-office-primary-cta.is-danger {
+.btn-office-primary-cta.is-danger,
+.app-dialog-actions .btn.is-danger {
   background-color: #e74c3c !important;
   background-image: linear-gradient(180deg, #f25c4d 0%, #cf382b 100%) !important;
   color: #ffffff !important;
@@ -58982,20 +59038,23 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 .btn.btn-danger-solid:hover:not(:disabled),
-.btn-office-primary-cta.is-danger:hover:not(:disabled) {
+.btn-office-primary-cta.is-danger:hover:not(:disabled),
+.app-dialog-actions .btn.is-danger:hover:not(:disabled) {
   background-image: linear-gradient(180deg, #f86d60 0%, #dc4336 100%) !important;
 }
 
 .btn.btn-danger-solid:active:not(:disabled),
-.btn-office-primary-cta.is-danger:active:not(:disabled) {
+.btn-office-primary-cta.is-danger:active:not(:disabled),
+.app-dialog-actions .btn.is-danger:active:not(:disabled) {
   transform: translateY(1px) scale(0.99) !important;
   box-shadow:
     inset 0 2px 3px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
-/* 4. サブボタン（.btn-secondary / .btn-outline / .btn-danger）：模様なしで洗練された金属・ガラス感 */
-.btn.btn-secondary {
+/* 4. サブボタン（.btn-secondary / .btn-modal-top-action / クイック結果 / 設定ボタン / .btn-outline / .btn-danger） */
+.btn.btn-secondary,
+.btn-modal-top-action {
   background-color: #262c33;
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.0) 100%);
   border: 1px solid rgba(255, 255, 255, 0.11);
@@ -59005,7 +59064,8 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease;
 }
 
-.btn.btn-secondary:hover:not(:disabled) {
+.btn.btn-secondary:hover:not(:disabled),
+.btn-modal-top-action:hover:not(:disabled) {
   background-color: #303740;
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
@@ -59013,12 +59073,74 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
     inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
 }
 
-.btn.btn-secondary:active:not(:disabled) {
+.btn.btn-secondary:active:not(:disabled),
+.btn-modal-top-action:active:not(:disabled) {
   background-color: #21272e;
   transform: translateY(1px) scale(0.99);
   box-shadow:
     inset 0 1.5px 2px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* ID指定・!important指定で上書きされていた個別サブボタン群にも同じ質感を統一適用 */
+#btn-panel-quick-result,
+.btn-precheck-quick,
+#settings-modal-overlay .btn-settings-sound-test,
+#settings-modal-overlay .settings-title-return-btn,
+#settings-modal-overlay .settings-sub-back-footer-btn {
+  background-color: #262c33 !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.0) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28) !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease !important;
+}
+
+#btn-panel-quick-result:hover:not(:disabled),
+.btn-precheck-quick:hover:not(:disabled),
+#settings-modal-overlay .btn-settings-sound-test:hover:not(:disabled),
+#settings-modal-overlay .settings-title-return-btn:hover:not(:disabled),
+#settings-modal-overlay .settings-sub-back-footer-btn:hover:not(:disabled) {
+  background-color: #303740 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28) !important;
+}
+
+#btn-panel-quick-result:active:not(:disabled),
+.btn-precheck-quick:active:not(:disabled),
+#settings-modal-overlay .btn-settings-sound-test:active:not(:disabled),
+#settings-modal-overlay .settings-title-return-btn:active:not(:disabled),
+#settings-modal-overlay .settings-sub-back-footer-btn:active:not(:disabled) {
+  background-color: #21272e !important;
+  transform: translateY(1px) scale(0.99) !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+/* オファー逆提示・上乗せ要求ボタン（ゴールド枠プレート） */
+.btn-offer-counter {
+  background-color: #221f18 !important;
+  background-image: linear-gradient(180deg, rgba(245, 158, 11, 0.14) 0%, rgba(245, 158, 11, 0.04) 100%) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(245, 158, 11, 0.46) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 218, 117, 0.16),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28) !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease !important;
+}
+
+.btn-offer-counter:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0.09) 100%) !important;
+  border-color: rgba(251, 191, 36, 0.72) !important;
+}
+
+.btn-offer-counter:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99) !important;
+  box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.34) !important;
 }
 
 .btn.btn-outline {
@@ -59031,28 +59153,43 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 .btn.btn-danger,
-.btn.btn-danger-outline {
-  background-image: linear-gradient(180deg, rgba(231, 76, 60, 0.11) 0%, rgba(231, 76, 60, 0.03) 100%);
-  border: 1px solid rgba(231, 76, 60, 0.46);
+.btn.btn-danger-outline,
+.btn-offer-reject,
+.btn-sack-manager {
+  background-color: #1c181b !important;
+  background-image: linear-gradient(180deg, rgba(231, 76, 60, 0.11) 0%, rgba(231, 76, 60, 0.03) 100%) !important;
+  border: 1px solid rgba(231, 76, 60, 0.46) !important;
   box-shadow:
     inset 0 1px 0 rgba(252, 165, 165, 0.12),
-    inset 0 -1.5px 0 rgba(0, 0, 0, 0.26);
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.26) !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease !important;
 }
 
 .btn.btn-danger:hover:not(:disabled),
-.btn.btn-danger-outline:hover:not(:disabled) {
-  background-image: linear-gradient(180deg, rgba(231, 76, 60, 0.2) 0%, rgba(231, 76, 60, 0.08) 100%);
-  border-color: rgba(231, 76, 60, 0.72);
+.btn.btn-danger-outline:hover:not(:disabled),
+.btn-offer-reject:hover:not(:disabled),
+.btn-sack-manager:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, rgba(231, 76, 60, 0.2) 0%, rgba(231, 76, 60, 0.08) 100%) !important;
+  border-color: rgba(231, 76, 60, 0.72) !important;
 }
 
 .btn.btn-danger:active:not(:disabled),
-.btn.btn-danger-outline:active:not(:disabled) {
-  transform: translateY(1px) scale(0.99);
-  box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.32);
+.btn.btn-danger-outline:active:not(:disabled),
+.btn-offer-reject:active:not(:disabled),
+.btn-sack-manager:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99) !important;
+  box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.32) !important;
 }
 
 .btn:disabled,
-.btn-office-primary-cta:disabled {
+.btn-office-primary-cta:disabled,
+.btn-hire-coach-slot:disabled,
+.btn-sponsor-manage:disabled,
+.btn-deadline-advance:disabled,
+.btn-offer-accept:disabled,
+.btn-offer-counter:disabled,
+.btn-offer-reject:disabled,
+.btn-modal-top-action:disabled {
   box-shadow: none !important;
   transform: none !important;
 }
@@ -59227,11 +59364,28 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   .btn-office-primary-cta:active:not(:disabled),
   #btn-panel-kickoff:active:not(:disabled),
   .btn-advance-large:active:not(:disabled),
+  .btn-hire-coach-slot:active:not(:disabled),
+  .btn-sponsor-manage:active:not(:disabled),
+  .btn-offer-accept:active:not(:disabled),
+  .btn-auto-optimal:active:not(:disabled),
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:active:not(:disabled),
   .btn.btn-accent:active:not(:disabled),
+  .btn-deadline-advance:active:not(:disabled),
+  .btn-office-footer-util.is-deadline-hourly:active:not(:disabled),
   .btn.btn-danger-solid:active:not(:disabled),
+  .app-dialog-actions .btn.is-danger:active:not(:disabled),
   .btn.btn-secondary:active:not(:disabled),
+  .btn-modal-top-action:active:not(:disabled),
+  #btn-panel-quick-result:active:not(:disabled),
+  .btn-precheck-quick:active:not(:disabled),
+  #settings-modal-overlay .btn-settings-sound-test:active:not(:disabled),
+  #settings-modal-overlay .settings-title-return-btn:active:not(:disabled),
+  #settings-modal-overlay .settings-sub-back-footer-btn:active:not(:disabled),
+  .btn-offer-counter:active:not(:disabled),
   .btn.btn-outline:active:not(:disabled),
   .btn.btn-danger:active:not(:disabled),
+  .btn-offer-reject:active:not(:disabled),
+  .btn-sack-manager:active:not(:disabled),
   .gm-secretary-modal-card .modal-actions button:active:not(:disabled),
   .gm-vn-sticky-footer.is-card-attached .modal-actions button:active:not(:disabled) {
     transform: none !important;
