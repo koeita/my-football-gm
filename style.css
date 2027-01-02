@@ -60080,3 +60080,23 @@ button.ui-select-trigger[data-ui-picker-for="records-section-select"] {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Weekly Schedule Scrollbar Hide & Deadline CTA Deduplication
+   - 週間スケジュール横スクロールのスクロールバーを全ブラウザで非表示化
+   - 移籍最終日カウントダウンパネル内の重複「1時間進める」ボタンを隠し、上部主CTAへ一本化
+   ========================================================================== */
+.weekly-schedule-track {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.weekly-schedule-track::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+#office-deadline-section #btn-deadline-advance-hour {
+  display: none !important;
+}
