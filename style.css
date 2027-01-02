@@ -58564,12 +58564,12 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   #squad-number-modal-overlay .squad-num-modal-body,
   #listing-manager-modal-overlay .squad-num-modal-body,
   #loan-manager-modal-overlay .squad-num-modal-body,
-  #single-squad-num-modal-overlay .single-squad-num-body,
+  #single-squad-num-modal-overlay .single-num-grid-scroll,
   #manager-hire-modal .manager-modal-body,
   #coach-hire-modal .coach-modal-body,
   #secretary-select-modal .info-popup-body,
-  #sponsor-selection-modal .sponsor-modal-body,
-  #commercial-setup-modal .commercial-modal-body,
+  #sponsor-selection-modal .sponsor-modal-list-scroll,
+  #commercial-setup-modal .commercial-section-body,
   #gm-job-market-modal .job-market-body,
   #monetization-shop-modal .shop-modal-body,
   #past-match-modal .modal-body,
@@ -58582,7 +58582,11 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
     padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 36px) !important;
   }
 
-  #club-detail-modal .club-detail-body.is-squad-tab {
+  /* 内側スクロールコンテナを持つボトムシートの外側枠（overflow: hidden）は下部余白ゼロにして下端の黒い帯を防ぐ */
+  #club-detail-modal .club-detail-body.is-squad-tab,
+  #commercial-setup-modal .commercial-modal-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body {
     padding-bottom: 0 !important;
   }
 }
