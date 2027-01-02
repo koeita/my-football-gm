@@ -9679,6 +9679,9 @@ function syncMatchPitchViewMode() {
       clubName: (homeClub && homeClub.name) || '',
       homeShortCode,
       awayShortCode,
+      homeScore: Number(matchLiveState.liveHomeScore || 0),
+      awayScore: Number(matchLiveState.liveAwayScore || 0),
+      clockText: matchLiveState.minute ? `${matchLiveState.minute}'` : "00'",
       primaryColor,
       secondaryColor,
       kits,
@@ -11659,6 +11662,15 @@ function startMatchLiveTimer() {
 function updateMatchLiveScoreboardBanner() {
   const aggEl = document.getElementById('match-live-agg-note');
   const md = matchLiveState.matchData;
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.updateMatchScoreboard === 'function') {
+    const isFt = matchLiveState.status === 'FULLTIME';
+    const isPk = matchLiveState.status === 'PENALTY_SHOOTOUT';
+    Stadium3DViewer.updateMatchScoreboard({
+      homeScore: Number(matchLiveState.liveHomeScore || 0),
+      awayScore: Number(matchLiveState.liveAwayScore || 0),
+      clockText: isPk ? 'PENALTIES' : (isFt ? 'FULL TIME' : (matchLiveState.minute ? `${matchLiveState.minute}'` : "00'"))
+    });
+  }
   if (!aggEl || !md) return;
   const parts = [];
   if (md.twoLegContext && md.twoLegContext.isTwoLeg && md.twoLegContext.leg === 2) {
@@ -15862,9 +15874,13 @@ function playSimPitchMatchOn3d(options = {}) {
   const pitchH = SimPitchEngine.PITCH_H || 68;
   const updateClockText = (sec) => {
     const s = Math.max(0, Math.floor(sec));
-    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const minNum = Math.floor(s / 60);
+    const mm = String(minNum).padStart(2, '0');
     const ss = String(s % 60).padStart(2, '0');
     if (clockEl) clockEl.textContent = `${mm}:${ss}`;
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.updateMatchScoreboard === 'function') {
+      Stadium3DViewer.updateMatchScoreboard({ clockText: `${mm}'` });
+    }
   };
   let goalBannerTimer = null;
   const showSimGoalBanner = (side) => {
@@ -15918,6 +15934,13 @@ function playSimPitchMatchOn3d(options = {}) {
     if (typeof matchLiveState !== 'undefined' && matchLiveState) {
       matchLiveState.liveHomeScore = simResult.homeGoals != null ? simResult.homeGoals : 0;
       matchLiveState.liveAwayScore = simResult.awayGoals != null ? simResult.awayGoals : 0;
+    }
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.updateMatchScoreboard === 'function') {
+      Stadium3DViewer.updateMatchScoreboard({
+        homeScore: simResult.homeGoals != null ? simResult.homeGoals : 0,
+        awayScore: simResult.awayGoals != null ? simResult.awayGoals : 0,
+        clockText: "90'"
+      });
     }
     const mdEnd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.matchData : null;
     if (mdEnd && mdEnd.isExtraTime && typeof startExtraTimeFirstHalf === 'function') {
@@ -16196,6 +16219,9 @@ function playSimPitchMatchOn3d(options = {}) {
         }
         if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
         if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
+        if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.updateMatchScoreboard === 'function') {
+          Stadium3DViewer.updateMatchScoreboard({ homeScore: hG, awayScore: aG });
+        }
         if (hG + aG > lastGoalCount) {
           emitSimCommentaryUpTo((curFrame.t || 0) + 0.05);
           if (typeof updateMatchMomentumBar === 'function') {

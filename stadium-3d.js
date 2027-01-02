@@ -64,6 +64,7 @@ const Stadium3DViewer = (() => {
   let match3d = null;
   let trophyLiftRig = null;
   let matchRoofCutawayState = null;
+  let activeScoreboardState = null;
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
@@ -12317,15 +12318,12 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
-  function createLedScoreboardTexture(THREE, clubName, primaryHex, secondaryHex, isMatchMode, extraOpts = null) {
-    if (typeof document === 'undefined') return null;
-    const W = 256;
-    const H = 128;
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+  function redrawLedScoreboardCanvas(st) {
+    if (!st || !st.ctx || !st.canvas) return;
+    const ctx = st.ctx;
+    const W = st.canvas.width;
+    const H = st.canvas.height;
+    const isMatchMode = Boolean(st.isMatchMode);
 
     // 漆黒LEDドットマトリクス地＋周囲のダークフレーム
     ctx.fillStyle = '#05080d';
@@ -12335,27 +12333,26 @@ const Stadium3DViewer = (() => {
     ctx.strokeRect(2, 2, W - 4, H - 4);
 
     // 上部アクセント帯（チームカラー＋明るい視認ライン）
-    ctx.fillStyle = primaryHex || '#2ecc71';
+    ctx.fillStyle = st.primaryHex || '#2ecc71';
     ctx.fillRect(6, 6, W - 12, 8);
-    ctx.fillStyle = secondaryHex || '#f39c12';
+    ctx.fillStyle = st.secondaryHex || '#f39c12';
     ctx.fillRect(6, H - 12, W - 12, 6);
 
-    // 上部ステータス（鮮やかな発光黄色テキスト）
+    // 上部ステータス（鮮やかな発光黄色テキスト：試合中は経過時間を同期表示）
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '900 16px "Barlow Condensed", "Roboto Mono", monospace';
     ctx.fillStyle = '#fde047';
-    ctx.fillText(isMatchMode ? 'MATCHDAY  LIVE' : 'STADIUM  ARENA', W * 0.5, 29);
+    const topLabel = isMatchMode
+      ? (st.clockText ? `LIVE  ${st.clockText}` : 'MATCHDAY  LIVE')
+      : 'STADIUM  ARENA';
+    ctx.fillText(topLabel, W * 0.5, 29);
 
     // メインスコア／クロック行（白＋黄LEDドット風くっきりコントラスト）
-    const homeRaw = (extraOpts && extraOpts.homeShortCode) || clubName || 'HOME';
-    const awayRaw = (extraOpts && extraOpts.awayShortCode) || (isMatchMode ? 'AWAY' : 'CLUB');
-    const cleanHome = String(homeRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || 'HOME';
-    const cleanAway = String(awayRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || (isMatchMode ? 'AWAY' : 'CLUB');
     ctx.font = '900 32px "Barlow Condensed", "Roboto Mono", monospace';
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(cleanHome, W * 0.20, 68, 82);
-    ctx.fillText(cleanAway, W * 0.80, 68, 82);
+    ctx.fillText(st.cleanHome, W * 0.20, 68, 82);
+    ctx.fillText(st.cleanAway, W * 0.80, 68, 82);
 
     // 中央スコアボックス（発光イエロー）
     ctx.fillStyle = '#111827';
@@ -12365,7 +12362,10 @@ const Stadium3DViewer = (() => {
     ctx.strokeRect(W * 0.37, 46, W * 0.26, 42);
     ctx.font = '900 30px "Barlow Condensed", "Roboto Mono", monospace';
     ctx.fillStyle = '#fde047';
-    ctx.fillText(isMatchMode ? '0 - 0' : '90:00', W * 0.5, 68);
+    const scoreStr = isMatchMode
+      ? `${st.homeScore} - ${st.awayScore}`
+      : '90:00';
+    ctx.fillText(scoreStr, W * 0.5, 68);
 
     // 下部インフォライン（白テキスト）
     ctx.font = '700 14px "Barlow Condensed", "Roboto Mono", monospace';
@@ -12378,6 +12378,46 @@ const Stadium3DViewer = (() => {
       ctx.fillRect(6, y, W - 12, 1);
     }
 
+    if (st.texture) {
+      st.texture.needsUpdate = true;
+    }
+  }
+
+  function updateMatchScoreboard(payload = {}) {
+    if (!activeScoreboardState || !activeScoreboardState.isMatchMode) return false;
+    const st = activeScoreboardState;
+    const nextH = (typeof payload.homeScore === 'number' && Number.isFinite(payload.homeScore))
+      ? Math.max(0, Math.floor(payload.homeScore))
+      : st.homeScore;
+    const nextA = (typeof payload.awayScore === 'number' && Number.isFinite(payload.awayScore))
+      ? Math.max(0, Math.floor(payload.awayScore))
+      : st.awayScore;
+    const nextClock = (typeof payload.clockText === 'string') ? payload.clockText : st.clockText;
+    if (nextH === st.homeScore && nextA === st.awayScore && nextClock === st.clockText) {
+      return false;
+    }
+    st.homeScore = nextH;
+    st.awayScore = nextA;
+    st.clockText = nextClock;
+    redrawLedScoreboardCanvas(st);
+    return true;
+  }
+
+  function createLedScoreboardTexture(THREE, clubName, primaryHex, secondaryHex, isMatchMode, extraOpts = null) {
+    if (typeof document === 'undefined') return null;
+    const W = 256;
+    const H = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const homeRaw = (extraOpts && extraOpts.homeShortCode) || clubName || 'HOME';
+    const awayRaw = (extraOpts && extraOpts.awayShortCode) || (isMatchMode ? 'AWAY' : 'CLUB');
+    const cleanHome = String(homeRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || 'HOME';
+    const cleanAway = String(awayRaw).replace(/[\s・]+/g, '').slice(0, 4).toUpperCase() || (isMatchMode ? 'AWAY' : 'CLUB');
+
     const tex = new THREE.CanvasTexture(canvas);
     // GLBメッシュのglTF UVは flipY=false が正立、自前PlaneGeometryは flipY=true が正立
     if (extraOpts && typeof extraOpts.flipY === 'boolean') {
@@ -12388,7 +12428,22 @@ const Stadium3DViewer = (() => {
       tex.encoding = THREE.sRGBEncoding;
     }
     tex.userData = { isDynamicTexture: true };
-    tex.needsUpdate = true;
+
+    const st = {
+      canvas,
+      ctx,
+      texture: tex,
+      cleanHome,
+      cleanAway,
+      primaryHex: primaryHex || '#2ecc71',
+      secondaryHex: secondaryHex || '#f39c12',
+      isMatchMode: Boolean(isMatchMode),
+      homeScore: (extraOpts && typeof extraOpts.homeScore === 'number') ? Math.max(0, Math.floor(extraOpts.homeScore)) : 0,
+      awayScore: (extraOpts && typeof extraOpts.awayScore === 'number') ? Math.max(0, Math.floor(extraOpts.awayScore)) : 0,
+      clockText: (extraOpts && typeof extraOpts.clockText === 'string') ? extraOpts.clockText : ''
+    };
+    redrawLedScoreboardCanvas(st);
+    activeScoreboardState = st;
     return tex;
   }
 
@@ -12818,10 +12873,14 @@ const Stadium3DViewer = (() => {
     }
 
     // 3. LED風スコアボード強化（既存GLB画面は flipY=false で正立、無設置球場の自前Planeは flipY=true で正立）
+    activeScoreboardState = null;
     const useGlbScoreboard = scoreboardScreens.length > 0;
     const sbTex = createLedScoreboardTexture(THREE, opts && opts.clubName, primaryHex, secondaryHex, isMatchMode, {
       homeShortCode: opts && opts.homeShortCode,
       awayShortCode: opts && opts.awayShortCode,
+      homeScore: opts && typeof opts.homeScore === 'number' ? opts.homeScore : 0,
+      awayScore: opts && typeof opts.awayScore === 'number' ? opts.awayScore : 0,
+      clockText: opts && typeof opts.clockText === 'string' ? opts.clockText : '',
       flipY: !useGlbScoreboard
     });
     if (sbTex) {
@@ -14012,6 +14071,7 @@ const Stadium3DViewer = (() => {
     activeGlareSprites = [];
     match3d = null;
     matchRoofCutawayState = null;
+    activeScoreboardState = null;
   }
 
   function mount(stageEl, options = {}) {
@@ -14253,6 +14313,7 @@ const Stadium3DViewer = (() => {
     unmount,
     updateSeatMapState,
     updateMatchState,
+    updateMatchScoreboard,
     applyMatchScriptFrame,
     triggerMatchGoalFx,
     endMatchGoalFocus,
