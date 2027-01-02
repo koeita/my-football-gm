@@ -70347,6 +70347,7 @@ const PUSH_FULLSCREEN_HEADER_SELECTOR = [
 function clearPushFullscreenInlineState(overlay, card) {
   if (overlay) {
     overlay.classList.remove('is-push-dragging', 'is-push-closing', 'is-push-settling');
+    overlay.style.removeProperty('--push-backdrop-alpha');
     overlay.style.backgroundColor = '';
     overlay.style.transition = '';
     if (overlay._pushCloseTimer) {
@@ -70381,6 +70382,10 @@ function performDirectPushFullscreenClose(overlay) {
     closeGlobalClubEditorModal();
     return;
   }
+  if (overlay.id === 'trophy-room-modal' && typeof TrophyRoom !== 'undefined' && TrophyRoom && typeof TrophyRoom.closeTrophyRoomModal === 'function') {
+    TrophyRoom.closeTrophyRoomModal();
+    return;
+  }
   const closeBtn = overlay.querySelector('.btn-modal-close:not(.hidden):not(:disabled)');
   if (closeBtn) {
     closeBtn.click();
@@ -70400,7 +70405,7 @@ function animatePushFullscreenClose(overlay, card) {
   card.style.transition = 'transform 0.19s cubic-bezier(0.22, 1, 0.36, 1)';
   card.style.transform = 'translateX(100%)';
   overlay.style.transition = 'background-color 0.19s ease-out';
-  overlay.style.backgroundColor = 'rgba(20, 23, 27, 0)';
+  overlay.style.setProperty('--push-backdrop-alpha', '0');
   if (overlay._pushCloseTimer) clearTimeout(overlay._pushCloseTimer);
   overlay._pushCloseTimer = setTimeout(() => {
     overlay._pushCloseTimer = null;
@@ -70425,12 +70430,27 @@ function initMobilePushFullscreenGestures() {
   let isDragging = false;
   let ignoreClickUntil = 0;
 
+  function hasHorizontalScrollableAncestor(target, boundaryCard) {
+    let el = target;
+    while (el && el !== boundaryCard && el !== document.body) {
+      if (el.scrollWidth > el.clientWidth + 4) {
+        const st = window.getComputedStyle(el);
+        const ox = st ? st.overflowX : '';
+        if (ox === 'auto' || ox === 'scroll') return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
   function findTopPushOverlay() {
     if (window.innerWidth > 768) return null;
     const appDialog = document.getElementById('app-dialog-modal');
     if (appDialog && !appDialog.classList.contains('hidden')) return null;
     const pickerSheet = document.querySelector('.ui-select-sheet-overlay:not(.hidden)');
     if (pickerSheet) return null;
+    const trophyDetail = document.getElementById('trophy-detail-modal');
+    if (trophyDetail && !trophyDetail.classList.contains('hidden')) return null;
 
     let best = null;
     let bestZ = -1;
@@ -70462,10 +70482,12 @@ function initMobilePushFullscreenGestures() {
     if (!card) return;
 
     const t = e.touches[0];
-    const inLeftEdge = t.clientX <= 42;
-    const inHeader = Boolean(e.target && e.target.closest && e.target.closest(PUSH_FULLSCREEN_HEADER_SELECTOR));
-    if (!inLeftEdge && !inHeader) return;
     if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+
+    const inLeftEdge = t.clientX <= 64;
+    const inHeader = Boolean(e.target && e.target.closest && e.target.closest(PUSH_FULLSCREEN_HEADER_SELECTOR));
+    const inHScroll = !inLeftEdge && !inHeader && hasHorizontalScrollableAncestor(e.target, card);
+    if (inHScroll) return;
 
     activeOverlay = overlay;
     activeCard = card;
@@ -70484,11 +70506,11 @@ function initMobilePushFullscreenGestures() {
     const dy = t.clientY - startY;
 
     if (!isDragging) {
-      if (dx < -8 || Math.abs(dy) > Math.max(14, Math.abs(dx) * 0.85)) {
+      if (dx < -8 || Math.abs(dy) > Math.max(14, Math.abs(dx) * 0.8)) {
         resetTracking();
         return;
       }
-      if (dx > 10 && dx > Math.abs(dy) * 1.25) {
+      if (dx > 12 && dx > Math.abs(dy) * 1.3) {
         isDragging = true;
         activeOverlay.classList.remove('is-push-settling');
         activeOverlay.classList.add('is-push-dragging');
@@ -70503,8 +70525,9 @@ function initMobilePushFullscreenGestures() {
     lastDx = clampedDx;
     const vw = Math.max(window.innerWidth || 375, 1);
     const ratio = Math.min(1, clampedDx / vw);
+    const alpha = Math.max(0, 0.38 * (1 - ratio));
     activeCard.style.transform = `translateX(${clampedDx}px)`;
-    activeOverlay.style.backgroundColor = `rgba(20, 23, 27, ${(1 - ratio * 0.72).toFixed(3)})`;
+    activeOverlay.style.setProperty('--push-backdrop-alpha', alpha.toFixed(3));
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
 
@@ -70522,7 +70545,7 @@ function initMobilePushFullscreenGestures() {
     ignoreClickUntil = Date.now() + 260;
 
     const cardWidth = card.getBoundingClientRect().width || window.innerWidth || 375;
-    const shouldClose = dx >= cardWidth * 0.28 || (dx >= 48 && velocity >= 0.45);
+    const shouldClose = dx >= cardWidth * 0.25 || (dx >= 44 && velocity >= 0.4);
 
     const springBack = () => {
       overlay.classList.remove('is-push-dragging');
@@ -70530,7 +70553,7 @@ function initMobilePushFullscreenGestures() {
       card.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
       card.style.transform = 'translateX(0)';
       overlay.style.transition = 'background-color 0.2s ease';
-      overlay.style.backgroundColor = '';
+      overlay.style.setProperty('--push-backdrop-alpha', '0.38');
       setTimeout(() => {
         clearPushFullscreenInlineState(overlay, card);
       }, 210);
@@ -70564,7 +70587,7 @@ function initMobilePushFullscreenGestures() {
   document.addEventListener('touchend', handleTouchEnd, { passive: true });
   document.addEventListener('touchcancel', handleTouchEnd, { passive: true });
   document.addEventListener('click', (e) => {
-    if (Date.now() < ignoreClickUntil) {
+    if (e.isTrusted && Date.now() < ignoreClickUntil) {
       e.preventDefault();
       e.stopPropagation();
     }

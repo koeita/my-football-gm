@@ -58044,6 +58044,22 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 }
 
 @media (max-width: 768px) {
+  body #global-club-editor-modal.modal-overlay,
+  body #club-identity-modal.modal-overlay,
+  body #player-editor-modal.modal-overlay,
+  body #trophy-room-modal.modal-overlay,
+  body #records-modal-overlay.modal-overlay {
+    background-color: rgba(10, 12, 16, var(--push-backdrop-alpha, 0.38)) !important;
+  }
+
+  body #global-club-editor-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay > .modal-card,
+  body #player-editor-modal.modal-overlay > .modal-card,
+  body #trophy-room-modal.modal-overlay > .modal-card,
+  body #records-modal-overlay.modal-overlay > .modal-card {
+    background-color: #161a1f;
+  }
+
   body #global-club-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
   body #club-identity-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
   body #player-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
