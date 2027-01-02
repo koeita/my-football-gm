@@ -57654,8 +57654,11 @@ button.ui-select-trigger.prestige-statue-select-compact {
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
-  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
+}
+
+.ui-select-sheet-overlay.is-sheet-entering > .ui-select-sheet {
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ui-select-sheet-overlay.is-sheet-dragging > .ui-select-sheet,
@@ -57681,7 +57684,7 @@ button.ui-select-trigger.prestige-statue-select-compact {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
   flex-shrink: 0;
   touch-action: none;
 }
@@ -58165,8 +58168,11 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
-  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-entering > .ui-action-menu-sheet {
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ui-action-menu-sheet-overlay.is-sheet-dragging > .ui-action-menu-sheet,
@@ -58193,8 +58199,9 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   pointer-events: none !important;
 }
 
-.ui-action-menu-sheet-overlay.is-under-child-modal > .ui-action-menu-sheet {
-  animation: none !important;
+/* 一括管理メニューの上から開いた子モーダルは二重暗幕を抑える */
+.modal-overlay.is-over-action-menu {
+  background-color: rgba(10, 12, 16, 0.24) !important;
 }
 
 .ui-action-menu-header {
@@ -58203,14 +58210,14 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
   flex-shrink: 0;
   touch-action: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-select-sheet,
-  .ui-action-menu-sheet,
+  .ui-select-sheet-overlay.is-sheet-entering > .ui-select-sheet,
+  .ui-action-menu-sheet-overlay.is-sheet-entering > .ui-action-menu-sheet,
   .ui-select-sheet-overlay.is-sheet-anim-closing > .ui-select-sheet,
   .ui-action-menu-sheet-overlay.is-sheet-anim-closing > .ui-action-menu-sheet {
     animation: none !important;
@@ -58631,4 +58638,18 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .initial-staff-footer,
 .modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .bulk-renewal-footer {
   background-color: var(--sheet-bg) !important;
+}
+
+/* ボトムシート・モーダルヘッダー直下の横区切り線を撤廃し、統一サーフェスでシームレスに見せる */
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-top-club-bar,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .info-popup-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .commercial-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-identity-modal-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .global-club-editor-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .club-detail-header,
+.modal-overlay:not(#match-event-modal):not(#gm-modal-overlay):not(#intro-modal-overlay) .profile-modal-header,
+.ui-select-sheet-header,
+.ui-action-menu-header {
+  border-bottom: none !important;
 }

@@ -63130,6 +63130,7 @@ function ensureSquadNumberManagerModalDom() {
   document.body.appendChild(overlay);
   const closeFn = () => {
     overlay.classList.add('hidden');
+    overlay.classList.remove('is-over-action-menu');
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
@@ -63286,6 +63287,7 @@ function openSquadNumberManagerModal() {
   };
 
   renderContent();
+  overlay.classList.toggle('is-over-action-menu', Boolean(_returnToRosterBulkMenu));
   overlay.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
@@ -63308,6 +63310,7 @@ function ensureTransferListingManagerModalDom() {
   document.body.appendChild(overlay);
   const closeFn = () => {
     overlay.classList.add('hidden');
+    overlay.classList.remove('is-over-action-menu');
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
@@ -63455,6 +63458,7 @@ function openTransferListingManagerModal() {
   };
 
   renderContent();
+  overlay.classList.toggle('is-over-action-menu', Boolean(_returnToRosterBulkMenu));
   overlay.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
@@ -63477,6 +63481,7 @@ function ensureLoanContractManagerModalDom() {
   document.body.appendChild(overlay);
   const closeFn = () => {
     overlay.classList.add('hidden');
+    overlay.classList.remove('is-over-action-menu');
     if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
       return;
     }
@@ -63650,6 +63655,7 @@ function openLoanContractManagerModal() {
   };
 
   renderContent();
+  overlay.classList.toggle('is-over-action-menu', Boolean(_returnToRosterBulkMenu));
   overlay.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
@@ -64121,9 +64127,9 @@ function initMobileBottomSheetGestures() {
 
   function updateOverlayBackdropForDrag(overlay, dy, cardHeight) {
     if (!overlay) return;
-    const isStacked = overlay.classList.contains('is-modal-stacked-top');
+    const isStacked = overlay.classList.contains('is-modal-stacked-top') || overlay.classList.contains('is-over-action-menu');
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const baseAlpha = isStacked ? 0.32 : (isMobile ? 0.80 : 0.68);
+    const baseAlpha = isStacked ? 0.24 : (isMobile ? 0.80 : 0.68);
     const denom = Math.max(240, cardHeight * 0.78);
     const ratio = Math.max(0, Math.min(1, dy / denom));
     const alpha = Math.max(0, baseAlpha * (1 - ratio));
@@ -66331,7 +66337,10 @@ let _rosterExpiringOnly = false;
 function closeBulkRenewalModal() {
   const modal = document.getElementById('bulk-renewal-modal');
   const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
-  if (modal) modal.classList.add('hidden');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('is-over-action-menu');
+  }
   if (wasOpen && typeof consumeReturnToRosterBulkMenu === 'function' && consumeReturnToRosterBulkMenu()) {
     return;
   }
@@ -66819,6 +66828,7 @@ function openBulkPlayerRenewalModal() {
   };
 
   renderPlayerBulk();
+  modal.classList.toggle('is-over-action-menu', Boolean(_returnToRosterBulkMenu));
   modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
   return true;
@@ -70946,7 +70956,13 @@ const UiSelectPicker = (() => {
     if (activeMode === 'sheet') {
       const titleEl = sheetOverlayEl.querySelector('#ui-select-sheet-title');
       if (titleEl) titleEl.textContent = getSelectTitle(sel);
+      if (sheetOverlayEl._sheetEnterTimer) clearTimeout(sheetOverlayEl._sheetEnterTimer);
+      sheetOverlayEl.classList.add('is-sheet-entering');
       sheetOverlayEl.classList.remove('hidden');
+      sheetOverlayEl._sheetEnterTimer = setTimeout(() => {
+        sheetOverlayEl._sheetEnterTimer = null;
+        if (sheetOverlayEl) sheetOverlayEl.classList.remove('is-sheet-entering');
+      }, 240);
       if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
       const selBtn = host.querySelector('.ui-select-option.is-selected');
       if (selBtn) requestAnimationFrame(() => selBtn.scrollIntoView({ block: 'center' }));
@@ -71264,7 +71280,13 @@ const UiActionMenu = (() => {
       const titleEl = sheetOverlayEl.querySelector('#ui-action-menu-title');
       if (titleEl) titleEl.textContent = options.title || '操作メニュー';
       renderItems(sheetListHostEl, items);
+      if (sheetOverlayEl._sheetEnterTimer) clearTimeout(sheetOverlayEl._sheetEnterTimer);
+      sheetOverlayEl.classList.add('is-sheet-entering');
       sheetOverlayEl.classList.remove('hidden');
+      sheetOverlayEl._sheetEnterTimer = setTimeout(() => {
+        sheetOverlayEl._sheetEnterTimer = null;
+        if (sheetOverlayEl) sheetOverlayEl.classList.remove('is-sheet-entering');
+      }, 240);
       if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
     } else {
       popoverEl.innerHTML = '';
@@ -71280,6 +71302,13 @@ const UiActionMenu = (() => {
   function suspendBehindChild() {
     if (!activeMode) return;
     suspendedBehindChild = true;
+    if (sheetOverlayEl) {
+      if (sheetOverlayEl._sheetEnterTimer) {
+        clearTimeout(sheetOverlayEl._sheetEnterTimer);
+        sheetOverlayEl._sheetEnterTimer = null;
+      }
+      sheetOverlayEl.classList.remove('is-sheet-entering');
+    }
     if (popoverEl && activeMode === 'popover') popoverEl.classList.add('is-under-child-modal');
     if (sheetOverlayEl && activeMode === 'sheet') sheetOverlayEl.classList.add('is-under-child-modal');
   }
@@ -71302,7 +71331,9 @@ const UiActionMenu = (() => {
       refreshItems(freshItems);
     }
     if (popoverEl) popoverEl.classList.remove('is-under-child-modal');
-    if (sheetOverlayEl) sheetOverlayEl.classList.remove('is-under-child-modal');
+    if (sheetOverlayEl) {
+      sheetOverlayEl.classList.remove('is-sheet-entering', 'is-under-child-modal');
+    }
     if (activeMode === 'sheet' && typeof setBodyModalLock === 'function') {
       setBodyModalLock(true);
     }
