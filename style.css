@@ -33766,7 +33766,8 @@ button.hof-record-name {
    ========================================== */
 #squad-number-modal-overlay,
 #listing-manager-modal-overlay,
-#loan-manager-modal-overlay {
+#loan-manager-modal-overlay,
+#bulk-renewal-modal {
   z-index: 33400 !important;
 }
 
@@ -58185,6 +58186,17 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   will-change: transform, opacity;
 }
 
+/* 一括管理などから子モーダルを開いている間、メニュー本体を消さずに背面へ待機させる */
+.ui-action-menu-sheet-overlay.is-under-child-modal,
+.ui-action-menu-popover.is-under-child-modal {
+  z-index: 33000 !important;
+  pointer-events: none !important;
+}
+
+.ui-action-menu-sheet-overlay.is-under-child-modal > .ui-action-menu-sheet {
+  animation: none !important;
+}
+
 .ui-action-menu-header {
   display: flex;
   align-items: center;
@@ -58503,5 +58515,62 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
     min-width: 34px;
     padding: 0 5px;
     font-size: 10.5px;
+  }
+}
+
+/* ==========================================================================
+   モバイル全ボトムシート：旧 max-height 制約解除 ＆ 最下部セーフエリア余白確保
+   ========================================================================== */
+@media (max-width: 768px) {
+  #player-profile-modal .profile-modal-body,
+  #club-detail-modal .club-detail-body,
+  #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body,
+  #negotiation-modal .negotiation-modal-body,
+  #incoming-offer-modal .negotiation-modal-body,
+  #manager-hire-modal .manager-modal-body,
+  #coach-hire-modal .coach-modal-body,
+  #secretary-select-modal .info-popup-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #commercial-setup-modal .commercial-modal-body,
+  #gm-job-market-modal .job-market-body,
+  #monetization-shop-modal .shop-modal-body,
+  #past-match-modal .modal-body,
+  #fixture-preview-modal .modal-body,
+  #skip-report-modal .info-popup-body,
+  #skip-to-date-modal .info-popup-body,
+  #save-slots-modal .save-slots-body,
+  #info-popup-modal .info-popup-body,
+  #bulk-renewal-modal .bulk-renewal-body,
+  #trophy-detail-modal .trophy-detail-modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  /* 固定フッターを持たないスクロール型ボトムシートの最下部余白（ホームインジケータ回避） */
+  #player-profile-modal .profile-modal-body,
+  #club-detail-modal .club-detail-body,
+  #squad-number-modal-overlay .squad-num-modal-body,
+  #listing-manager-modal-overlay .squad-num-modal-body,
+  #loan-manager-modal-overlay .squad-num-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body,
+  #manager-hire-modal .manager-modal-body,
+  #coach-hire-modal .coach-modal-body,
+  #secretary-select-modal .info-popup-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #commercial-setup-modal .commercial-modal-body,
+  #gm-job-market-modal .job-market-body,
+  #monetization-shop-modal .shop-modal-body,
+  #past-match-modal .modal-body,
+  #fixture-preview-modal .modal-body,
+  #skip-report-modal .info-popup-body,
+  #skip-to-date-modal .info-popup-body,
+  #save-slots-modal .save-slots-body,
+  #info-popup-modal .info-popup-body,
+  #trophy-detail-modal .trophy-detail-modal-body {
+    padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 36px) !important;
   }
 }
