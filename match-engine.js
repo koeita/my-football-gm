@@ -10449,26 +10449,6 @@ function presentMatchGoalSequence(ev) {
   const compGoalRaw = Number(ev.compGoalNumber);
   const hasCompGoalNum = Number.isFinite(compGoalRaw) && compGoalRaw >= 1;
   const compGoalNum = hasCompGoalNum ? Math.floor(compGoalRaw) : 0;
-  const goalTypeLabelMap = {
-    penalty: 'PK',
-    pk: 'PK',
-    freeKick: 'FREE KICK',
-    fk: 'FREE KICK',
-    counter: 'COUNTER',
-    crossHeader: 'HEADER',
-    header: 'HEADER',
-    corner: 'CORNER',
-    longShot: 'LONG SHOT',
-    long: 'LONG SHOT',
-    volley: 'VOLLEY',
-    chip: 'CHIP',
-    one_touch: 'ONE TOUCH',
-    cutin: 'CUT-IN',
-    rebound: 'REBOUND',
-    curve: 'CURVE'
-  };
-  const goalTypeTagText = goalTypeLabelMap[ev.goalType] || (ev.curved ? 'CURVE' : '');
-  const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-cutin-tag mono">${goalTypeTagText}</span>` : '';
   const assistName = (ev.assister && ev.assister.name) ? `${ev.assister.squadNumber ? `#${ev.assister.squadNumber} ` : ''}${ev.assister.name}` : '';
 
   const tickerEl = document.getElementById('match-score-goal-ticker');
@@ -10552,7 +10532,6 @@ function presentMatchGoalSequence(ev) {
       <div class="goal-cutin-body">
         <div class="goal-cutin-kicker">
           <span class="goal-cutin-club">${clubLabelHtml}</span>
-          ${goalTypeInlineHtml}
         </div>
         <div class="goal-cutin-scorer">${scorerDisplayHtml}</div>
         ${subRowHtml}
