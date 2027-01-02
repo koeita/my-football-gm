@@ -13057,6 +13057,7 @@ function transitionToMatchSummary(isQuickResult = false) {
   const btnClose = document.getElementById('btn-close-match-modal');
   const summaryBody = document.getElementById('match-summary-body');
 
+  if (typeof setMatch3dLoadingState === 'function') setMatch3dLoadingState(false);
   if (typeof syncMatchPauseButtonUi === 'function') syncMatchPauseButtonUi(false, false);
   if (phasePitch) phasePitch.classList.add('hidden');
   if (phaseSummary) phaseSummary.classList.remove('hidden');
@@ -14041,7 +14042,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
     && Stadium3DViewer
     && typeof Stadium3DViewer.mount === 'function'
     && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings());
-  if (canStart3d && pitchResetEl) {
+  if (canStart3d && pitchResetEl && !(options && options.quickSummary)) {
     setMatch3dLoadingState(true, pitchResetEl);
   }
   appendLiveCommentary(`00'`, `前半キックオフ！ ${homeClub.name} vs ${awayClub.name}`, 'ev-period');

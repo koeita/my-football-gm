@@ -38925,7 +38925,7 @@ body::-webkit-scrollbar,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #1a1d20;
+  background: #161a1f;
   border-radius: var(--radius-modal);
   padding: 0;
 }
@@ -39062,6 +39062,7 @@ body::-webkit-scrollbar,
   overscroll-behavior-x: none;
   overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
+  background: #161a1f;
   padding: 14px 18px 18px;
 }
 
@@ -39458,7 +39459,7 @@ body::-webkit-scrollbar,
   font-weight: 700;
   color: var(--text-muted);
   background: #22272e;
-  box-shadow: none;
+  box-shadow: 0 -2px 0 #161a1f;
   border-bottom: 2px solid #33383e;
   padding: 6px 6px;
 }
@@ -39506,6 +39507,10 @@ body::-webkit-scrollbar,
 .cd-squad-table thead th:nth-child(2) {
   z-index: 6;
   background: #22272e;
+}
+
+.cd-squad-table thead th:nth-child(2) {
+  box-shadow: 0 -2px 0 #161a1f, 4px 0 6px rgba(0, 0, 0, 0.5);
 }
 
 .cd-squad-table tbody tr.cd-squad-row:hover td {
@@ -39583,8 +39588,8 @@ body::-webkit-scrollbar,
   color: var(--text-muted);
   flex-shrink: 0;
   position: relative;
-  z-index: 8;
-  background: #1a1d20;
+  z-index: 10;
+  background: #161a1f;
   box-sizing: border-box;
   touch-action: none;
 }
@@ -56189,7 +56194,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   transition: none;
 }
 
-#match-event-modal.is-3d-loading .match-modal-header,
+#match-event-modal.is-3d-loading:has(#match-phase-pitch:not(.hidden)) .match-modal-header,
 #match-event-modal.is-3d-loading .match-live-scoreboard,
 #match-event-modal.is-3d-loading .match-live-controls,
 #match-event-modal.is-3d-loading .match-momentum-wrap,
@@ -58001,11 +58006,13 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 
 .finance-inner-tab-btn.active,
 .squad-preset-bar .squad-preset-btn.euro-phase-btn.active,
+.cd-squad-preset-bar .squad-preset-btn.euro-phase-btn.active,
 .market-offers-header .btn-offers-toggle.active,
 .btn-view-toggle.active,
 .pstat-mode-btn.active,
 .market-trait-mode-btn.active,
 .tr-scope-btn.active {
+  background: var(--ctrl-bg-hover) !important;
   background-color: var(--ctrl-bg-hover) !important;
   color: var(--accent-green) !important;
   font-weight: 800 !important;
