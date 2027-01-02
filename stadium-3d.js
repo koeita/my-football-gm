@@ -543,6 +543,7 @@ const Stadium3DViewer = (() => {
       cloneLookup.set(srcNode, dstNode);
     });
 
+    const sharedSkeletons = new Map();
     clone.traverse((node) => {
       if (!node.userData) node.userData = {};
       node.userData.isSharedGlbAsset = true;
@@ -550,13 +551,18 @@ const Stadium3DViewer = (() => {
       const srcMesh = sourceLookup.get(node);
       if (!srcMesh || !srcMesh.skeleton) return;
       const srcBones = srcMesh.skeleton.bones || [];
-      const dstBones = new Array(srcBones.length);
-      for (let i = 0; i < srcBones.length; i++) {
-        dstBones[i] = cloneLookup.get(srcBones[i]) || srcBones[i];
+      const skelKey = srcBones.map((b) => (b && b.name) || '').join('|');
+      let skel = sharedSkeletons.get(skelKey);
+      if (!skel) {
+        const dstBones = new Array(srcBones.length);
+        for (let i = 0; i < srcBones.length; i++) {
+          dstBones[i] = cloneLookup.get(srcBones[i]) || srcBones[i];
+        }
+        const boneInverses = (srcMesh.skeleton.boneInverses || []).map((m) => m.clone());
+        skel = new THREE.Skeleton(dstBones, boneInverses);
+        sharedSkeletons.set(skelKey, skel);
       }
-      const boneInverses = (srcMesh.skeleton.boneInverses || []).map((m) => m.clone());
-      const newSkel = new THREE.Skeleton(dstBones, boneInverses);
-      node.bind(newSkel, srcMesh.bindMatrix ? srcMesh.bindMatrix.clone() : new THREE.Matrix4());
+      node.bind(skel, srcMesh.bindMatrix ? srcMesh.bindMatrix.clone() : new THREE.Matrix4());
       node.frustumCulled = false;
       node.castShadow = false;
       node.receiveShadow = false;
@@ -580,6 +586,7 @@ const Stadium3DViewer = (() => {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((m) => {
           if (!m) return;
+          if (m.userData && m.userData.isSharedMaterial) return;
           if (m.map && m.map.userData && (m.map.userData.isDynamicLedTexture || m.map.userData.isDynamicTexture) && typeof m.map.dispose === 'function') {
             m.map.dispose();
           }
@@ -1046,7 +1053,7 @@ const Stadium3DViewer = (() => {
   }
 
   // 128x128 CanvasTexture でユーザー設定の全15柄を UV 正面(u=0/1)・背面(u=0.5)中央基準で描画
-  function createKitPatternTexture3d(THREE, kitSpec, baseHex, secHex, accHex) {
+  function createKitPatternTexture3d(THREE, kitSpec, baseHex, secHex, accHex, opts = {}) {
     if (typeof document === 'undefined') return null;
     const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
     if (pattern === 'solid' || pattern === 'sleeve-split') return null;
@@ -1159,6 +1166,8 @@ const Stadium3DViewer = (() => {
     drawCenteredAt(W / 2, isAsymSplit);
 
     const tex = new THREE.CanvasTexture(cv);
+    tex.userData = { isDynamicTexture: true };
+    if (opts && opts.flipY === false) tex.flipY = false;
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
     if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -1173,7 +1182,8 @@ const Stadium3DViewer = (() => {
     const socksHex = parseSafeColor(kitSpec && kitSpec.socksColor, fieldHex);
     const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
     const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
-    const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex);
+    const flipKitY = !(opts && opts.flipKitY === false);
+    const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex, { flipY: flipKitY });
     const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
     const useVc = Boolean(opts && opts.useVertexColors);
     const fabricBump = ensureFabricBumpTexture(THREE);
@@ -1469,7 +1479,30 @@ const Stadium3DViewer = (() => {
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     else if ('encoding' in tex && THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.04 });
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 0.04,
+      roughness: 0.72,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    mat.userData = { isSharedMaterial: true };
+    if (cachedPlayerFaceMatMap.size > 160) {
+      const oldestKey = cachedPlayerFaceMatMap.keys().next().value;
+      if (oldestKey && oldestKey !== key) {
+        const oldMat = cachedPlayerFaceMatMap.get(oldestKey);
+        if (oldMat) {
+          if (oldMat.map && oldMat.map !== cachedPlayerFaceTexture && typeof oldMat.map.dispose === 'function') oldMat.map.dispose();
+          if (typeof oldMat.dispose === 'function') oldMat.dispose();
+        }
+        cachedPlayerFaceMatMap.delete(oldestKey);
+      }
+    }
     cachedPlayerFaceMatMap.set(key, mat);
     if (fh === 'none' && !cachedPlayerFaceTexture) cachedPlayerFaceTexture = tex;
     return mat;
@@ -1682,15 +1715,15 @@ const Stadium3DViewer = (() => {
     const glbArmbandGeo = new THREE.CylinderGeometry(0.0235, 0.0239, 0.0145, 16);
     const glbWristTapeGeo = new THREE.CylinderGeometry(0.0154, 0.0166, 0.0155, 14);
     const backNumGeo = new THREE.PlaneGeometry(0.134, 0.118);
-    // GLB背中曲面フィット背番号メッシュ（左右端をわずかに体側へ巻き込み、斜め視点でも浮きゼロ）
-    const glbBackNumGeo = new THREE.PlaneGeometry(0.110, 0.096, 4, 1);
+    // GLB背中曲面フィット背番号メッシュ（背中楕円に合わせ左右端を強く巻き込み、斜め視点の端浮きを解消）
+    const glbBackNumGeo = new THREE.PlaneGeometry(0.106, 0.092, 6, 2);
     {
       const bp = glbBackNumGeo.attributes && glbBackNumGeo.attributes.position;
       if (bp) {
         for (let vi = 0; vi < bp.count; vi++) {
           const bx = bp.getX(vi);
-          const u = bx / 0.055;
-          bp.setZ(vi, -0.0062 * u * u);
+          const u = bx / 0.053;
+          bp.setZ(vi, -0.0145 * u * u);
         }
         bp.needsUpdate = true;
         glbBackNumGeo.computeVertexNormals();
@@ -1731,15 +1764,98 @@ const Stadium3DViewer = (() => {
     const headbandWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
     const wristTapeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.86, metalness: 0.00 });
     const wristTapeDarkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.84, metalness: 0.02 });
+    [bootMat, soleMat, glbSoleMat, armbandMat, hairTieMat, headbandMat, headbandWhiteMat, wristTapeWhiteMat, wristTapeDarkMat].forEach((m) => {
+      if (m) m.userData = { isSharedMaterial: true };
+    });
 
     return {
       torsoGeo, collarGeo, shortsGeo, thighGeo, kneeJointGeo, shinGeo, sockTrimGeo, ankleJointGeo,
       bootHeelGeo, bootToeGeo, bootSoleGeo,
       shoulderGeo, sleeveGeo, cuffGeo, elbowJointGeo, foreArmGeo, handGeo, gloveGeo,
       neckGeo, headGeo, earGeo, faceGeo, faceMat,
-      hairGeos, headbandGeo, armbandGeo, glbArmbandGeo, glbWristTapeGeo, backNumGeo, glbBackNumGeo, ringGeo, contactTex, contactGeo,
+      hairGeos, _mergedHairCache: {}, headbandGeo, armbandGeo, glbArmbandGeo, glbWristTapeGeo, backNumGeo, glbBackNumGeo, ringGeo, contactTex, contactGeo,
       bootMat, soleMat, glbSoleMat, armbandMat, hairTieMat, headbandMat, headbandWhiteMat, wristTapeWhiteMat, wristTapeDarkMat
     };
+  }
+
+  function mergeStaticHairPieces3d(THREE, pieces) {
+    if (!Array.isArray(pieces) || pieces.length === 0) return null;
+    let totalVerts = 0;
+    let totalIndices = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      const geo = pieces[i].geo;
+      const pos = geo && geo.attributes && geo.attributes.position;
+      if (!pos) continue;
+      totalVerts += pos.count;
+      totalIndices += geo.index ? geo.index.count : pos.count;
+    }
+    if (totalVerts <= 0) return null;
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const indices = totalVerts > 65535 ? new Uint32Array(totalIndices) : new Uint16Array(totalIndices);
+    const mat4 = new THREE.Matrix4();
+    const normMat3 = new THREE.Matrix3();
+    const tmpPos = new THREE.Vector3();
+    const tmpNorm = new THREE.Vector3();
+    const tmpEuler = new THREE.Euler();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpVec = new THREE.Vector3();
+    const tmpScale = new THREE.Vector3();
+    let vOff = 0;
+    let iOff = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      const geo = p.geo;
+      const posAttr = geo && geo.attributes && geo.attributes.position;
+      if (!posAttr) continue;
+      const normAttr = geo.attributes.normal;
+      const uvAttr = geo.attributes.uv;
+      tmpVec.set(p.x, p.y, p.z);
+      tmpEuler.set(p.rx || 0, p.ry || 0, p.rz || 0);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpScale.set(p.sx || 1, p.sy || 1, p.sz || 1);
+      mat4.compose(tmpVec, tmpQuat, tmpScale);
+      normMat3.getNormalMatrix(mat4);
+      const count = posAttr.count;
+      for (let vi = 0; vi < count; vi++) {
+        tmpPos.fromBufferAttribute(posAttr, vi).applyMatrix4(mat4);
+        const o3 = (vOff + vi) * 3;
+        positions[o3] = tmpPos.x;
+        positions[o3 + 1] = tmpPos.y;
+        positions[o3 + 2] = tmpPos.z;
+        if (normAttr) {
+          tmpNorm.fromBufferAttribute(normAttr, vi).applyMatrix3(normMat3).normalize();
+          normals[o3] = tmpNorm.x;
+          normals[o3 + 1] = tmpNorm.y;
+          normals[o3 + 2] = tmpNorm.z;
+        } else {
+          normals[o3 + 1] = 1;
+        }
+        const o2 = (vOff + vi) * 2;
+        if (uvAttr) {
+          uvs[o2] = uvAttr.getX(vi);
+          uvs[o2 + 1] = uvAttr.getY(vi);
+        }
+      }
+      if (geo.index) {
+        const idxArr = geo.index.array;
+        for (let ii = 0; ii < idxArr.length; ii++) {
+          indices[iOff++] = idxArr[ii] + vOff;
+        }
+      } else {
+        for (let vi = 0; vi < count; vi++) {
+          indices[iOff++] = vOff + vi;
+        }
+      }
+      vOff += count;
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    merged.setIndex(new THREE.BufferAttribute(indices, 1));
+    return merged;
   }
 
   function buildPlayerHairStyleGroup(THREE, parts, styleKey, hairMat) {
@@ -1751,115 +1867,135 @@ const Stadium3DViewer = (() => {
       g.visible = false;
       return g;
     }
-    const meshes = [];
-    const addM = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, customMat = null) => {
-      const m = new THREE.Mesh(geo, customMat || hairMat);
-      m.position.set(x, y, z);
-      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
-      if (sx !== 1 || sy !== 1 || sz !== 1) m.scale.set(sx, sy, sz);
-      g.add(m);
-      if (!customMat) meshes.push(m);
-      return m;
-    };
+    const cache = parts._mergedHairCache || (parts._mergedHairCache = {});
+    let cached = cache[st];
+    if (!cached) {
+      const hairPieces = [];
+      const extraPieces = [];
+      const addM = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, customMat = null) => {
+        const entry = { geo, x, y, z, rx, ry, rz, sx, sy, sz, customMat };
+        if (customMat) extraPieces.push(entry);
+        else hairPieces.push(entry);
+      };
 
-    if (st === 'buzz') {
-      addM(hg.capLow, 0, 0.001, 0);
-      addM(hg.backShell, 0, -0.002, -0.001, 0, 0, 0, 0.985, 0.96, 0.985);
-    } else if (st === 'fade') {
-      addM(hg.capHigh, 0, 0.005, 0, 0, 0, 0, 0.98, 1.02, 0.99);
-      addM(hg.puffL, 0, 0.044, 0.005, 0, 0, 0, 1.18, 0.56, 1.24);
-      addM(hg.waveLock, 0, 0.046, 0.030, -0.18, 0, 0, 1.15, 0.65, 0.85);
-    } else if (st === 'spiky') {
-      addM(hg.capFull, 0, 0.002, 0);
-      addM(hg.backShell, 0, -0.004, -0.002);
-      const spikes = [
-        [0, 0.078, 0.018, 0.36, 0, 0, 1.18, 1.38, 1.18],
-        [-0.025, 0.072, 0.012, 0.28, 0, 0.38, 1.08, 1.24, 1.08],
-        [0.025, 0.072, 0.012, 0.28, 0, -0.38, 1.08, 1.24, 1.08],
-        [0, 0.076, -0.016, -0.24, 0, 0, 1.12, 1.26, 1.12],
-        [-0.032, 0.063, -0.012, -0.18, 0, 0.50, 1.02, 1.12, 1.02],
-        [0.032, 0.063, -0.012, -0.18, 0, -0.50, 1.02, 1.12, 1.02],
-        [0, 0.064, 0.046, 0.58, 0, 0, 1.22, 1.12, 1.04]
-      ];
-      for (const s of spikes) addM(hg.spikeCone, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
-    } else if (st === 'perm') {
-      // まとまりのある柔らかパーマ（小玉ブツブツを廃止し、大きめウェーブ束＋一体ベースで構成）
-      addM(hg.capFull, 0, 0.004, 0, 0, 0, 0, 1.03, 1.04, 1.03);
-      addM(hg.backShell, 0, -0.003, -0.002, 0, 0, 0, 1.03, 1.02, 1.03);
-      addM(hg.puffL, 0, 0.046, 0.002, 0, 0, 0, 1.24, 0.68, 1.26);
-      addM(hg.waveLock, -0.024, 0.050, 0.030, 0.14, -0.22, 0.20, 1.02, 0.86, 0.94);
-      addM(hg.waveLock, 0.024, 0.050, 0.030, 0.14, 0.22, -0.20, 1.02, 0.86, 0.94);
-      addM(hg.waveLock, -0.034, 0.044, -0.014, -0.10, 0.15, 0.36, 0.92, 0.82, 1.06);
-      addM(hg.waveLock, 0.034, 0.044, -0.014, -0.10, -0.15, -0.36, 0.92, 0.82, 1.06);
-    } else if (st === 'afro') {
-      // 一体型有機アフロシェル（俯瞰でも一目で個性が映えるボリューム感）
-      addM(hg.afroMain, 0, 0.030, -0.008, 0, 0, 0, 1.10, 1.10, 1.10);
-      addM(hg.puffL, 0, 0.074, -0.004, 0, 0, 0, 1.44, 0.92, 1.36);
-    } else if (st === 'dreads') {
-      addM(hg.capFull, 0, 0.004, 0);
-      const locks = [
-        [-0.054, 0.002, 0.018, 0.08, 0, 0.24], [0.054, 0.002, 0.018, 0.08, 0, -0.24],
-        [-0.060, -0.004, -0.008, -0.06, 0, 0.22], [0.060, -0.004, -0.008, -0.06, 0, -0.22],
-        [-0.046, -0.008, -0.038, -0.20, 0, 0.14], [0.046, -0.008, -0.038, -0.20, 0, -0.14],
-        [-0.022, -0.010, -0.056, -0.26, 0, 0.05], [0.022, -0.010, -0.056, -0.26, 0, -0.05],
-        [0, -0.012, -0.060, -0.28, 0, 0],
-        [-0.022, 0.048, 0.034, 0.45, 0, 0.28], [0.022, 0.048, 0.034, 0.45, 0, -0.28]
-      ];
-      for (const lk of locks) addM(hg.dreadLock, lk[0], lk[1], lk[2], lk[3], lk[4], lk[5]);
-    } else if (st === 'cornrows') {
-      addM(hg.capLow, 0, 0.001, 0);
-      const xs = [-0.034, -0.017, 0, 0.017, 0.034];
-      for (const rx of xs) {
-        const yOff = 0.059 - Math.abs(rx) * 0.28;
-        addM(hg.cornrowRidge, rx, yOff, -0.004, 0.12, 0, 0, 1.0, 1.0, 1.0);
+      if (st === 'buzz') {
+        addM(hg.capLow, 0, 0.001, 0);
+        addM(hg.backShell, 0, -0.002, -0.001, 0, 0, 0, 0.985, 0.96, 0.985);
+      } else if (st === 'fade') {
+        addM(hg.capHigh, 0, 0.005, 0, 0, 0, 0, 0.98, 1.02, 0.99);
+        addM(hg.puffL, 0, 0.044, 0.005, 0, 0, 0, 1.18, 0.56, 1.24);
+        addM(hg.waveLock, 0, 0.046, 0.030, -0.18, 0, 0, 1.15, 0.65, 0.85);
+      } else if (st === 'spiky') {
+        addM(hg.capFull, 0, 0.002, 0);
+        addM(hg.backShell, 0, -0.004, -0.002);
+        const spikes = [
+          [0, 0.078, 0.018, 0.36, 0, 0, 1.18, 1.38, 1.18],
+          [-0.025, 0.072, 0.012, 0.28, 0, 0.38, 1.08, 1.24, 1.08],
+          [0.025, 0.072, 0.012, 0.28, 0, -0.38, 1.08, 1.24, 1.08],
+          [0, 0.076, -0.016, -0.24, 0, 0, 1.12, 1.26, 1.12],
+          [-0.032, 0.063, -0.012, -0.18, 0, 0.50, 1.02, 1.12, 1.02],
+          [0.032, 0.063, -0.012, -0.18, 0, -0.50, 1.02, 1.12, 1.02],
+          [0, 0.064, 0.046, 0.58, 0, 0, 1.22, 1.12, 1.04]
+        ];
+        for (const s of spikes) addM(hg.spikeCone, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
+      } else if (st === 'perm') {
+        addM(hg.capFull, 0, 0.004, 0, 0, 0, 0, 1.03, 1.04, 1.03);
+        addM(hg.backShell, 0, -0.003, -0.002, 0, 0, 0, 1.03, 1.02, 1.03);
+        addM(hg.puffL, 0, 0.046, 0.002, 0, 0, 0, 1.24, 0.68, 1.26);
+        addM(hg.waveLock, -0.024, 0.050, 0.030, 0.14, -0.22, 0.20, 1.02, 0.86, 0.94);
+        addM(hg.waveLock, 0.024, 0.050, 0.030, 0.14, 0.22, -0.20, 1.02, 0.86, 0.94);
+        addM(hg.waveLock, -0.034, 0.044, -0.014, -0.10, 0.15, 0.36, 0.92, 0.82, 1.06);
+        addM(hg.waveLock, 0.034, 0.044, -0.014, -0.10, -0.15, -0.36, 0.92, 0.82, 1.06);
+      } else if (st === 'afro') {
+        addM(hg.afroMain, 0, 0.030, -0.008, 0, 0, 0, 1.10, 1.10, 1.10);
+        addM(hg.puffL, 0, 0.074, -0.004, 0, 0, 0, 1.44, 0.92, 1.36);
+      } else if (st === 'dreads') {
+        addM(hg.capFull, 0, 0.004, 0);
+        const locks = [
+          [-0.054, 0.002, 0.018, 0.08, 0, 0.24], [0.054, 0.002, 0.018, 0.08, 0, -0.24],
+          [-0.060, -0.004, -0.008, -0.06, 0, 0.22], [0.060, -0.004, -0.008, -0.06, 0, -0.22],
+          [-0.046, -0.008, -0.038, -0.20, 0, 0.14], [0.046, -0.008, -0.038, -0.20, 0, -0.14],
+          [-0.022, -0.010, -0.056, -0.26, 0, 0.05], [0.022, -0.010, -0.056, -0.26, 0, -0.05],
+          [0, -0.012, -0.060, -0.28, 0, 0],
+          [-0.022, 0.048, 0.034, 0.45, 0, 0.28], [0.022, 0.048, 0.034, 0.45, 0, -0.28]
+        ];
+        for (const lk of locks) addM(hg.dreadLock, lk[0], lk[1], lk[2], lk[3], lk[4], lk[5]);
+      } else if (st === 'cornrows') {
+        addM(hg.capLow, 0, 0.001, 0);
+        const xs = [-0.034, -0.017, 0, 0.017, 0.034];
+        for (const rx of xs) {
+          const yOff = 0.059 - Math.abs(rx) * 0.28;
+          addM(hg.cornrowRidge, rx, yOff, -0.004, 0.12, 0, 0, 1.0, 1.0, 1.0);
+        }
+        addM(hg.backShell, 0, -0.004, -0.002);
+      } else if (st === 'centerpart') {
+        addM(hg.capFull, 0, 0.003, 0);
+        addM(hg.backShell, 0, -0.005, -0.002);
+        addM(hg.waveLock, -0.028, 0.044, 0.036, 0.14, -0.28, 0.34, 0.96, 0.84, 0.92);
+        addM(hg.waveLock, 0.028, 0.044, 0.036, 0.14, 0.28, -0.34, 0.96, 0.84, 0.92);
+        addM(hg.puffM, -0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
+        addM(hg.puffM, 0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
+      } else if (st === 'sidepart') {
+        addM(hg.capFull, 0, 0.002, 0);
+        addM(hg.backShell, 0, -0.004, -0.002);
+        addM(hg.waveLock, 0.012, 0.050, 0.028, 0.08, 0.20, -0.20, 1.32, 0.78, 1.02);
+        addM(hg.puffM, -0.010, 0.050, -0.006, 0, 0, 0, 1.35, 0.68, 1.20);
+      } else if (st === 'slickback') {
+        addM(hg.capFull, 0, 0.003, -0.002);
+        addM(hg.backShell, 0, -0.004, -0.004);
+        addM(hg.puffL, 0, 0.042, -0.010, -0.18, 0, 0, 1.15, 0.68, 1.38);
+        addM(hg.waveLock, 0, 0.052, 0.020, -0.28, 0, 0, 1.12, 0.62, 1.05);
+      } else if (st === 'long') {
+        addM(hg.capFull, 0, 0.003, 0);
+        addM(hg.longBack, 0, -0.026, -0.006);
+        addM(hg.puffM, -0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
+        addM(hg.puffM, 0, -0.056, -0.054, 0, 0, 0, 1.05, 0.92, 0.82);
+        addM(hg.puffM, 0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
+        addM(hg.sideCurtain, -0.052, -0.008, 0.008, 0, 0, 0.10);
+        addM(hg.sideCurtain, 0.052, -0.008, 0.008, 0, 0, -0.10);
+        addM(hg.waveLock, -0.024, 0.044, 0.036, 0.12, -0.22, 0.24, 0.90, 0.72, 0.85);
+        addM(hg.waveLock, 0.024, 0.044, 0.036, 0.12, 0.22, -0.24, 0.90, 0.72, 0.85);
+      } else if (st === 'mohawk') {
+        addM(hg.capLow, 0, 0.000, 0, 0, 0, 0, 0.985, 0.98, 0.985);
+        const crest = [
+          [0, 0.072, 0.030, 0.28], [0, 0.082, 0.010, 0.08],
+          [0, 0.080, -0.012, -0.12], [0, 0.068, -0.034, -0.35],
+          [0, 0.048, -0.054, -0.62]
+        ];
+        for (const cr of crest) addM(hg.mohawkPuff, cr[0], cr[1], cr[2], cr[3], 0, 0, 1.15, 1.28, 1.15);
+      } else if (st === 'ponytail') {
+        addM(hg.capFull, 0, 0.002, 0);
+        addM(hg.backShell, 0, -0.004, -0.002);
+        addM(hg.hairTieGeo, 0, 0.014, -0.066, -0.28, 0, 0, 1.12, 1.12, 1.12, parts.hairTieMat);
+        addM(hg.ponytailTail, 0, -0.018, -0.088, 0, 0, 0, 1.22, 1.20, 1.22);
+      } else {
+        addM(hg.capFull, 0, 0.002, 0);
+        addM(hg.backShell, 0, -0.005, -0.002);
+        addM(hg.puffL, 0, 0.042, 0.006, 0, 0, 0, 1.18, 0.60, 1.24);
+        addM(hg.waveLock, 0.006, 0.044, 0.034, 0.10, 0.10, -0.08, 1.18, 0.66, 0.82);
       }
-      addM(hg.backShell, 0, -0.004, -0.002);
-    } else if (st === 'centerpart') {
-      addM(hg.capFull, 0, 0.003, 0);
-      addM(hg.backShell, 0, -0.005, -0.002);
-      addM(hg.waveLock, -0.028, 0.044, 0.036, 0.14, -0.28, 0.34, 0.96, 0.84, 0.92);
-      addM(hg.waveLock, 0.028, 0.044, 0.036, 0.14, 0.28, -0.34, 0.96, 0.84, 0.92);
-      addM(hg.puffM, -0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
-      addM(hg.puffM, 0.036, 0.044, -0.004, 0, 0, 0, 0.85, 0.78, 1.12);
-    } else if (st === 'sidepart') {
-      addM(hg.capFull, 0, 0.002, 0);
-      addM(hg.backShell, 0, -0.004, -0.002);
-      addM(hg.waveLock, 0.012, 0.050, 0.028, 0.08, 0.20, -0.20, 1.32, 0.78, 1.02);
-      addM(hg.puffM, -0.010, 0.050, -0.006, 0, 0, 0, 1.35, 0.68, 1.20);
-    } else if (st === 'slickback') {
-      addM(hg.capFull, 0, 0.003, -0.002);
-      addM(hg.backShell, 0, -0.004, -0.004);
-      addM(hg.puffL, 0, 0.042, -0.010, -0.18, 0, 0, 1.15, 0.68, 1.38);
-      addM(hg.waveLock, 0, 0.052, 0.020, -0.28, 0, 0, 1.12, 0.62, 1.05);
-    } else if (st === 'long') {
-      addM(hg.capFull, 0, 0.003, 0);
-      addM(hg.longBack, 0, -0.026, -0.006);
-      addM(hg.puffM, -0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
-      addM(hg.puffM, 0, -0.056, -0.054, 0, 0, 0, 1.05, 0.92, 0.82);
-      addM(hg.puffM, 0.034, -0.052, -0.046, 0, 0, 0, 0.92, 0.88, 0.82);
-      addM(hg.sideCurtain, -0.052, -0.008, 0.008, 0, 0, 0.10);
-      addM(hg.sideCurtain, 0.052, -0.008, 0.008, 0, 0, -0.10);
-      addM(hg.waveLock, -0.024, 0.044, 0.036, 0.12, -0.22, 0.24, 0.90, 0.72, 0.85);
-      addM(hg.waveLock, 0.024, 0.044, 0.036, 0.12, 0.22, -0.24, 0.90, 0.72, 0.85);
-    } else if (st === 'mohawk') {
-      addM(hg.capLow, 0, 0.000, 0, 0, 0, 0, 0.985, 0.98, 0.985);
-      const crest = [
-        [0, 0.072, 0.030, 0.28], [0, 0.082, 0.010, 0.08],
-        [0, 0.080, -0.012, -0.12], [0, 0.068, -0.034, -0.35],
-        [0, 0.048, -0.054, -0.62]
-      ];
-      for (const cr of crest) addM(hg.mohawkPuff, cr[0], cr[1], cr[2], cr[3], 0, 0, 1.15, 1.28, 1.15);
-    } else if (st === 'ponytail') {
-      addM(hg.capFull, 0, 0.002, 0);
-      addM(hg.backShell, 0, -0.004, -0.002);
-      addM(hg.hairTieGeo, 0, 0.014, -0.066, -0.28, 0, 0, 1.12, 1.12, 1.12, parts.hairTieMat);
-      addM(hg.ponytailTail, 0, -0.018, -0.088, 0, 0, 0, 1.22, 1.20, 1.22);
-    } else {
-      // 'short' (クラシック短髪：丸みのある自然なボリューム＋柔らかな前髪＆襟足)
-      addM(hg.capFull, 0, 0.002, 0);
-      addM(hg.backShell, 0, -0.005, -0.002);
-      addM(hg.puffL, 0, 0.042, 0.006, 0, 0, 0, 1.18, 0.60, 1.24);
-      addM(hg.waveLock, 0.006, 0.044, 0.034, 0.10, 0.10, -0.08, 1.18, 0.66, 0.82);
+      cached = {
+        mergedGeo: mergeStaticHairPieces3d(THREE, hairPieces),
+        extraPieces
+      };
+      cache[st] = cached;
+    }
+
+    const meshes = [];
+    if (cached.mergedGeo) {
+      const hm = new THREE.Mesh(cached.mergedGeo, hairMat);
+      hm.userData.isSharedGlbGeoOnly = true;
+      g.add(hm);
+      meshes.push(hm);
+    }
+    for (let ei = 0; ei < cached.extraPieces.length; ei++) {
+      const ep = cached.extraPieces[ei];
+      const em = new THREE.Mesh(ep.geo, ep.customMat);
+      em.position.set(ep.x, ep.y, ep.z);
+      if (ep.rx || ep.ry || ep.rz) em.rotation.set(ep.rx, ep.ry, ep.rz);
+      if (ep.sx !== 1 || ep.sy !== 1 || ep.sz !== 1) em.scale.set(ep.sx, ep.sy, ep.sz);
+      em.userData.isSharedGlbGeoOnly = true;
+      g.add(em);
     }
     g.userData.hairMeshes = meshes;
     return g;
@@ -1911,10 +2047,17 @@ const Stadium3DViewer = (() => {
     let backNumMesh = null;
     let backNumMat = null;
     if (opts.includeBackNum !== false) {
-      backNumMat = new THREE.MeshBasicMaterial({
+      backNumMat = new THREE.MeshStandardMaterial({
         map: opts.backNumTex || null,
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        alphaTest: 0.08,
+        roughness: 0.78,
+        metalness: 0.0,
+        envMapIntensity: 0.25,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
       });
       backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
       backNumMesh.position.set(0, 0.084, -0.062);
@@ -2276,19 +2419,26 @@ const Stadium3DViewer = (() => {
     let backNumMesh = null;
     let backNumMat = null;
     if (opts.includeBackNum !== false) {
-      backNumMat = new THREE.MeshBasicMaterial({
+      backNumMat = new THREE.MeshStandardMaterial({
         map: opts.backNumTex || null,
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        alphaTest: 0.08,
+        roughness: 0.78,
+        metalness: 0.0,
+        envMapIntensity: 0.25,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
       });
       backNumMesh = new THREE.Mesh(parts.glbBackNumGeo || parts.backNumGeo, backNumMat);
       backNumMesh.rotation.y = Math.PI;
       backNumMesh.visible = Boolean(opts.backNumTex);
       if (bones.Chest) {
-        backNumMesh.position.set(0, 0.011, -0.0472);
+        backNumMesh.position.set(0, 0.011, -0.0452);
         bones.Chest.add(backNumMesh);
       } else {
-        backNumMesh.position.set(0, 0.321, -0.0472);
+        backNumMesh.position.set(0, 0.321, -0.0452);
         bodyRoot.add(backNumMesh);
       }
     }
@@ -2322,12 +2472,12 @@ const Stadium3DViewer = (() => {
 
     // 頭部装飾（顔デカール・ヘッドバンド・全15種髪型）を 3.2頭身GLB頭メッシュと完全同一形状(scale 1.18)で密着装着
     const headDecorGroup = new THREE.Group();
-    headDecorGroup.position.set(0, 0.078, 0);
+    headDecorGroup.position.set(0, 0.0805, 0);
     headDecorGroup.scale.setScalar(1.18);
     if (bones.Head) {
       bones.Head.add(headDecorGroup);
     } else {
-      headDecorGroup.position.set(0, 0.440, 0);
+      headDecorGroup.position.set(0, 0.4425, 0);
       bodyRoot.add(headDecorGroup);
     }
 
@@ -4335,8 +4485,8 @@ const Stadium3DViewer = (() => {
 
     const useGlbRigForMatch = Boolean(playerGlbTemplate && playerGlbTemplate.scene);
     const useGlbVc = Boolean(useGlbRigForMatch && playerGlbTemplate.hasVertexColors);
-    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'), { useVertexColors: useGlbVc });
-    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'), { useVertexColors: useGlbVc });
+    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'), { useVertexColors: useGlbVc, flipKitY: !useGlbRigForMatch });
+    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'), { useVertexColors: useGlbVc, flipKitY: !useGlbRigForMatch });
 
     // 肌色・髪色マテリアルをキャッシュ共有（22人分の重複生成を削減）
     const skinMatCache = new Map();
@@ -4393,21 +4543,22 @@ const Stadium3DViewer = (() => {
       const key = `${txt}_${darkText ? 'd' : 'l'}`;
       if (backNumTexCache.has(key)) return backNumTexCache.get(key);
       const cv = document.createElement('canvas');
-      cv.width = 64;
-      cv.height = 64;
+      cv.width = 128;
+      cv.height = 128;
       const ctx = cv.getContext('2d');
       if (!ctx) return null;
-      ctx.clearRect(0, 0, 64, 64);
+      ctx.clearRect(0, 0, 128, 128);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 44px system-ui, -apple-system, sans-serif';
+      ctx.font = '900 88px system-ui, -apple-system, sans-serif';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 6.8;
+      ctx.lineWidth = 13.6;
       ctx.strokeStyle = darkText ? 'rgba(255,255,255,0.94)' : 'rgba(10,14,20,0.94)';
       ctx.fillStyle = darkText ? '#111827' : '#ffffff';
-      ctx.strokeText(txt, 32, 33);
-      ctx.fillText(txt, 32, 33);
+      ctx.strokeText(txt, 64, 66);
+      ctx.fillText(txt, 64, 66);
       const tex = new THREE.CanvasTexture(cv);
+      tex.userData = { isDynamicTexture: true };
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
       backNumTexCache.set(key, tex);
@@ -4553,7 +4704,9 @@ const Stadium3DViewer = (() => {
           bctx.fill();
         }
         ballTex = new THREE.CanvasTexture(bc);
-        if ('encoding' in ballTex && THREE.sRGBEncoding !== undefined) {
+        if (THREE.SRGBColorSpace) {
+          ballTex.colorSpace = THREE.SRGBColorSpace;
+        } else if ('encoding' in ballTex && THREE.sRGBEncoding !== undefined) {
           ballTex.encoding = THREE.sRGBEncoding;
         }
         ballTex.anisotropy = getSafeMaxAnisotropy();
@@ -4561,14 +4714,14 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 3Dボール＋地面の影（0.76x選手スケールに揃えた0.044半径＆高コントラスト模様でピッチの広さと視認性を両立）
+    // 3Dボール＋ソフトグラデーション接地影（0.84x GLB選手スケールとのバランス・視認性を両立）
     const ballMesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.044, 20, 16),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: ballTex,
         emissive: 0x000000,
-        roughness: 0.52,
+        roughness: 0.42,
         metalness: 0.04
       })
     );
@@ -4576,11 +4729,19 @@ const Stadium3DViewer = (() => {
     ballMesh.position.set(0, bounds.y + 0.044, 0);
     group.add(ballMesh);
 
+    const ballShadowTex = ensureContactShadowTexture(THREE);
     const ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.050, 14),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.54 })
+      ballShadowTex ? new THREE.PlaneGeometry(0.155, 0.155) : new THREE.CircleGeometry(0.050, 14),
+      new THREE.MeshBasicMaterial({
+        color: ballShadowTex ? 0xffffff : 0x000000,
+        map: ballShadowTex || null,
+        transparent: true,
+        opacity: ballShadowTex ? 0.88 : 0.54,
+        depthWrite: false
+      })
     );
     ballShadow.rotation.x = -Math.PI / 2;
+    ballShadow.renderOrder = 3;
     ballShadow.position.set(0, bounds.y + 0.015, 0);
     group.add(ballShadow);
 
@@ -5133,29 +5294,9 @@ const Stadium3DViewer = (() => {
     };
   }
 
-  function pitchPctToWorldAllowOut(pctX, pctY) {
-    if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
-    const b = match3d.bounds;
-    const nx = Number(pctX);
-    const ny = Number(pctY);
-    const fx = Math.max(-4, Math.min(104, Number.isFinite(nx) ? nx : 50)) / 100;
-    const fy = Math.max(-4, Math.min(104, Number.isFinite(ny) ? ny : 50)) / 100;
-    return {
-      x: b.minX + fx * (b.maxX - b.minX),
-      z: b.minZ + fy * (b.maxZ - b.minZ)
-    };
-  }
-
-  function pitchPctToWorldAllowGoal(pctX, pctY, clampToGoalWidth = false) {
-    if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
-    const b = match3d.bounds;
-    const nx = Number(pctX);
-    const ny = Number(pctY);
-    const fx = Number.isFinite(nx) ? nx / 100 : 0.5;
-    const fy = Math.max(-0.05, Math.min(1.05, (Number.isFinite(ny) ? ny : 50) / 100));
+  // 2D物理ゴール半幅 (3.66m / 68m = 0.05382) を3D実測ゴールポスト幅へ連続マッピング（選手・ボール共通でズレゼロ）
+  function mapPitchGoalZoneXZ(b, fx, fy) {
     const rawZ = b.minZ + fy * (b.maxZ - b.minZ);
-    // 2D物理ゴール半幅 (3.66m / 68m = 0.05382) を3D実測ゴールポスト幅へ滑らかに連続マッピング
-    // ポスト直撃・枠内シュート・枠外シュートの軌道すべてを3Dポスト柱と一致させる
     const gHalfPct = 3.66 / 68;
     const mapGoalZ = (netMinZ, netMaxZ, blend) => {
       if (blend <= 0.001 || typeof netMinZ !== 'number' || typeof netMaxZ !== 'number') return rawZ;
@@ -5191,6 +5332,28 @@ const Stadium3DViewer = (() => {
         xOff = blend * (b.leftGoalLineX - b.minX);
       }
     }
+    return { x: b.minX + fx * (b.maxX - b.minX) + xOff, z };
+  }
+
+  function pitchPctToWorldAllowOut(pctX, pctY) {
+    if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
+    const b = match3d.bounds;
+    const nx = Number(pctX);
+    const ny = Number(pctY);
+    const fx = Math.max(-4, Math.min(104, Number.isFinite(nx) ? nx : 50)) / 100;
+    const fy = Math.max(-4, Math.min(104, Number.isFinite(ny) ? ny : 50)) / 100;
+    return mapPitchGoalZoneXZ(b, fx, fy);
+  }
+
+  function pitchPctToWorldAllowGoal(pctX, pctY, clampToGoalWidth = false) {
+    if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
+    const b = match3d.bounds;
+    const nx = Number(pctX);
+    const ny = Number(pctY);
+    const fx = Number.isFinite(nx) ? nx / 100 : 0.5;
+    const fy = Math.max(-0.05, Math.min(1.05, (Number.isFinite(ny) ? ny : 50) / 100));
+    const mapped = mapPitchGoalZoneXZ(b, fx, fy);
+    const z = mapped.z;
     const ballPad = 0.05;
     if (fx > 1.0) {
       const startX = typeof b.rightGoalLineX === 'number' ? b.rightGoalLineX : b.maxX;
@@ -5216,10 +5379,7 @@ const Stadium3DViewer = (() => {
       const outX = startX - Math.min(0.07, -fx) * (b.maxX - b.minX);
       return { x: Math.min(startX - 0.05, outX), z };
     }
-    return {
-      x: b.minX + fx * (b.maxX - b.minX) + xOff,
-      z
-    };
+    return mapped;
   }
 
   /**
@@ -5437,14 +5597,16 @@ const Stadium3DViewer = (() => {
       const bw = pitchPctToWorldAllowGoal(fb.x, fb.y, isGoalBall);
       let bzH = Math.max(0, Number(fb.z) || 0);
       const fxBall = Number.isFinite(Number(fb.x)) ? Number(fb.x) / 100 : 0.5;
-      if (bzH > 0.01 && (fxBall > 0.78 || fxBall < 0.22)) {
+      if (bzH > 0.01 && (fxBall > 0.68 || fxBall < 0.32)) {
         const gMaxY = fxBall > 0.5
-          ? (typeof b.rightNetMaxY === 'number' ? b.rightNetMaxY : 0.68)
-          : (typeof b.leftNetMaxY === 'number' ? b.leftNetMaxY : 0.68);
-        const hBlend = fxBall > 0.5
-          ? Math.max(0, Math.min(1, (fxBall - 0.78) / 0.22))
-          : Math.max(0, Math.min(1, (0.22 - fxBall) / 0.22));
-        const barRatio = Math.max(0.85, Math.min(1.65, gMaxY / 0.4343));
+          ? (typeof b.rightNetMaxY === 'number' ? b.rightNetMaxY : 0.80)
+          : (typeof b.leftNetMaxY === 'number' ? b.leftNetMaxY : 0.80);
+        const rawHB = fxBall > 0.5
+          ? Math.max(0, Math.min(1, (fxBall - 0.68) / 0.32))
+          : Math.max(0, Math.min(1, (0.32 - fxBall) / 0.32));
+        const hBlend = rawHB * rawHB * (3 - 2 * rawHB);
+        // 物理クロスバー 2.44m * 0.245 = 0.5978 を3D実測バー高さへ緩やかに整合（反重力感を抑制）
+        const barRatio = Math.max(0.90, Math.min(1.55, gMaxY / 0.5978));
         bzH = bzH * (1 + (barRatio - 1) * hBlend);
       }
       match3d.scriptBallX = bw.x;
@@ -5970,18 +6132,49 @@ const Stadium3DViewer = (() => {
   function playMatchPkVisual(payload = {}) {
     if (activeMode !== 'match' || !match3d || !window.THREE) return false;
     const b = match3d.bounds;
+    match3d.scriptActive = false;
     match3d.pkActive = true;
+    match3d.pkPendingGoalFx = null;
     userManualOrbit = false;
 
     const kickSide = payload.side === 'away' ? 'away' : 'home';
     const kickerNodes = kickSide === 'home' ? match3d.homeNodes : match3d.awayNodes;
     const gkNodes = kickSide === 'home' ? match3d.awayNodes : match3d.homeNodes;
 
-    // 右側ペナルティエリアを使用（実測ゴールライン・裏ネット基準）
+    // 右側ペナルティエリアを使用（実測ゴールライン・裏ネット・枠幅/高さ基準）
     const goalX = typeof b.rightGoalLineX === 'number' ? b.rightGoalLineX : (b.maxX + 0.05);
     const netBackX = (typeof b.rightNetBackX === 'number' ? b.rightNetBackX : (goalX + 0.65)) - 0.06;
+    const netMinZ = typeof b.rightNetMinZ === 'number' ? b.rightNetMinZ : -1.05;
+    const netMaxZ = typeof b.rightNetMaxZ === 'number' ? b.rightNetMaxZ : 1.05;
+    const netHalfZ = Math.max(0.45, (netMaxZ - netMinZ) * 0.5);
+    const netCenterZ = (netMinZ + netMaxZ) * 0.5;
+    const netMaxY = typeof b.rightNetMaxY === 'number' ? b.rightNetMaxY : 0.78;
     const spotX = b.minX + (b.maxX - b.minX) * 0.865;
-    const spotZ = 0;
+    const spotZ = netCenterZ;
+
+    const playPkGlbClip = (node, clipName, loopOnce = false, speed = 1.0) => {
+      if (!node || !node.isGlbPlayer || !node.mixer || !node.actions) return;
+      const actObj = node.actions[clipName] || node.actions.idle;
+      if (!actObj) return;
+      if (node.curAction && node.curAction !== actObj) {
+        node.curAction.fadeOut(0.08);
+      }
+      actObj.reset();
+      actObj.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
+      actObj.clampWhenFinished = loopOnce;
+      actObj.setEffectiveTimeScale(speed);
+      actObj.setEffectiveWeight(1.0);
+      actObj.fadeIn(0.08);
+      actObj.play();
+      node.curClipName = clipName;
+      node.curAction = actObj;
+      node.mixer.update(0.001);
+    };
+
+    const kick = payload.kick || null;
+    const isAnimatingKick = Boolean(kick && payload.animate);
+    match3d.ballIsGoalShot = Boolean(isAnimatingKick && kick && kick.scored);
+    match3d.pkKickerNode = null;
 
     // キッカー（index 1）をペナルティスポット後方へ、相手GK（index 0）をゴールライン中央へ
     // 他の選手はセンターサークル付近に整列させる
@@ -5991,37 +6184,47 @@ const Stadium3DViewer = (() => {
         n.group.visible = true;
         n.group.rotation.set(0, 0, 0);
         if (isKickerTeam && i === 1) {
-          const kx = spotX - 0.55;
+          const kx = spotX - (isAnimatingKick ? 0.24 : 0.55);
           n.curX = kx; n.curZ = spotZ;
           n.targetX = kx; n.targetZ = spotZ;
+          n.yaw = Math.PI / 2;
           n.group.position.set(kx, b.y, spotZ);
+          if (n.rig) n.rig.rotation.set(0, n.yaw, 0);
           if (n.ring && n.ringMat) {
             n.ringMat.color.setHex(0xf1c40f);
             n.ringMat.opacity = 0.95;
             n.ring.scale.set(1.35, 1.35, 1);
           }
+          match3d.pkKickerNode = n;
+          if (!isAnimatingKick) playPkGlbClip(n, 'idle_offense', false, 0.95);
         } else if (!isKickerTeam && i === 0) {
           const gx = goalX - 0.12;
-          n.curX = gx; n.curZ = 0;
-          n.targetX = gx; n.targetZ = 0;
-          n.group.position.set(gx, b.y, 0);
+          n.curX = gx; n.curZ = netCenterZ;
+          n.targetX = gx; n.targetZ = netCenterZ;
+          n.yaw = -Math.PI / 2;
+          n.group.position.set(gx, b.y, netCenterZ);
+          if (n.rig) n.rig.rotation.set(0, n.yaw, 0);
           if (n.ring && n.ringMat) {
             n.ringMat.color.setHex(0x60a5fa);
             n.ringMat.opacity = 0.85;
             n.ring.scale.set(1.25, 1.25, 1);
           }
           match3d.pkGkNode = n;
+          if (!isAnimatingKick) playPkGlbClip(n, 'gk_ready', false, 1.0);
         } else {
           const idx = isKickerTeam ? i : i + 1;
           const zOff = ((idx % 5) - 2) * 0.48 + (isKickerTeam ? -0.9 : 0.9);
           const xOff = -0.5 - Math.floor(idx / 5) * 0.45;
           n.curX = xOff; n.curZ = zOff;
           n.targetX = xOff; n.targetZ = zOff;
+          n.yaw = Math.PI / 2;
           n.group.position.set(xOff, b.y, zOff);
+          if (n.rig) n.rig.rotation.set(0, n.yaw, 0);
           if (n.ring && n.ringMat) {
             n.ringMat.opacity = 0.22;
             n.ring.scale.set(1, 1, 1);
           }
+          playPkGlbClip(n, 'idle', false, 0.92);
         }
       }
     };
@@ -6029,8 +6232,7 @@ const Stadium3DViewer = (() => {
     placeLineup(kickerNodes, true);
     placeLineup(gkNodes, false);
 
-    const kick = payload.kick || null;
-    if (!kick || !payload.animate) {
+    if (!isAnimatingKick) {
       // 待機状態：スポットにボール静止、GK中央
       match3d.ballFromX = spotX;
       match3d.ballFromZ = spotZ;
@@ -6039,9 +6241,9 @@ const Stadium3DViewer = (() => {
       match3d.ballCurX = spotX;
       match3d.ballCurZ = spotZ;
       match3d.ballArcHeight = 0;
-      match3d.ballTargetYOffset = 0.095;
+      match3d.ballTargetYOffset = 0.044;
       match3d.ballProgress = 1;
-      match3d.ballMesh.position.set(spotX, b.y + 0.046, spotZ);
+      match3d.ballMesh.position.set(spotX, b.y + 0.044, spotZ);
       match3d.ballShadow.position.set(spotX, b.y + 0.015, spotZ);
       match3d.trailOpacity = 0;
       match3d.trailMat.opacity = 0;
@@ -6049,34 +6251,38 @@ const Stadium3DViewer = (() => {
       return true;
     }
 
-    // キック実行：狙いコースとGKダイブ方向を3D空間へマッピング
+    // キック実行：狙いコースとGKダイブ方向を実測ゴール枠へマッピング
     // カメラはキッカー後方(-X側)から+Xのゴールを見るので、キッカーから見て左 = -Z, 右 = +Z
     const aimX = kick.aimX || 'left';
     const aimY = kick.aimY || 'bottom';
     const gkDive = kick.gkDive || (kick.outcome === 'saved' ? aimX : 'center');
 
-    let targetZ = aimX === 'left' ? -0.92 : (aimX === 'right' ? 0.92 : 0);
+    let targetZ = aimX === 'left'
+      ? (netCenterZ - netHalfZ * 0.80)
+      : (aimX === 'right' ? (netCenterZ + netHalfZ * 0.80) : netCenterZ);
     let targetX = netBackX;
-    let targetYOff = aimY === 'top' ? 0.72 : 0.18;
-    let arcH = aimY === 'top' ? 0.34 : 0.14;
+    let targetYOff = aimY === 'top' ? (netMaxY * 0.82) : 0.14;
+    let arcH = aimY === 'top' ? 0.24 : 0.08;
 
     if (kick.outcome === 'saved') {
       targetX = goalX - 0.16;
-      targetZ = aimX === 'left' ? -0.78 : (aimX === 'right' ? 0.78 : 0);
-      targetYOff = aimY === 'top' ? 0.56 : 0.22;
+      targetZ = aimX === 'left'
+        ? (netCenterZ - netHalfZ * 0.72)
+        : (aimX === 'right' ? (netCenterZ + netHalfZ * 0.72) : netCenterZ);
+      targetYOff = aimY === 'top' ? (netMaxY * 0.66) : 0.18;
     } else if (kick.outcome === 'missed') {
       if (kick.missType === 'bar') {
         targetX = goalX;
-        targetYOff = 0.96;
-        arcH = 0.45;
+        targetYOff = netMaxY + 0.04;
+        arcH = 0.28;
       } else if (kick.missType === 'post') {
         targetX = goalX;
-        targetZ = aimX === 'right' ? 1.18 : -1.18;
-        targetYOff = 0.48;
+        targetZ = aimX === 'right' ? (netMaxZ + 0.04) : (netMinZ - 0.04);
+        targetYOff = netMaxY * 0.56;
       } else {
         targetX = goalX + 0.65;
-        targetZ = aimX === 'right' ? 1.65 : -1.65;
-        targetYOff = 0.62;
+        targetZ = aimX === 'right' ? (netMaxZ + 0.52) : (netMinZ - 0.52);
+        targetYOff = netMaxY * 0.72;
       }
     }
 
@@ -6093,15 +6299,36 @@ const Stadium3DViewer = (() => {
     const tCol = kick.scored ? '#2ecc71' : (kick.outcome === 'saved' ? '#f39c12' : '#e74c3c');
     updateMatchTrailRibbon(spotX, spotZ, targetX, targetZ, arcH, targetYOff, 0.11, tCol, 0.90);
 
+    // キッカー＆GKのGLBアクション再生（GKは-X向きなので、キッカー左=-ZがGK右=gk_dive_r、キッカー右=+ZがGK左=gk_dive_l）
+    if (match3d.pkKickerNode) {
+      const kLeft = match3d.pkKickerNode.preferredFoot === 'Left';
+      const kClip = match3d.pkKickerNode.actions && match3d.pkKickerNode.actions[kLeft ? 'kick_power_l' : 'kick_power_r']
+        ? (kLeft ? 'kick_power_l' : 'kick_power_r')
+        : (kLeft ? 'kick_l' : 'kick_r');
+      playPkGlbClip(match3d.pkKickerNode, kClip, true, 1.30);
+    }
+    if (match3d.pkGkNode) {
+      const gkClip = gkDive === 'left'
+        ? 'gk_dive_r'
+        : (gkDive === 'right' ? 'gk_dive_l' : (aimY === 'top' ? 'gk_catch_high' : 'gk_body_block'));
+      playPkGlbClip(match3d.pkGkNode, gkClip, true, 1.25);
+    }
+
     // GKダイビング設定
-    match3d.pkGkStartZ = 0;
-    match3d.pkGkTargetZ = gkDive === 'left' ? -0.82 : (gkDive === 'right' ? 0.82 : 0);
+    match3d.pkGkStartZ = netCenterZ;
+    match3d.pkGkTargetZ = gkDive === 'left'
+      ? (netCenterZ - netHalfZ * 0.64)
+      : (gkDive === 'right' ? (netCenterZ + netHalfZ * 0.64) : netCenterZ);
     match3d.pkGkTargetTilt = gkDive === 'left' ? -1.12 : (gkDive === 'right' ? 1.12 : 0);
     match3d.pkDiveProgress = 0;
 
     if (kick.scored) {
-      match3d.goalFocusUntilTs = performance.now() + 1200;
-      triggerMatchGoalDioramaEffects(targetX, targetZ, kick.side === 'away' ? 'away' : 'home');
+      // ゴールエフェクト＆ネット揺れはボール到達瞬間（ballProgress >= 0.88）に発火させる
+      match3d.pkPendingGoalFx = {
+        x: targetX,
+        z: targetZ,
+        side: kick.side === 'away' ? 'away' : 'home'
+      };
     }
     return true;
   }
@@ -6281,16 +6508,21 @@ const Stadium3DViewer = (() => {
 
           // 3D側アクション完結ロック：0.2秒刻み切替でシュート／ヘディング／ダイブ等の振り抜きが途中打ち切りになるのを防ぐ
           const getActMinLockDur = (a) => {
-            if (a === 'acrobatic_volley' || a === 'volley') return 0.50;
-            if (a === 'power_long' || a === 'long_kick' || a === 'curve_kick' || a === 'pinpoint_cross' || a === 'low_punt') return 0.48;
-            if (a === 'header') return 0.44;
+            if (a === 'acrobatic_volley' || a === 'volley') return 0.56;
+            if (a === 'low_punt') return 0.62;
+            if (a === 'power_long' || a === 'long_kick' || a === 'curve_kick' || a === 'pinpoint_cross') return 0.50;
+            if (a === 'header') return 0.52;
             if (a === 'kick' || a === 'chip' || a === 'through_pass') return 0.38;
-            if (a === 'one_touch' || a === 'trap') return 0.28;
-            if (a === 'slide_tackle') return 0.54;
-            if (a === 'block_lunge') return 0.46;
+            if (a === 'one_touch') return 0.28;
+            if (a === 'trap') return 0.44;
+            if (a === 'slide_tackle') return 0.78;
+            if (a === 'block_lunge') return 0.52;
             if (a === 'intercept_stretch') return 0.38;
-            if (a === 'dive_l' || a === 'dive_r' || a === 'dive' || a === 'jump_save') return 0.58;
-            if (a === 'gk_1v1_spread') return 0.46;
+            if (a === 'dive_l' || a === 'dive_r' || a === 'dive' || a === 'jump_save') return 0.80;
+            if (a === 'gk_1v1_spread') return 0.66;
+            if (a === 'throw') return 0.44;
+            if (a === 'double_touch') return 0.44;
+            if (a === 'scissors') return 0.50;
             return 0;
           };
           if (isGoalCelebration) {
@@ -6332,6 +6564,7 @@ const Stadium3DViewer = (() => {
             if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
               const lrd0 = Math.cos(n.yaw || 0) * (match3d.ballCurX - n.curX) - Math.sin(n.yaw || 0) * (match3d.ballCurZ - n.curZ);
               n._diveLockedDir = Math.abs(lrd0) > 0.04 ? (lrd0 > 0 ? -1 : 1) : (act === 'dive_l' ? 1 : -1);
+              n._diveGlbLeft = Math.abs(lrd0) > 0.04 ? (lrd0 > 0) : (act === 'dive_l');
               n._diveDir = n._diveLockedDir;
             }
             if (n.preferredFoot === 'Left') {
@@ -6588,7 +6821,52 @@ const Stadium3DViewer = (() => {
             return { sw, knee, ankle, follow: Math.max(0, 1 - drop * 0.88), squash };
           };
 
-          if (act === '__pre_kick__') {
+          if (n.isGlbPlayer) {
+            // GLB選手はプロシージャル四肢ターゲット計算（約800行）をバイパスし、必要な経過タイマー・バンク・最寄りDFのみ軽量更新
+            if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+              n._kickElapsed = 0;
+              n._diveElapsed = (n._diveElapsed || 0) + safeDt;
+              overrideHeadGaze = true;
+            } else if (isSpecialActName(act) && act !== '__pre_kick__' && act !== 'throw_hold') {
+              n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+              if (act === 'header' || act === 'miss_react' || act === 'slide_tackle' || act === 'block_lunge') {
+                overrideHeadGaze = true;
+              }
+            } else {
+              n._kickElapsed = 0;
+              if (n._diveRecoverSec > 0) n._diveRecoverSec = Math.max(0, n._diveRecoverSec - safeDt);
+              if (isConcedingReaction) overrideHeadGaze = true;
+            }
+            if ((n._dribTouchTimer || 0) > 0) n._dribTouchTimer = Math.max(0, n._dribTouchTimer - safeDt);
+            if (showAsHolder && !n.isGk) {
+              const oppNodesH = n.side === 'home' ? match3d.awayNodes : match3d.homeNodes;
+              let nearOppH = null, nearD2H = 999;
+              for (let oi = 0; oi < oppNodesH.length; oi++) {
+                const op = oppNodesH[oi];
+                if (!op || !op.group || !op.group.visible) continue;
+                const d2 = (op.curX - n.curX) * (op.curX - n.curX) + (op.curZ - n.curZ) * (op.curZ - n.curZ);
+                if (d2 < nearD2H) { nearD2H = d2; nearOppH = op; }
+              }
+              const nearDistW = nearOppH ? Math.sqrt(nearD2H) : 99;
+              const nearDistM = nearDistW * worldToMeters;
+              n._nearOppDistM = nearDistM;
+              if (nearOppH && nearDistW > 0.001) {
+                const odx = (nearOppH.curX - n.curX) / nearDistW;
+                const odz = (nearOppH.curZ - n.curZ) / nearDistW;
+                n._nearOppDirX = odx;
+                n._nearOppDirZ = odz;
+                n._nearOppRelLeft = Math.cos(n.yaw || 0) * odx - Math.sin(n.yaw || 0) * odz;
+                n._nearOppRelFwd = Math.sin(n.yaw || 0) * odx + Math.cos(n.yaw || 0) * odz;
+                n._shieldW = Math.max(0, Math.min(1, (2.85 - nearDistM) / 1.45));
+              } else {
+                n._nearOppDirX = 0; n._nearOppDirZ = 0; n._nearOppRelLeft = 0; n._nearOppRelFwd = 0; n._shieldW = 0;
+              }
+            } else if (!n.isGk) {
+              n._nearOppDistM = 99; n._shieldW = 0;
+            }
+            targetRoll = Math.max(-0.24, Math.min(0.24, yawDiff * Math.min(1.0, speedMps / 5.5) * 0.42));
+            if (speedMps > 0.2) n.walkPhase += Math.min(1.0, safeDt * (4.5 + speedMps * 1.4));
+          } else if (act === '__pre_kick__') {
             const pk = n.preKickAct || 'kick';
             const w = Math.min(1, Math.max(0.18, n.preKickAlpha || 0.5));
             const isL = kickIsLeftFoot;
@@ -7480,68 +7758,83 @@ const Stadium3DViewer = (() => {
             }
           }
 
-          // 2次スプリング・ダンパー補間（自然な加減速＋わずかな余韻オーバーシュートでロボット的なカクつきを解消）
-          const inSpecialAct = isSpecialActName(act);
-          let bodyOmega = inSpecialAct ? 22.0 : 15.0;
-          let limbOmega = inSpecialAct ? 28.0 : 21.0;
-          let hopOmega = (act === 'header' || (act === '__pre_kick__' && n.preKickAct === 'header')) ? 30.0 : (inSpecialAct ? 24.0 : 18.0);
-          let springZeta = inSpecialAct ? 0.78 : 0.84;
-          if ((n._actBlendTimer || 0) > 0) {
-            n._actBlendTimer = Math.max(0, n._actBlendTimer - safeDt);
-            if (n._actBlendKind === 'attack') { bodyOmega = 26.0; limbOmega = 32.0; hopOmega = Math.max(hopOmega, 26.0); springZeta = 0.76; }
-            else if (n._actBlendKind === 'release') { bodyOmega = 13.0; limbOmega = 16.0; hopOmega = 15.0; springZeta = 0.90; }
-          }
-          const sv = n._springVel || (n._springVel = {});
-          const subSteps = safeDt > 0.022 ? 2 : 1;
-          const hDt = Math.min(0.020, safeDt / subSteps);
-          const stepSpring = (key, cur, tgt, omega, zeta) => {
-            let x = (typeof cur === 'number' && Number.isFinite(cur)) ? cur : tgt;
-            let v = (typeof sv[key] === 'number' && Number.isFinite(sv[key])) ? sv[key] : 0;
-            const k = omega * omega;
-            const c = 2 * zeta * omega;
-            for (let si = 0; si < subSteps; si++) {
-              const acc = (tgt - x) * k - v * c;
-              v += acc * hDt;
-              x += v * hDt;
+          // 2次スプリング・ダンパー補間（GLB選手はバンクと視線3変数のみ軽量追従、ミニリグは全身バネ物理を実行）
+          let curHopY = 0;
+          let sy = 1.0;
+          let sxz = 1.0;
+          let limbOmega = 21.0;
+          let springZeta = 0.84;
+          let limbEase = 1 - Math.exp(-21.0 * safeDt);
+          let stepSpring = null;
+          if (n.isGlbPlayer) {
+            const glbEase = 1 - Math.exp(-14.0 * safeDt);
+            n.tiltZ = (n.tiltZ || 0) + (targetRoll - (n.tiltZ || 0)) * glbEase;
+            n.headYaw = (n.headYaw || 0) + (targetHeadYaw - (n.headYaw || 0)) * glbEase;
+            n.headPitch = (n.headPitch || 0) + (targetHeadPitch - (n.headPitch || 0)) * glbEase;
+          } else {
+            const inSpecialAct = isSpecialActName(act);
+            let bodyOmega = inSpecialAct ? 22.0 : 15.0;
+            limbOmega = inSpecialAct ? 28.0 : 21.0;
+            let hopOmega = (act === 'header' || (act === '__pre_kick__' && n.preKickAct === 'header')) ? 30.0 : (inSpecialAct ? 24.0 : 18.0);
+            springZeta = inSpecialAct ? 0.78 : 0.84;
+            if ((n._actBlendTimer || 0) > 0) {
+              n._actBlendTimer = Math.max(0, n._actBlendTimer - safeDt);
+              if (n._actBlendKind === 'attack') { bodyOmega = 26.0; limbOmega = 32.0; hopOmega = Math.max(hopOmega, 26.0); springZeta = 0.76; }
+              else if (n._actBlendKind === 'release') { bodyOmega = 13.0; limbOmega = 16.0; hopOmega = 15.0; springZeta = 0.90; }
             }
-            sv[key] = v;
-            return x;
-          };
+            const sv = n._springVel || (n._springVel = {});
+            const subSteps = safeDt > 0.022 ? 2 : 1;
+            const hDt = Math.min(0.020, safeDt / subSteps);
+            stepSpring = (key, cur, tgt, omega, zeta) => {
+              let x = (typeof cur === 'number' && Number.isFinite(cur)) ? cur : tgt;
+              let v = (typeof sv[key] === 'number' && Number.isFinite(sv[key])) ? sv[key] : 0;
+              const k = omega * omega;
+              const c = 2 * zeta * omega;
+              for (let si = 0; si < subSteps; si++) {
+                const acc = (tgt - x) * k - v * c;
+                v += acc * hDt;
+                x += v * hDt;
+              }
+              sv[key] = v;
+              return x;
+            };
 
-          const prevHop = typeof n.curHopY === 'number' ? n.curHopY : 0;
-          n.curHopY = stepSpring('hopY', prevHop, hopY, hopOmega, 0.80);
-          const curHopY = Math.max(-0.115, Math.min(0.38, n.curHopY));
-          const hopVel = sv.hopY || 0;
+            const prevHop = typeof n.curHopY === 'number' ? n.curHopY : 0;
+            n.curHopY = stepSpring('hopY', prevHop, hopY, hopOmega, 0.80);
+            curHopY = Math.max(-0.115, Math.min(0.38, n.curHopY));
+            const hopVel = sv.hopY || 0;
 
-          n.tiltX = stepSpring('tiltX', n.tiltX, targetPitch, bodyOmega, springZeta);
-          n.tiltZ = stepSpring('tiltZ', n.tiltZ, targetRoll, bodyOmega, springZeta);
-          n.pelvisYaw = stepSpring('pelvisYaw', n.pelvisYaw || 0, targetPelvisYaw, bodyOmega, springZeta);
-          n.torsoYaw = stepSpring('torsoYaw', n.torsoYaw || 0, targetTorsoYaw, bodyOmega, springZeta);
-          n.torsoPitch = stepSpring('torsoPitch', n.torsoPitch || 0, targetTorsoPitch, bodyOmega, springZeta);
-          n.torsoRoll = stepSpring('torsoRoll', n.torsoRoll || 0, targetTorsoRoll, bodyOmega, springZeta);
+            n.tiltX = stepSpring('tiltX', n.tiltX, targetPitch, bodyOmega, springZeta);
+            n.tiltZ = stepSpring('tiltZ', n.tiltZ, targetRoll, bodyOmega, springZeta);
+            n.pelvisYaw = stepSpring('pelvisYaw', n.pelvisYaw || 0, targetPelvisYaw, bodyOmega, springZeta);
+            n.torsoYaw = stepSpring('torsoYaw', n.torsoYaw || 0, targetTorsoYaw, bodyOmega, springZeta);
+            n.torsoPitch = stepSpring('torsoPitch', n.torsoPitch || 0, targetTorsoPitch, bodyOmega, springZeta);
+            n.torsoRoll = stepSpring('torsoRoll', n.torsoRoll || 0, targetTorsoRoll, bodyOmega, springZeta);
 
-          // 大きな頭のセカンダリ遅れ揺れ（着地・加減速・振り抜きに柔らかく遅れて追従し生き生き感を演出）
-          const secHeadPitchOff = overrideHeadGaze ? 0 : Math.max(-0.18, Math.min(0.18, -hopVel * 0.14 - (sv.torsoPitch || 0) * 0.035));
-          const secHeadRollOff = Math.max(-0.16, Math.min(0.16, -(sv.tiltZ || 0) * 0.04));
-          n.headYaw = stepSpring('headYaw', n.headYaw || 0, targetHeadYaw, 15.5, 0.78);
-          n.headPitch = stepSpring('headPitch', n.headPitch || 0, targetHeadPitch + secHeadPitchOff, 14.5, 0.72);
-          n.headRoll = stepSpring('headRoll', n.headRoll || 0, targetHeadRoll + secHeadRollOff, 14.0, 0.72);
+            // 大きな頭のセカンダリ遅れ揺れ（着地・加減速・振り抜きに柔らかく遅れて追従し生き生き感を演出）
+            const secHeadPitchOff = overrideHeadGaze ? 0 : Math.max(-0.18, Math.min(0.18, -hopVel * 0.14 - (sv.torsoPitch || 0) * 0.035));
+            const secHeadRollOff = Math.max(-0.16, Math.min(0.16, -(sv.tiltZ || 0) * 0.04));
+            n.headYaw = stepSpring('headYaw', n.headYaw || 0, targetHeadYaw, 15.5, 0.78);
+            n.headPitch = stepSpring('headPitch', n.headPitch || 0, targetHeadPitch + secHeadPitchOff, 14.5, 0.72);
+            n.headRoll = stepSpring('headRoll', n.headRoll || 0, targetHeadRoll + secHeadRollOff, 14.0, 0.72);
 
-          // スクワッシュ＆ストレッチ（着地速度にも連動して一瞬グッと弾む）
-          const landSquash = (prevHop > 0.025 && curHopY <= 0.015 && hopVel < -0.35) ? Math.max(-0.12, hopVel * 0.09) : 0;
-          const clampedSquashTgt = Math.max(0.84, Math.min(1.14, targetSquashY + landSquash));
-          n.curSquashY = stepSpring('squashY', n.curSquashY || 1.0, clampedSquashTgt, 20.0, 0.68);
-          const sy = Math.max(0.84, Math.min(1.15, n.curSquashY));
-          const sxz = 1.0 / Math.sqrt(sy);
+            // スクワッシュ＆ストレッチ（着地速度にも連動して一瞬グッと弾む）
+            const landSquash = (prevHop > 0.025 && curHopY <= 0.015 && hopVel < -0.35) ? Math.max(-0.12, hopVel * 0.09) : 0;
+            const clampedSquashTgt = Math.max(0.84, Math.min(1.14, targetSquashY + landSquash));
+            n.curSquashY = stepSpring('squashY', n.curSquashY || 1.0, clampedSquashTgt, 20.0, 0.68);
+            sy = Math.max(0.84, Math.min(1.15, n.curSquashY));
+            sxz = 1.0 / Math.sqrt(sy);
+            limbEase = 1 - Math.exp(-limbOmega * safeDt);
+          }
 
-          const limbEase = 1 - Math.exp(-limbOmega * safeDt);
+          let glbExtraHopY = 0;
           if (n.isGlbPlayer && n.mixer && n.actions) {
-            // 骨格ボーン付きGLB選手：全43クリップ（40モキャップ＋3足技）を状況・移動方向×体向き・速度で柔軟に出し分け
+            // 骨格ボーン付きGLB選手：全43クリップを自然速度同期・ヒステリシス・位相引継ぎ・__pre_kick__先行タメで制御
             let clipName = 'idle';
             let clipSpeed = 1.0;
             let clipFade = 0.14;
             let loopOnce = false;
-            const isDribNow = Boolean((showAsHolder || act === 'cut_in') && !n.isGk && speedMps > 0.65);
+            const isDribNow = Boolean((showAsHolder || act === 'cut_in') && !n.isGk && speedMps > 0.55);
 
             // 体の正面向き(yaw)と実移動ベクトル(stepX, stepZ)の内積・外積で前／横左／横右／後退を判定
             const bodyYaw = n.yaw || 0;
@@ -7550,6 +7843,8 @@ const Stadium3DViewer = (() => {
             const bodyLeftX = Math.cos(bodyYaw);
             const bodyLeftZ = -Math.sin(bodyYaw);
             const stepLenW = Math.hypot(stepX, stepZ);
+            const actWorldSpd = stepLenW / safeDt;
+            const hScaleGlb = (n.rig && n.rig.scale && n.rig.scale.y > 0.1) ? n.rig.scale.y : 1.0;
             const mvNormX = stepLenW > 1e-4 ? (stepX / stepLenW) : bodyFwdX;
             const mvNormZ = stepLenW > 1e-4 ? (stepZ / stepLenW) : bodyFwdZ;
             const moveDotFwd = mvNormX * bodyFwdX + mvNormZ * bodyFwdZ;
@@ -7558,6 +7853,45 @@ const Stadium3DViewer = (() => {
             const ballCurYNow = (match3d.ballMesh && match3d.ballMesh.position) ? match3d.ballMesh.position.y : (b.y + 0.05);
             const hasClip = (cname) => Boolean(n.actions[cname]);
 
+            // GLB実測ストライド基準の自然ワールド速度テーブル（足滑り・空回りを最小化）
+            const NAT_WORLD_SPD = {
+              walk: 0.282, jog: 0.185, run: 0.295, sprint: 0.506,
+              dribble: 0.180, strafe_l: 0.360, strafe_r: 0.290, backpedal: 0.240,
+              gk_sidestep_l: 0.240, gk_sidestep_r: 0.240
+            };
+            const syncLocoSpeed = (cname, minSp = 0.68, maxSp = 1.65) => {
+              const nat = NAT_WORLD_SPD[cname] || 0.28;
+              return Math.max(minSp, Math.min(maxSp, actWorldSpd / Math.max(0.08, nat * hScaleGlb)));
+            };
+            const resolveKickClip = (kAct) => {
+              if (kAct === 'header') {
+                const useStandH = hasClip('header_stand') && (ballCurYNow < b.y + 0.58) && speedMps < 2.2;
+                return useStandH ? 'header_stand' : 'header';
+              }
+              if (kAct === 'acrobatic_volley') return hasClip('volley_scissor') ? 'volley_scissor' : 'volley';
+              if (kAct === 'volley') return 'volley';
+              if (kAct === 'one_touch' || kAct === 'chip') {
+                const qName = kickIsLeftFoot ? 'kick_quick_l' : 'kick_quick_r';
+                return hasClip(qName) ? qName : (kickIsLeftFoot ? 'pass_l' : 'pass_r');
+              }
+              if (kAct === 'through_pass' || kAct === 'intercept_stretch') return kickIsLeftFoot ? 'pass_l' : 'pass_r';
+              if (kAct === 'low_punt') {
+                const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+                return (n.isGk && hasClip('gk_drop_kick')) ? 'gk_drop_kick' : (hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r'));
+              }
+              if (kAct === 'power_long' || kAct === 'long_kick' || kAct === 'pinpoint_cross') {
+                const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+                return hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r');
+              }
+              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
+              const rName = kickIsLeftFoot ? 'kick_l' : 'kick_r';
+              return (speedMps < 3.4 && hasClip(pName)) ? pName : rName;
+            };
+
+            // 通常移動時の瞬間的な後退・横移動点滅を防ぐ継続タイマー
+            const wantsLatBack = (!isDefJockey && !n.isGk && !isDribNow && speedMps >= 0.55 && speedMps < 3.6 && (moveDotFwd < -0.55 || Math.abs(moveDotLeft) > 0.65));
+            n._latMoveHoldSec = wantsLatBack ? Math.min(0.4, (n._latMoveHoldSec || 0) + safeDt) : 0;
+
             if (match3d.fullTimeHold) {
               const wSideFt = match3d.fullTimeWinnerSide || 'draw';
               clipName = wSideFt === n.side ? 'celebrate' : (wSideFt !== 'draw' ? 'defeat' : 'idle');
@@ -7565,22 +7899,43 @@ const Stadium3DViewer = (() => {
               clipFade = 0.25;
             } else if (isGoalCelebration) {
               if (isPrimaryScorer || isTeammateCelebrate) {
-                clipName = speedMps > 2.6 ? 'sprint' : 'celebrate';
-                clipSpeed = clipName === 'sprint' ? 1.08 : 1.15;
+                const celSpdMps = Math.max(speedMps, celMoveSpeed * worldToMeters);
+                const celStyle = isPrimaryScorer ? getNodeCelStyle(n) : '';
+                if (isPrimaryScorer && celStyle === 'knee_slide' && celElapsedSec >= 0.42 && celElapsedSec < 1.95 && hasClip('slide_tackle')) {
+                  clipName = 'slide_tackle';
+                  clipSpeed = 0.85;
+                  loopOnce = true;
+                } else if (celSpdMps > 3.2) {
+                  clipName = 'sprint';
+                  clipSpeed = Math.max(0.95, Math.min(1.30, celSpdMps / 5.5));
+                } else if (celSpdMps > 1.25) {
+                  clipName = 'run';
+                  clipSpeed = Math.max(0.88, Math.min(1.28, celSpdMps / 3.8));
+                } else {
+                  clipName = 'celebrate';
+                  clipSpeed = 1.15;
+                }
               } else {
                 clipName = 'defeat';
                 clipSpeed = 0.85;
               }
-              clipFade = 0.20;
+              clipFade = 0.16;
+            } else if (act === '__pre_kick__') {
+              // キック前タメ：本キックと同じクリップを先行再生し、ボール離脱瞬間にインパクトへ自然連結させる
+              const pkTarget = n.preKickAct || 'kick';
+              clipName = resolveKickClip(pkTarget);
+              clipSpeed = (pkTarget === 'header' || pkTarget === 'volley' || pkTarget === 'acrobatic_volley') ? 1.10 : 1.05;
+              clipFade = 0.08;
+              loopOnce = true;
             } else if (act === 'throw_hold') {
               clipName = 'throw_hold'; clipSpeed = 0.90; clipFade = 0.12;
             } else if (act === 'throw') {
               clipName = (n.isGk && hasClip('gk_throw')) ? 'gk_throw' : 'throw';
               clipSpeed = n.isGk ? 1.25 : 1.30; clipFade = 0.08; loopOnce = true;
-            } else if (act === 'dive_l') {
-              clipName = 'gk_dive_l'; clipSpeed = 1.18; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'dive_r' || act === 'dive') {
-              clipName = 'gk_dive_r'; clipSpeed = 1.18; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+              const useLeftDive = typeof n._diveGlbLeft === 'boolean' ? n._diveGlbLeft : (act === 'dive_l');
+              clipName = useLeftDive ? 'gk_dive_l' : 'gk_dive_r';
+              clipSpeed = 1.18; clipFade = 0.07; loopOnce = true;
             } else if (act === 'jump_save') {
               clipName = hasClip('gk_catch_high') ? 'gk_catch_high' : 'gk_dive_r';
               clipSpeed = 1.22; clipFade = 0.07; loopOnce = true;
@@ -7593,24 +7948,28 @@ const Stadium3DViewer = (() => {
             } else if (act === 'slide_tackle') {
               clipName = 'slide_tackle'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'header') {
-              const useStandHeader = hasClip('header_stand') && (ballCurYNow < b.y + 0.52) && (((Number(n.number) || i) % 2) === 0);
-              clipName = useStandHeader ? 'header_stand' : 'header';
+              clipName = resolveKickClip('header');
               clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'acrobatic_volley') {
-              clipName = hasClip('volley_scissor') ? 'volley_scissor' : 'volley';
-              clipSpeed = 1.22; clipFade = 0.07; loopOnce = true;
-            } else if (act === 'volley') {
-              clipName = 'volley'; clipSpeed = 1.25; clipFade = 0.07; loopOnce = true;
+            } else if (act === 'acrobatic_volley' || act === 'volley') {
+              clipName = resolveKickClip(act);
+              clipSpeed = act === 'acrobatic_volley' ? 1.22 : 1.25; clipFade = 0.07; loopOnce = true;
             } else if (act === 'double_touch') {
               clipName = 'double_touch'; clipSpeed = 1.08; clipFade = 0.06; loopOnce = true;
             } else if (act === 'scissors' || act === 'feint') {
               clipName = 'scissors'; clipSpeed = 1.24; clipFade = 0.06; loopOnce = true;
             } else if (act === 'trap') {
               if (n.isGk) {
-                clipName = (ballCurYNow < b.y + 0.22 && hasClip('gk_scoop'))
-                  ? 'gk_scoop'
-                  : (hasClip('gk_catch') ? 'gk_catch' : 'trap');
-                clipSpeed = 1.20;
+                // GKは空中球／バウンド球のみ手キャッチ・スクープ、低い足元バックパス等は足トラップ
+                const isAirOrShotBall = (ballCurYNow > b.y + 0.14) || isBallInFlight;
+                if (!isAirOrShotBall) {
+                  clipName = 'trap';
+                  clipSpeed = 1.25;
+                } else {
+                  clipName = (ballCurYNow < b.y + 0.24 && hasClip('gk_scoop'))
+                    ? 'gk_scoop'
+                    : (hasClip('gk_catch') ? 'gk_catch' : 'trap');
+                  clipSpeed = 1.20;
+                }
               } else {
                 clipName = 'trap';
                 clipSpeed = 1.30;
@@ -7618,27 +7977,14 @@ const Stadium3DViewer = (() => {
               clipFade = 0.08; loopOnce = true;
             } else if (act === 'miss_react') {
               clipName = 'defeat'; clipSpeed = 0.95; clipFade = 0.16;
-            } else if (act === 'one_touch' || act === 'chip') {
-              const qName = kickIsLeftFoot ? 'kick_quick_l' : 'kick_quick_r';
-              clipName = hasClip(qName) ? qName : (kickIsLeftFoot ? 'pass_l' : 'pass_r');
-              clipSpeed = 1.25; clipFade = 0.05; loopOnce = true;
-            } else if (act === 'through_pass' || act === 'intercept_stretch') {
-              clipName = kickIsLeftFoot ? 'pass_l' : 'pass_r';
-              clipSpeed = 1.35; clipFade = 0.06; loopOnce = true;
-            } else if (act === 'low_punt') {
-              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
-              clipName = (n.isGk && hasClip('gk_drop_kick')) ? 'gk_drop_kick' : (hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r'));
-              clipSpeed = 1.25; clipFade = 0.06; loopOnce = true;
-            } else if (act === 'power_long' || act === 'long_kick' || act === 'pinpoint_cross') {
-              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
-              clipName = hasClip(pName) ? pName : (kickIsLeftFoot ? 'kick_l' : 'kick_r');
-              clipSpeed = 1.26; clipFade = 0.06; loopOnce = true;
-            } else if (act === 'kick' || act === 'curve_kick') {
-              // 走り込み中ならランニングキック、踏み込み打ちならパワーキックで自然なバリエーションを出し分け
-              const pName = kickIsLeftFoot ? 'kick_power_l' : 'kick_power_r';
-              const rName = kickIsLeftFoot ? 'kick_l' : 'kick_r';
-              clipName = (speedMps < 3.4 && hasClip(pName)) ? pName : rName;
-              clipSpeed = 1.28; clipFade = 0.06; loopOnce = true;
+            } else if (
+              act === 'one_touch' || act === 'chip' || act === 'through_pass' || act === 'intercept_stretch'
+              || act === 'low_punt' || act === 'power_long' || act === 'long_kick' || act === 'pinpoint_cross'
+              || act === 'kick' || act === 'curve_kick'
+            ) {
+              clipName = resolveKickClip(act);
+              clipSpeed = (act === 'through_pass' || act === 'intercept_stretch') ? 1.35 : 1.26;
+              clipFade = 0.06; loopOnce = true;
             } else if (n.isGk && !showAsHolder) {
               // GK移動：ゴールライン上の横スライド／後退／構えを専用モキャップで出し分け
               if (speedMps < 0.38) {
@@ -7646,18 +7992,18 @@ const Stadium3DViewer = (() => {
               } else if (Math.abs(moveDotLeft) > 0.45 && speedMps < 5.6) {
                 const ss = moveDotLeft > 0 ? 'gk_sidestep_l' : 'gk_sidestep_r';
                 clipName = hasClip(ss) ? ss : 'gk_ready';
-                clipSpeed = Math.max(0.75, Math.min(1.55, 0.72 + speedMps * 0.22));
+                clipSpeed = syncLocoSpeed(clipName, 0.75, 1.60);
                 clipFade = 0.12;
               } else if (moveDotFwd < -0.45 && speedMps < 5.2 && hasClip('backpedal')) {
                 clipName = 'backpedal';
-                clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.6));
+                clipSpeed = syncLocoSpeed('backpedal', 0.75, 1.50);
                 clipFade = 0.14;
               } else if (speedMps < 2.2) {
                 clipName = 'gk_ready'; clipSpeed = 1.05; clipFade = 0.16;
               } else if (speedMps < 4.5) {
-                clipName = 'jog'; clipSpeed = Math.max(0.85, Math.min(1.38, speedMps / 3.35)); clipFade = 0.14;
+                clipName = 'jog'; clipSpeed = syncLocoSpeed('jog', 0.85, 1.55); clipFade = 0.14;
               } else {
-                clipName = 'sprint'; clipSpeed = Math.max(0.95, Math.min(1.38, speedMps / 6.5)); clipFade = 0.12;
+                clipName = 'sprint'; clipSpeed = syncLocoSpeed('sprint', 0.92, 1.48); clipFade = 0.12;
               }
             } else if (isDefJockey) {
               // 守備ジョッキー：保持者に正対したまま後退・横スライド・構えを8方向で出し分け
@@ -7665,65 +8011,106 @@ const Stadium3DViewer = (() => {
                 clipName = 'jockey'; clipSpeed = 0.92; clipFade = 0.16;
               } else if (moveDotFwd < -0.45 && hasClip('backpedal')) {
                 clipName = 'backpedal';
-                clipSpeed = Math.max(0.75, Math.min(1.48, speedMps / 2.75));
+                clipSpeed = syncLocoSpeed('backpedal', 0.75, 1.55);
                 clipFade = 0.13;
               } else if (Math.abs(moveDotLeft) > 0.45) {
                 const st = moveDotLeft > 0 ? 'strafe_l' : 'strafe_r';
                 clipName = hasClip(st) ? st : 'jockey';
-                clipSpeed = Math.max(0.75, Math.min(1.52, speedMps / 2.65));
+                clipSpeed = syncLocoSpeed(clipName, 0.75, 1.55);
                 clipFade = 0.13;
               } else if (speedMps > 3.1) {
                 clipName = 'jog';
-                clipSpeed = Math.max(0.84, Math.min(1.38, speedMps / 3.35));
+                clipSpeed = syncLocoSpeed('jog', 0.84, 1.55);
                 clipFade = 0.14;
               } else {
                 clipName = 'jockey';
-                clipSpeed = Math.max(0.80, Math.min(1.40, 0.72 + speedMps * 0.16));
+                clipSpeed = Math.max(0.80, Math.min(1.45, 0.72 + speedMps * 0.18));
                 clipFade = 0.14;
               }
             } else if (isDribNow) {
-              clipName = 'dribble';
-              clipSpeed = Math.max(0.78, Math.min(1.55, 0.68 + speedMps * 0.17));
-              clipFade = 0.12;
-            } else if (speedMps < 0.45) {
-              // 待機：攻撃側や前線選手はオフェンシブ待機で個性出し
-              const useOffIdle = hasClip('idle_offense') && (isAtkTeamNow || ((Number(n.number) || i) % 2 === 1));
-              clipName = useOffIdle ? 'idle_offense' : 'idle';
-              clipSpeed = 0.92; clipFade = 0.20;
-            } else if (speedMps < 3.6 && moveDotFwd < -0.55 && hasClip('backpedal')) {
-              clipName = 'backpedal';
-              clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.75));
-              clipFade = 0.15;
-            } else if (speedMps < 3.6 && Math.abs(moveDotLeft) > 0.65 && hasClip(moveDotLeft > 0 ? 'strafe_l' : 'strafe_r')) {
-              clipName = moveDotLeft > 0 ? 'strafe_l' : 'strafe_r';
-              clipSpeed = Math.max(0.75, Math.min(1.45, speedMps / 2.65));
-              clipFade = 0.15;
-            } else if (speedMps < 2.4) {
-              clipName = 'walk';
-              clipSpeed = Math.max(0.70, Math.min(1.38, speedMps / 1.75));
-              clipFade = 0.16;
-            } else if (speedMps < 4.4) {
-              clipName = 'jog';
-              clipSpeed = Math.max(0.84, Math.min(1.38, speedMps / 3.35));
-              clipFade = 0.14;
-            } else if (speedMps < 6.0) {
-              clipName = 'run';
-              clipSpeed = Math.max(0.90, Math.min(1.32, speedMps / 5.05));
-              clipFade = 0.12;
+              // 高速スプリントドリブル時は run/sprint へ段階移行し、dribbleクリップの氷上滑走を解消
+              const prevC = n.curClipName;
+              const hiSprintDrib = prevC === 'sprint' ? 5.65 : 6.15;
+              const hiRunDrib = prevC === 'run' ? 3.85 : 4.35;
+              if (speedMps >= hiSprintDrib) {
+                clipName = 'sprint';
+                clipSpeed = syncLocoSpeed('sprint', 0.92, 1.52);
+                clipFade = 0.11;
+              } else if (speedMps >= hiRunDrib) {
+                clipName = 'run';
+                clipSpeed = syncLocoSpeed('run', 0.88, 1.58);
+                clipFade = 0.12;
+              } else {
+                clipName = 'dribble';
+                clipSpeed = syncLocoSpeed('dribble', 0.78, 1.62);
+                clipFade = 0.12;
+              }
             } else {
-              clipName = 'sprint';
-              clipSpeed = Math.max(0.96, Math.min(1.38, speedMps / 6.70));
-              clipFade = 0.10;
+              // ヒステリシス付き速度帯遷移（idle <-> walk <-> jog <-> run <-> sprint の境界チャタリングを防止）
+              const prevC = n.curClipName;
+              const idleThresh = (prevC === 'idle' || prevC === 'idle_offense') ? 0.55 : 0.34;
+              const walkMax = prevC === 'walk' ? 2.55 : 2.15;
+              const jogMax = prevC === 'jog' ? 4.55 : 4.10;
+              const runMax = prevC === 'run' ? 6.15 : 5.70;
+              if (speedMps < idleThresh) {
+                const isFwdRole = /^(ST|CF|LW|RW|AM|WG|SS)/i.test(n.role || '');
+                const useOffIdle = hasClip('idle_offense') && (isAtkTeamNow || isFwdRole);
+                clipName = useOffIdle ? 'idle_offense' : 'idle';
+                clipSpeed = 0.92; clipFade = 0.20;
+              } else if (n._latMoveHoldSec >= 0.12 && moveDotFwd < -0.55 && hasClip('backpedal')) {
+                clipName = 'backpedal';
+                clipSpeed = syncLocoSpeed('backpedal', 0.75, 1.52);
+                clipFade = 0.15;
+              } else if (n._latMoveHoldSec >= 0.12 && Math.abs(moveDotLeft) > 0.65 && hasClip(moveDotLeft > 0 ? 'strafe_l' : 'strafe_r')) {
+                clipName = moveDotLeft > 0 ? 'strafe_l' : 'strafe_r';
+                clipSpeed = syncLocoSpeed(clipName, 0.75, 1.52);
+                clipFade = 0.15;
+              } else if (speedMps < walkMax) {
+                clipName = 'walk';
+                clipSpeed = syncLocoSpeed('walk', 0.65, 1.45);
+                clipFade = 0.16;
+              } else if (speedMps < jogMax) {
+                clipName = 'jog';
+                clipSpeed = syncLocoSpeed('jog', 0.85, 1.62);
+                clipFade = 0.14;
+              } else if (speedMps < runMax) {
+                clipName = 'run';
+                clipSpeed = syncLocoSpeed('run', 0.88, 1.58);
+                clipFade = 0.12;
+              } else {
+                clipName = 'sprint';
+                clipSpeed = syncLocoSpeed('sprint', 0.92, 1.52);
+                clipFade = 0.10;
+              }
             }
 
+            const LOCO_SYNC_MAP = {
+              walk: true, jog: true, run: true, sprint: true, dribble: true,
+              strafe_l: true, strafe_r: true, backpedal: true, gk_sidestep_l: true, gk_sidestep_r: true
+            };
             const nextActObj = n.actions[clipName] || n.actions.idle;
             if (nextActObj) {
-              const forceReplayOneShot = loopOnce && act !== n._prevGlbAct;
+              const continueFromPreKick = Boolean(n._prevGlbAct === '__pre_kick__' && n.curClipName === clipName && loopOnce);
+              const forceReplayOneShot = loopOnce && act !== n._prevGlbAct && !continueFromPreKick;
               if (n.curClipName !== clipName || forceReplayOneShot) {
+                let syncNormTime = -1;
+                if (!loopOnce && n.curAction && LOCO_SYNC_MAP[n.curClipName] && LOCO_SYNC_MAP[clipName]) {
+                  const prevClip = n.curAction.getClip && n.curAction.getClip();
+                  if (prevClip && prevClip.duration > 0.05) {
+                    syncNormTime = ((n.curAction.time || 0) / prevClip.duration) % 1;
+                    if (syncNormTime < 0) syncNormTime += 1;
+                  }
+                }
                 if (n.curAction && n.curAction !== nextActObj) {
                   n.curAction.fadeOut(clipFade);
                 }
                 nextActObj.reset();
+                if (syncNormTime >= 0) {
+                  const nextClip = nextActObj.getClip && nextActObj.getClip();
+                  if (nextClip && nextClip.duration > 0.05) {
+                    nextActObj.time = syncNormTime * nextClip.duration;
+                  }
+                }
                 nextActObj.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
                 nextActObj.clampWhenFinished = loopOnce;
                 nextActObj.setEffectiveTimeScale(clipSpeed);
@@ -7739,6 +8126,18 @@ const Stadium3DViewer = (() => {
             n._prevGlbAct = act;
             n.mixer.update(safeDt);
 
+            // 高打点ヘディング／ハイボールジャンプセーブ時の動的ジャンプ補助（頭上の虚空ヘディングを解消）
+            if ((clipName === 'header' || clipName === 'gk_catch_high') && (act === 'header' || act === 'jump_save' || act === '__pre_kick__')) {
+              const bAirH = Math.max(0, Number(match3d.scriptBallHeight) || 0);
+              const wantExtra = Math.max(0, Math.min(0.14, (bAirH - 0.44) * 0.72));
+              if (wantExtra > 0.005) {
+                const jArc = act === '__pre_kick__'
+                  ? Math.sin(Math.min(1, n.preKickAlpha || 0.5) * Math.PI * 0.5)
+                  : Math.sin(Math.min(1, (n._kickElapsed || 0) / 0.54) * Math.PI);
+                glbExtraHopY = wantExtra * jArc;
+              }
+            }
+
             // ルート向き＋急旋回時の自然なバンク（全身ボーンのHips回転と喧嘩しない軽微な傾き）
             const glbBank = (isSpecialActName(act) || isGoalCelebration || match3d.fullTimeHold)
               ? 0
@@ -7748,14 +8147,22 @@ const Stadium3DViewer = (() => {
               n.bodyRoot.rotation.set(0, 0, 0);
               n.bodyRoot.scale.set(1, 1, 1);
             }
-            // アニメーション後の Head ボーンへ穏やかなボール視線追従を加算
-            if (n.bones && n.bones.Head && !overrideHeadGaze && !isCelebrating && !match3d.fullTimeHold) {
+            // アニメーション後の Head ボーンへ穏やかなボール視線追従を加算（ダイブ・タックル中は首ねじれ防止のため抑制）
+            const suppressHeadTrack = overrideHeadGaze || isCelebrating || match3d.fullTimeHold
+              || act === 'dive_l' || act === 'dive_r' || act === 'dive'
+              || act === 'slide_tackle' || act === 'block_lunge' || act === 'volley' || act === 'acrobatic_volley';
+            if (n.bones && n.bones.Head && !suppressHeadTrack) {
               n.bones.Head.rotation.y += Math.max(-0.42, Math.min(0.42, (n.headYaw || 0) * 0.65));
               n.bones.Head.rotation.x += Math.max(-0.22, Math.min(0.18, (n.headPitch || 0) * 0.55));
             }
+            // 飛行機セレブレーション時は走行クリップ中でも両腕を翼のように広げる
+            if (isPrimaryScorer && getNodeCelStyle(n) === 'airplane' && n.bones && n.bones.UpperArm_L && n.bones.UpperArm_R) {
+              n.bones.UpperArm_L.rotation.z += 0.65;
+              n.bones.UpperArm_R.rotation.z -= 0.65;
+            }
             n.curLatOff = 0;
-            n.curHopY = 0;
-            n.group.position.set(n.curX + (n._celOffX || 0), b.y, n.curZ + (n._celOffZ || 0));
+            n.curHopY = glbExtraHopY;
+            n.group.position.set(n.curX + (n._celOffX || 0), b.y + glbExtraHopY, n.curZ + (n._celOffZ || 0));
           } else if (n.rig) {
             n.rig.rotation.set(n.tiltX, n.yaw, n.tiltZ);
             if (n.bodyRoot) {
@@ -7794,27 +8201,53 @@ const Stadium3DViewer = (() => {
             n.group.position.set(n.curX + (n._celOffX || 0), b.y + curHopY, n.curZ + (n._celOffZ || 0));
           }
           const pRigScale = (n.group && n.group.scale && n.group.scale.y > 0.1) ? n.group.scale.y : 1.0;
-          const effHopY = n.isGlbPlayer ? 0 : curHopY;
+          const effHopY = n.isGlbPlayer ? glbExtraHopY : curHopY;
           if (n.ring && n.ring.position) {
             n.ring.position.y = (0.016 - effHopY) / pRigScale;
           }
           if (n.contactShadow) {
-            const absTiltX = Math.abs(n.tiltX || 0), absTiltZ = Math.abs(n.tiltZ || 0);
-            const tiltKey = Math.round((absTiltX + absTiltZ) * 40);
-            if (Math.abs(effHopY - (n._lastHopY || -1)) > 0.0025 || tiltKey !== n._lastShadowTiltKey) {
-              n._lastHopY = effHopY;
-              n._lastShadowTiltKey = tiltKey;
-              n.contactShadow.position.y = (0.010 - effHopY) / pRigScale;
-              const airH = Math.max(0, effHopY);
-              const crouchBoost = effHopY < 0 ? Math.min(0.18, -effHopY * 2.2) : 0;
-              const baseScale = Math.max(0.50, 1.0 - airH * 1.45 + crouchBoost);
-              const stretchX = baseScale * (1.0 + Math.min(0.58, absTiltZ * 0.44));
-              const stretchZ = baseScale * (1.0 + Math.min(0.58, absTiltX * 0.48));
+            if (n.isGlbPlayer && n.bones && n.bones.Hips) {
+              // GLB選手の接地影を Hips ボーンの実変位＋補助ジャンプ高に連動
+              const hp = n.bones.Hips.position;
+              const rSx = (n.rig && n.rig.scale && n.rig.scale.x > 0.1) ? n.rig.scale.x : 1.0;
+              const rSy = (n.rig && n.rig.scale && n.rig.scale.y > 0.1) ? n.rig.scale.y : 1.0;
+              const dxLoc = hp.x || 0;
+              const dyLoc = (hp.y != null ? hp.y : 0.224) - 0.224;
+              const dzLoc = hp.z || 0;
+              const cy = Math.cos(n.yaw || 0), syYaw = Math.sin(n.yaw || 0);
+              const offX = (cy * dxLoc + syYaw * dzLoc) * rSx;
+              const offZ = (-syYaw * dxLoc + cy * dzLoc) * rSx;
+              const hipAir = Math.max(0, dyLoc) * rSy + glbExtraHopY;
+              const hipDrop = Math.max(0, -dyLoc) * rSy;
+              const latSpan = Math.min(0.28, Math.abs(dxLoc) * rSx);
+              n.contactShadow.position.set(offX, (0.010 - glbExtraHopY) / pRigScale, offZ);
+              const baseScale = Math.max(0.48, 1.0 - hipAir * 2.8 + Math.min(0.22, hipDrop * 1.4));
+              const stretchX = baseScale * (1.0 + latSpan * 1.8);
+              const stretchZ = baseScale * (1.0 + Math.min(0.32, hipDrop * 1.8));
               n.contactShadow.scale.set(stretchX, 1, stretchZ);
               if (n.contactShadow.rotation) n.contactShadow.rotation.y = n.yaw || 0;
               if (n.contactShadow.material) {
-                const baseOp = 0.72 - airH * 1.85 + crouchBoost * 0.65 + Math.min(0.12, (absTiltX + absTiltZ) * 0.08);
-                n.contactShadow.material.opacity = Math.max(0.20, Math.min(0.86, baseOp));
+                const baseOp = 0.72 - hipAir * 3.2 + Math.min(0.14, hipDrop * 0.8);
+                n.contactShadow.material.opacity = Math.max(0.18, Math.min(0.86, baseOp));
+              }
+            } else {
+              const absTiltX = Math.abs(n.tiltX || 0), absTiltZ = Math.abs(n.tiltZ || 0);
+              const tiltKey = Math.round((absTiltX + absTiltZ) * 40);
+              if (Math.abs(effHopY - (n._lastHopY || -1)) > 0.0025 || tiltKey !== n._lastShadowTiltKey) {
+                n._lastHopY = effHopY;
+                n._lastShadowTiltKey = tiltKey;
+                n.contactShadow.position.set(0, (0.010 - effHopY) / pRigScale, 0);
+                const airH = Math.max(0, effHopY);
+                const crouchBoost = effHopY < 0 ? Math.min(0.18, -effHopY * 2.2) : 0;
+                const baseScale = Math.max(0.50, 1.0 - airH * 1.45 + crouchBoost);
+                const stretchX = baseScale * (1.0 + Math.min(0.58, absTiltZ * 0.44));
+                const stretchZ = baseScale * (1.0 + Math.min(0.58, absTiltX * 0.48));
+                n.contactShadow.scale.set(stretchX, 1, stretchZ);
+                if (n.contactShadow.rotation) n.contactShadow.rotation.y = n.yaw || 0;
+                if (n.contactShadow.material) {
+                  const baseOp = 0.72 - airH * 1.85 + crouchBoost * 0.65 + Math.min(0.12, (absTiltX + absTiltZ) * 0.08);
+                  n.contactShadow.material.opacity = Math.max(0.20, Math.min(0.86, baseOp));
+                }
               }
             }
           }
@@ -7948,7 +8381,7 @@ const Stadium3DViewer = (() => {
           const baseX = hNode.group.position.x, baseZ = hNode.group.position.z;
           const hAct = (hNode.preKickAct && (hNode.preKickAlpha || 0) > 0.02) ? '__pre_kick__' : (hNode.scriptAct || 'idle');
           const isL = hNode.preferredFoot === 'Left';
-          const ps = 0.76; // 選手スケールと足元ボール距離を完全同期
+          const ps = (hNode.group && hNode.group.scale && hNode.group.scale.y > 0.1) ? hNode.group.scale.y : 0.76; // 選手実スケールと足元ボール距離を完全同期
           const footLat = (isL ? 0.030 : -0.030) * ps; // +X_local=左足, -X_local=右足
 
           const pSpdW0 = Math.hypot(hNode.vx || 0, hNode.vz || 0);
@@ -8033,16 +8466,39 @@ const Stadium3DViewer = (() => {
           if (hAct !== '__pre_kick__') db.preKickSetDone = false;
 
           if (hNode.isGk) {
-            const gbx = baseX + fwdX * (0.115 * ps);
-            const gbz = baseZ + fwdZ * (0.115 * ps);
-            const gPull = 1 - Math.exp(-18.0 * safeDt);
-            db.x += (gbx - db.x) * gPull;
-            db.z += (gbz - db.z) * gPull;
-            db.vx = 0; db.vz = 0;
-            tgtX = db.x; tgtZ = db.z;
-            tgtY = b.y + (hNode.curHopY || 0) + (0.255 * ps);
-            rollVx = 0; rollVz = 0; rollSpin = 0;
-            shadowScale = 0.84; shadowOp = 0.42;
+            const gkHandSrc = (Array.isArray(hNode.throwHandAnchors) && hNode.throwHandAnchors.length >= 2) ? hNode.throwHandAnchors : null;
+            if (hNode.isGlbPlayer && gkHandSrc) {
+              // GLB GK保持中（ダイブ・ジャンプキャッチ含む）：両手ボーン中点へ追従し宙浮きを防止
+              hNode.group.updateMatrixWorld(true);
+              const gvL = match3d._tmpHandL || (match3d._tmpHandL = new THREE.Vector3());
+              const gvR = match3d._tmpHandR || (match3d._tmpHandR = new THREE.Vector3());
+              gkHandSrc[0].getWorldPosition(gvL);
+              gkHandSrc[1].getWorldPosition(gvR);
+              const gbx = (gvL.x + gvR.x) * 0.5 + fwdX * (0.025 * ps);
+              const gbz = (gvL.z + gvR.z) * 0.5 + fwdZ * (0.025 * ps);
+              const gby = Math.max(b.y + 0.044, (gvL.y + gvR.y) * 0.5);
+              const gPull = 1 - Math.exp(-22.0 * safeDt);
+              db.x += (gbx - db.x) * gPull;
+              db.z += (gbz - db.z) * gPull;
+              db.vx = 0; db.vz = 0;
+              tgtX = db.x; tgtZ = db.z;
+              tgtY = gby;
+              const gkAirH = Math.max(0, tgtY - (b.y + 0.044));
+              rollVx = 0; rollVz = 0; rollSpin = 0;
+              shadowScale = Math.max(0.55, 1.0 - gkAirH * 0.45);
+              shadowOp = Math.max(0.22, 0.52 - gkAirH * 0.28);
+            } else {
+              const gbx = baseX + fwdX * (0.115 * ps);
+              const gbz = baseZ + fwdZ * (0.115 * ps);
+              const gPull = 1 - Math.exp(-18.0 * safeDt);
+              db.x += (gbx - db.x) * gPull;
+              db.z += (gbz - db.z) * gPull;
+              db.vx = 0; db.vz = 0;
+              tgtX = db.x; tgtZ = db.z;
+              tgtY = b.y + (hNode.curHopY || 0) + (0.255 * ps);
+              rollVx = 0; rollVz = 0; rollSpin = 0;
+              shadowScale = 0.84; shadowOp = 0.42;
+            }
           } else {
             const pSpdW = pSpdW0;
             const hSpdMps = pSpdW * worldToMeters;
@@ -8287,9 +8743,9 @@ const Stadium3DViewer = (() => {
 
             db.x = Math.max(b.minX - 0.35, Math.min(b.maxX + 0.35, db.x));
             db.z = Math.max(b.minZ - 0.35, Math.min(b.maxZ + 0.35, db.z));
-            // 空中トラップ後の自然な重力落下＆小バウンド（gWorld = 9.8 * 0.178 ≒ 1.744）
+            // 空中トラップ後の自然な重力落下＆小バウンド（gWorld = 9.8 * 0.245 ≒ 2.401）
             if ((db.h || 0) > 0.001 || Math.abs(db.vy || 0) > 0.001) {
-              const gWorld = 9.8 * 0.178;
+              const gWorld = 9.8 * 0.245;
               db.vy = (db.vy || 0) - gWorld * safeDt;
               db.h = (db.h || 0) + db.vy * safeDt;
               if (db.h <= 0) {
@@ -8361,30 +8817,93 @@ const Stadium3DViewer = (() => {
         match3d.ballCurZ = visZ;
         match3d.ballMesh.position.set(visX, visY, visZ);
         match3d.ballShadow.position.set(visX, b.y + 0.015, visZ);
-        match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
-        if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = shadowOp;
+        const visAirH = Math.max(0, visY - (b.y + 0.044));
+        const hasSoftBallShadow = Boolean(match3d.ballShadow.material && match3d.ballShadow.material.map);
+        if (hasSoftBallShadow) {
+          // ソフト影：高くなるほどわずかに広がりつつ薄くなる自然なボケ影
+          const softScale = 1.0 + Math.min(0.58, visAirH * 0.48);
+          const softOp = Math.max(0.16, 0.88 - visAirH * 0.46);
+          match3d.ballShadow.scale.set(softScale, softScale, 1);
+          match3d.ballShadow.material.opacity = softOp;
+        } else {
+          match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
+          if (match3d.ballShadow.material) match3d.ballShadow.material.opacity = shadowOp;
+        }
 
+        // ワールド軸クォータニオン回転（オイラー軸破綻の解消・接地転がりと空中スピンの分離・マグヌス回転符号整合）
         const rollSpd = Math.hypot(rollVx, rollVz);
+        const rotAxis = match3d._ballRotAxis || (match3d._ballRotAxis = new THREE.Vector3());
+        const rotQuat = match3d._ballRotQuat || (match3d._ballRotQuat = new THREE.Quaternion());
+        const isGroundRoll = visAirH < 0.032 || useHeldBall;
         if (rollSpd > 0.05) {
-          const dribSpinMul = (match3d._dribBall && (match3d._dribBall.spinBoost || 0) > 0) ? 1.62 : 1.15;
-          match3d.ballMesh.rotation.z -= (rollVx / 0.044) * safeDt * dribSpinMul;
-          match3d.ballMesh.rotation.x += (rollVz / 0.044) * safeDt * dribSpinMul;
+          // 進行方向 (rollVx, 0, rollVz) に対する転がり軸 = up(0,1,0) × dir = (rollVz, 0, -rollVx)
+          rotAxis.set(rollVz / rollSpd, 0, -rollVx / rollSpd);
+          if (isGroundRoll) {
+            const dribSpinMul = (match3d._dribBall && (match3d._dribBall.spinBoost || 0) > 0) ? 1.45 : 1.05;
+            const dAng = (rollSpd / 0.044) * safeDt * dribSpinMul;
+            rotQuat.setFromAxisAngle(rotAxis, dAng);
+            match3d.ballMesh.quaternion.premultiply(rotQuat);
+          } else {
+            // 空中飛行時は接地転がり式を使わず、球速に応じた自然なバックスピン（緩やかな逆回転）
+            const backSpinRate = Math.min(18.0, 3.8 + rollSpd * 2.2);
+            rotQuat.setFromAxisAngle(rotAxis, -backSpinRate * safeDt);
+            match3d.ballMesh.quaternion.premultiply(rotQuat);
+          }
         }
         if (Math.abs(rollSpin) > 0.1) {
-          match3d.ballMesh.rotation.y += rollSpin * safeDt * 14.0;
+          // マグヌス整合：spin > 0 は進行右側へ曲がる（上から見て時計回り＝ワールド -Y 回転）
+          rotAxis.set(0, 1, 0);
+          rotQuat.setFromAxisAngle(rotAxis, -rollSpin * safeDt * 13.5);
+          match3d.ballMesh.quaternion.premultiply(rotQuat);
         }
       }
-    } else if (match3d.pkGkNode && match3d.pkDiveProgress < 1) {
-      match3d.pkDiveProgress = Math.min(1, match3d.pkDiveProgress + dt / 0.34);
-      const dtEase = 1 - Math.pow(1 - match3d.pkDiveProgress, 2.4);
-      const gz = match3d.pkGkStartZ + (match3d.pkGkTargetZ - match3d.pkGkStartZ) * dtEase;
-      const pkHop = Math.sin(dtEase * Math.PI) * 0.16;
-      match3d.pkGkNode.group.position.set(match3d.pkGkNode.curX, b.y + pkHop, gz);
-      match3d.pkGkNode.group.rotation.x = match3d.pkGkTargetTilt * dtEase;
-      if (match3d.pkGkNode.contactShadow) {
-        match3d.pkGkNode.contactShadow.position.y = 0.011 - pkHop;
-        const pks = Math.max(0.58, 1.0 - pkHop * 1.35);
-        match3d.pkGkNode.contactShadow.scale.set(pks, 1, pks * (1 + Math.abs(match3d.pkGkTargetTilt) * dtEase * 0.35));
+    } else {
+      // PK戦モード：全22人のGLBアニメーションを継続更新し、GKダイブを自然再生
+      const pkDt = Math.max(0.008, dt);
+      const tickPkMixers = (nodes) => {
+        if (!Array.isArray(nodes)) return;
+        for (let pi = 0; pi < nodes.length; pi++) {
+          const pn = nodes[pi];
+          if (pn && pn.group && pn.group.visible && pn.isGlbPlayer && pn.mixer) {
+            pn.mixer.update(pkDt);
+            if (pn.contactShadow && pn.bones && pn.bones.Hips) {
+              const pRigS = (pn.group.scale && pn.group.scale.y > 0.1) ? pn.group.scale.y : 1.0;
+              const hp = pn.bones.Hips.position;
+              const rSx = (pn.rig && pn.rig.scale && pn.rig.scale.x > 0.1) ? pn.rig.scale.x : 1.0;
+              const rSy = (pn.rig && pn.rig.scale && pn.rig.scale.y > 0.1) ? pn.rig.scale.y : 1.0;
+              const dxL = hp.x || 0, dyL = (hp.y != null ? hp.y : 0.224) - 0.224, dzL = hp.z || 0;
+              const cy = Math.cos(pn.yaw || 0), sy = Math.sin(pn.yaw || 0);
+              const hipAir = Math.max(0, dyL) * rSy;
+              pn.contactShadow.position.set((cy * dxL + sy * dzL) * rSx, 0.010 / pRigS, (-sy * dxL + cy * dzL) * rSx);
+              const cs = Math.max(0.50, 1.0 - hipAir * 2.6);
+              pn.contactShadow.scale.set(cs * (1 + Math.min(0.45, Math.abs(dxL) * 1.6)), 1, cs);
+              if (pn.contactShadow.material) pn.contactShadow.material.opacity = Math.max(0.20, 0.72 - hipAir * 3.0);
+            }
+          }
+        }
+      };
+      tickPkMixers(match3d.homeNodes);
+      tickPkMixers(match3d.awayNodes);
+
+      if (match3d.pkGkNode && match3d.pkDiveProgress < 1) {
+        match3d.pkDiveProgress = Math.min(1, match3d.pkDiveProgress + dt / 0.34);
+        const dtEase = 1 - Math.pow(1 - match3d.pkDiveProgress, 2.4);
+        const gz = match3d.pkGkStartZ + (match3d.pkGkTargetZ - match3d.pkGkStartZ) * dtEase;
+        if (match3d.pkGkNode.isGlbPlayer) {
+          // GLB選手は gk_dive_l/r の骨格アクションに任せ、水平移動のみ補間（棒倒し回転しない）
+          match3d.pkGkNode.group.position.set(match3d.pkGkNode.curX, b.y, gz);
+          match3d.pkGkNode.group.rotation.x = 0;
+        } else {
+          const pkHop = Math.sin(dtEase * Math.PI) * 0.16;
+          match3d.pkGkNode.group.position.set(match3d.pkGkNode.curX, b.y + pkHop, gz);
+          match3d.pkGkNode.group.rotation.x = match3d.pkGkTargetTilt * dtEase;
+          if (match3d.pkGkNode.contactShadow) {
+            const pRigS = (match3d.pkGkNode.group.scale && match3d.pkGkNode.group.scale.y > 0.1) ? match3d.pkGkNode.group.scale.y : 1.0;
+            match3d.pkGkNode.contactShadow.position.y = (0.011 - pkHop) / pRigS;
+            const pks = Math.max(0.58, 1.0 - pkHop * 1.35);
+            match3d.pkGkNode.contactShadow.scale.set(pks, 1, pks * (1 + Math.abs(match3d.pkGkTargetTilt) * dtEase * 0.35));
+          }
+        }
       }
     }
 
@@ -8396,14 +8915,22 @@ const Stadium3DViewer = (() => {
       match3d.ballProgress = Math.min(1, match3d.ballProgress + dt / Math.max(0.08, match3d.ballDurationSec));
     }
     const t = match3d.ballProgress;
+    if (match3d.pkActive && match3d.pkPendingGoalFx && t >= 0.88) {
+      const fx = match3d.pkPendingGoalFx;
+      match3d.pkPendingGoalFx = null;
+      match3d.goalFocusUntilTs = performance.now() + 1200;
+      triggerMatchGoalDioramaEffects(fx.x, fx.z, fx.side);
+    }
     // ゴールシュートは終盤まで勢いを維持して奥ネットへ鋭く突き刺す
     const easeT = match3d.ballIsGoalShot ? Math.pow(t, 0.90) : (1 - Math.pow(1 - t, 2.2));
     let bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
     let bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
-    const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.095;
-    let baseYOff = 0.095 + (endYOff - 0.095) * easeT;
+    const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.044;
+    let baseYOff = 0.044 + (endYOff - 0.044) * easeT;
     let arcY = Math.sin(t * Math.PI) * (match3d.ballIsGoalShot ? Math.min(match3d.ballArcHeight, 0.38) : match3d.ballArcHeight);
 
+    const rotAxisNs = match3d._ballRotAxis || (match3d._ballRotAxis = new THREE.Vector3());
+    const rotQuatNs = match3d._ballRotQuat || (match3d._ballRotQuat = new THREE.Quaternion());
     if (match3d.ballIsDribble && rawActiveNode && !match3d.pkActive && !isGoalCelebration) {
       const vLen = Math.hypot(rawActiveNode.vx || 0, rawActiveNode.vz || 0);
       const lead = 0.22;
@@ -8411,27 +8938,42 @@ const Stadium3DViewer = (() => {
       const dirZ = vLen > 0.08 ? (rawActiveNode.vz / vLen) : 0;
       bx = rawActiveNode.curX + dirX * lead;
       bz = rawActiveNode.curZ + dirZ * lead;
-      baseYOff = 0.098;
-      arcY = Math.abs(Math.sin((rawActiveNode.walkPhase || 0) * 0.8)) * 0.04;
+      baseYOff = 0.044;
+      arcY = Math.abs(Math.sin((rawActiveNode.walkPhase || 0) * 0.8)) * 0.024;
       if (vLen > 0.08) {
-        match3d.ballMesh.rotation.z -= dirX * Math.min(14, vLen * 3.2) * dt;
-        match3d.ballMesh.rotation.x += dirZ * Math.min(12, vLen * 2.8) * dt;
+        rotAxisNs.set(dirZ, 0, -dirX);
+        rotQuatNs.setFromAxisAngle(rotAxisNs, (vLen / 0.044) * dt);
+        match3d.ballMesh.quaternion.premultiply(rotQuatNs);
       }
     } else if (match3d.ballProgress < 1) {
       const bdx = match3d.ballToX - match3d.ballFromX;
       const bdz = match3d.ballToZ - match3d.ballFromZ;
-      const bSpeed = Math.hypot(bdx, bdz) / Math.max(0.12, match3d.ballDurationSec);
-      match3d.ballMesh.rotation.z -= (bdx >= 0 ? 1 : -1) * Math.min(18, bSpeed * 1.4) * dt;
-      match3d.ballMesh.rotation.x += (bdz >= 0 ? 1 : -1) * Math.min(14, bSpeed * 1.1) * dt;
+      const bDist = Math.hypot(bdx, bdz);
+      if (bDist > 0.01) {
+        const bSpeed = bDist / Math.max(0.12, match3d.ballDurationSec);
+        rotAxisNs.set(bdz / bDist, 0, -bdx / bDist);
+        const airHNs = baseYOff + arcY - 0.044;
+        const angRate = airHNs > 0.04 ? -Math.min(16.0, 4.0 + bSpeed * 2.0) : Math.min(26.0, bSpeed / 0.044);
+        rotQuatNs.setFromAxisAngle(rotAxisNs, angRate * dt);
+        match3d.ballMesh.quaternion.premultiply(rotQuatNs);
+      }
     }
     match3d.ballCurX = bx;
     match3d.ballCurZ = bz;
     match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
     match3d.ballShadow.position.set(bx, b.y + 0.015, bz);
-    const shadowScale = Math.max(0.35, 1.0 - (baseYOff + arcY - 0.095) * 0.28);
-    match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
-    if (match3d.ballShadow.material) {
-      match3d.ballShadow.material.opacity = Math.max(0.16, 0.54 - (baseYOff + arcY - 0.095) * 0.16);
+    const nsAirH = Math.max(0, baseYOff + arcY - 0.044);
+    const hasSoftBallShadowNs = Boolean(match3d.ballShadow.material && match3d.ballShadow.material.map);
+    if (hasSoftBallShadowNs) {
+      const softScaleNs = 1.0 + Math.min(0.58, nsAirH * 0.48);
+      match3d.ballShadow.scale.set(softScaleNs, softScaleNs, 1);
+      match3d.ballShadow.material.opacity = Math.max(0.16, 0.88 - nsAirH * 0.46);
+    } else {
+      const shadowScale = Math.max(0.35, 1.0 - nsAirH * 0.28);
+      match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
+      if (match3d.ballShadow.material) {
+        match3d.ballShadow.material.opacity = Math.max(0.16, 0.54 - nsAirH * 0.16);
+      }
     }
     }
 
