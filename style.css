@@ -59601,3 +59601,321 @@ button.ui-select-trigger.slider-club-select {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Market Filter, Competition Stats Picker & Youth Segment Unification
+   - 移籍市場絞り込み：検索欄・数値入力・ピッカー・特徴ボタン・操作ボタンの高さ/角丸/質感を統一
+   - 大会タブ（順位表・スタッツ・記録）：主要ピッカーを高さ36px/文字12.5pxへ統一し、スタッツ2段の左右端・トグル幅を完全整列
+   - ユーススカウト派遣：地域・ターゲットポジション・派遣期間をDESIGN.md §4.1 系統2（凹トレイ＋浮き面＋緑文字）へ統一
+   ========================================================================== */
+
+/* 1. 移籍市場の絞り込みコントロール統一（PC: 32px / モバイル: 34px、角丸8px、文字12px） */
+.market-filter-bar .market-search-input,
+.market-filter-bar .market-range-input {
+  height: 32px !important;
+  background-color: #15191f !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  color: var(--text-main) !important;
+  font-size: 12px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28) !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+.market-filter-bar .market-search-input {
+  padding: 0 30px 0 11px !important;
+}
+
+.market-filter-bar .market-range-input {
+  padding: 0 10px !important;
+}
+
+.market-filter-bar .market-search-input:focus,
+.market-filter-bar .market-range-input:focus {
+  border-color: rgba(46, 204, 113, 0.72) !important;
+  background-color: #181d24 !important;
+}
+
+.market-filter-bar button.ui-select-trigger.market-select,
+.market-filter-bar .filter-group.filter-group-range button.ui-select-trigger.market-range-select {
+  height: 32px !important;
+  font-size: 12px !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  padding: 0 26px 0 10px !important;
+  background-position: right 8px center, 0 0 !important;
+  background-size: 11px 11px, 100% 100% !important;
+}
+
+/* 「特徴」ピッカーボタンもカスタムピッカーと同一の浮きサーフェス質感へ統一 */
+.market-filter-bar .market-trait-picker-btn {
+  height: 32px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #f0f3f6 !important;
+  background-color: #21272e !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.0) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28) !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease, color 0.14s ease !important;
+}
+
+.market-filter-bar .market-trait-picker-btn:hover:not(:disabled) {
+  background-color: #2a313a !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.0) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.market-filter-bar .market-trait-picker-btn:active:not(:disabled) {
+  background-color: #1c2229 !important;
+  transform: translateY(1px) scale(0.992) !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+.market-filter-bar .market-trait-picker-btn.has-active {
+  background-color: #242c34 !important;
+  background-image: linear-gradient(180deg, rgba(46, 204, 113, 0.09) 0%, rgba(255, 255, 255, 0.0) 100%) !important;
+  border-color: rgba(46, 204, 113, 0.65) !important;
+  color: var(--accent-green) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(46, 204, 113, 0.2),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28) !important;
+}
+
+.market-filter-bar .market-trait-picker-btn::after {
+  font-size: 15px;
+  color: #9aa5b1;
+}
+
+.market-filter-bar .market-trait-picker-btn.has-active::after {
+  color: var(--accent-green);
+}
+
+.market-filter-top-row #btn-market-filter-toggle,
+.market-filter-top-row #btn-market-filter-reset {
+  height: 32px !important;
+  font-size: 12px !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+}
+
+@media (max-width: 768px) {
+  .market-filter-bar .market-search-input,
+  .market-filter-bar .market-range-input,
+  .market-filter-bar button.ui-select-trigger.market-select,
+  .market-filter-bar .filter-group.filter-group-range button.ui-select-trigger.market-range-select,
+  .market-filter-bar .market-trait-picker-btn,
+  .market-filter-top-row #btn-market-filter-toggle,
+  .market-filter-top-row #btn-market-filter-reset {
+    height: 34px !important;
+    font-size: 12px !important;
+  }
+
+  .market-filter-bar .market-filter-fields {
+    gap: 8px 8px !important;
+    padding-top: 8px !important;
+  }
+
+  .market-filter-bar .filter-group.filter-group-range,
+  .market-filter-bar .filter-group.filter-group-traits {
+    padding-top: 6px !important;
+  }
+}
+
+/* 2. 大会タブ主要ピッカー統一（順位表・スタッツ・記録）＋ スタッツ2段の完全整列 */
+#team-subview-standings button.ui-select-trigger[data-ui-picker-for="standings-comp-select"],
+#team-subview-stats button.ui-select-trigger[data-ui-picker-for="stats-comp-select"],
+#team-subview-stats button.ui-select-trigger[data-ui-picker-for="stats-category-select"],
+button.ui-select-trigger[data-ui-picker-for="records-section-select"] {
+  height: 36px !important;
+  padding: 0 30px 0 12px !important;
+  font-size: 12.5px !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  background-position: right 10px center, 0 0 !important;
+  background-size: 12px 12px, 100% 100% !important;
+}
+
+#team-subview-stats .stats-toolbar-top {
+  padding: 10px 12px 4px !important;
+  gap: 8px !important;
+}
+
+#team-subview-stats .stats-toolbar-sub {
+  padding: 4px 12px 10px !important;
+  gap: 8px !important;
+}
+
+#team-subview-stats .ui-header-select-group {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+#team-subview-stats button.ui-select-trigger[data-ui-picker-for="stats-comp-select"],
+#team-subview-stats button.ui-select-trigger[data-ui-picker-for="stats-category-select"] {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+}
+
+#team-subview-stats #stats-scope-toggle,
+#team-subview-stats #stats-per90-toggle {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  width: 112px !important;
+  min-width: 112px !important;
+  height: 36px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+#team-subview-stats #stats-scope-toggle .pstat-mode-btn,
+#team-subview-stats #stats-per90-toggle .pstat-mode-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 4px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+}
+
+@media (max-width: 768px) {
+  #team-subview-stats .stats-toolbar-top {
+    padding: 8px 12px 4px !important;
+  }
+
+  #team-subview-stats .stats-toolbar-sub {
+    padding: 4px 12px 8px !important;
+  }
+
+  #team-subview-stats #stats-panel-subtitle {
+    display: none !important;
+  }
+}
+
+/* 3. ユーススカウト派遣：DESIGN.md §4.1 系統2（凹トレイ・セグメント）へ完全統一 */
+.ys-region-strip {
+  background-color: rgba(22, 26, 30, 0.88) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  box-sizing: border-box;
+}
+
+.ys-region-chip {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: none !important;
+  border-radius: var(--ctrl-radius-sm, 6px) !important;
+  padding: 6px 11px !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.ys-region-chip:hover:not(:disabled):not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.ys-region-chip.is-active {
+  background: var(--ctrl-bg-hover) !important;
+  background-color: var(--ctrl-bg-hover) !important;
+  border: none !important;
+  color: var(--accent-green) !important;
+}
+
+.ys-region-chip.is-active .ys-region-chip-name {
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+.ys-region-chip.is-active .ys-region-chip-meta {
+  color: rgba(240, 243, 246, 0.78) !important;
+}
+
+.ys-role-grid {
+  background-color: rgba(22, 26, 30, 0.88) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  box-sizing: border-box;
+}
+
+.ys-role-tile {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: none !important;
+  border-radius: var(--ctrl-radius-sm, 6px) !important;
+  padding: 7px 4px !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.ys-role-tile:hover:not(:disabled):not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.ys-role-tile.is-active {
+  background: var(--ctrl-bg-hover) !important;
+  background-color: var(--ctrl-bg-hover) !important;
+  border: none !important;
+  color: var(--accent-green) !important;
+}
+
+.ys-role-tile.is-active .ys-role-label {
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+}
+
+.ys-duration-seg {
+  background-color: rgba(22, 26, 30, 0.88) !important;
+  border: 1px solid var(--ctrl-border-subtle) !important;
+  border-radius: var(--ctrl-radius, 8px) !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  box-sizing: border-box;
+}
+
+.ys-dur-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--ctrl-radius-sm, 6px) !important;
+  color: var(--text-muted) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.ys-dur-btn:hover:not(:disabled):not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: var(--text-main) !important;
+}
+
+.ys-dur-btn.is-active {
+  background: var(--ctrl-bg-hover) !important;
+  background-color: var(--ctrl-bg-hover) !important;
+  color: var(--accent-green) !important;
+  font-weight: 800 !important;
+  border: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .market-filter-bar .market-trait-picker-btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}
