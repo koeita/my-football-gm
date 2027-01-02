@@ -4,7 +4,7 @@
 // ==========================================================================
 
 const DialogueStore = (() => {
-  const ASSET_VERSION = '20261228_0330';
+  const ASSET_VERSION = '20270102_2348';
   const ROLE_URLS = {
     secretary: `assets/dialogue/secretary.json?v=${ASSET_VERSION}`,
     manager: `assets/dialogue/manager.json?v=${ASSET_VERSION}`,

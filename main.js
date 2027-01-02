@@ -66149,6 +66149,14 @@ function bindClubIdentityModalEvents() {
         }
         return;
       }
+      const curSeasonForIdentity = Number((typeof gameState !== 'undefined' && gameState.season) || 1);
+      const isFirstCriticalIdentityConfirm = Boolean(
+        club &&
+        club.isPlayer &&
+        typeof isClubIdentityEditablePeriod === 'function' &&
+        isClubIdentityEditablePeriod() &&
+        Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeasonForIdentity
+      );
       applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, {
         clubName: _clubIdentityDraft.clubName,
         displayShortName: _clubIdentityDraft.displayShortName
@@ -66158,7 +66166,49 @@ function bindClubIdentityModalEvents() {
       if (clubDetailModalEl && !clubDetailModalEl.classList.contains('hidden') && _activeClubDetailContext && typeof openClubDetailModal === 'function') {
         openClubDetailModal(club.id, _activeClubDetailTab || 'lineup');
       }
-      if (typeof showToast === 'function') {
+      if (isFirstCriticalIdentityConfirm && typeof showSecretaryModal === 'function') {
+        const secId = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+        const seasonText = typeof formatSeasonSlash === 'function' ? formatSeasonSlash(curSeasonForIdentity) : `${curSeasonForIdentity}シーズン`;
+        const shortCode = (club.emblem && club.emblem.code) || club.shortCode || club.shortName || 'FC';
+        const escHtml = (s) => (typeof escapeCommHtml === 'function')
+          ? escapeCommHtml(s)
+          : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const idDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue)
+          ? SecretaryDialogue.getEventDialogue('club_identity_confirmed', {
+              clubName: savedName,
+              shortCode,
+              seasonText
+            }, secId)
+          : {
+              pages: [
+                `GM、${seasonText}の${savedName}のエンブレムおよびユニフォームをご確定いただきありがとうございます。なお、リーグ開幕戦の前日まではいつでもデザインを変更いただけますので、気になる点があればお気軽に調整くださいませ。`
+              ]
+            };
+        showSecretaryModal({
+          topic: 'エンブレム・ユニフォーム確定',
+          title: `${savedName} の今季デザインを確定しました`,
+          speechPages: idDlg.pages,
+          detailHtml: `
+            <div class="gm-report-wrap">
+              <div class="gm-report-next-bar">
+                <span class="gm-report-next-label">クラブ / 略称</span>
+                <span class="gm-report-next-val mono">${escHtml(savedName)} (${escHtml(shortCode)})</span>
+              </div>
+              <div class="gm-report-next-bar">
+                <span class="gm-report-next-label">再変更期間</span>
+                <span class="gm-report-next-val accent-green">リーグ開幕戦の前日まで変更可能</span>
+              </div>
+            </div>
+          `,
+          actions: [
+            {
+              label: '承知した',
+              className: 'btn btn-primary',
+              onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+            }
+          ]
+        });
+      } else if (typeof showToast === 'function') {
         showToast(`${savedName} の設定を保存しました`, 'success');
       }
     }
