@@ -23426,10 +23426,90 @@ function renderShortlist() {
   if (!playerClub) return;
 
   const ids = gameState.targetShortlist || [];
+  const shortlistBulkBtn = document.getElementById('btn-open-shortlist-bulk-menu');
+  if (shortlistBulkBtn) {
+    shortlistBulkBtn.disabled = ids.length === 0;
+    if (!shortlistBulkBtn.dataset.shortlistBulkBound) {
+      shortlistBulkBtn.dataset.shortlistBulkBound = '1';
+      shortlistBulkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof UiActionMenu === 'undefined' || !UiActionMenu) return;
+        const curIds = Array.isArray(gameState.targetShortlist) ? gameState.targetShortlist : [];
+        if (curIds.length === 0) return;
+        const clubNow = getPlayerClub();
+        const activeNow = gameState.activeScoutAssignments || [];
+        const unscoutedIds = curIds.filter(pid => {
+          const c = findPlayerWithContextById(pid);
+          if (!c || !c.player) return false;
+          const isMy = Boolean(c.isPlayerClub || (clubNow && clubNow.players && clubNow.players.some(x => x.id === pid)));
+          if (isMy) return false;
+          const sv = typeof getPlayerScoutedView === 'function' ? getPlayerScoutedView(c.player, false) : { isScouted: true };
+          if (sv.isScouted) return false;
+          return !activeNow.some(a => a.playerId === pid);
+        });
+        UiActionMenu.open({
+          anchor: shortlistBulkBtn,
+          title: '獲得ターゲット管理',
+          align: 'left',
+          items: [
+            {
+              id: 'shortlist-bulk-scout',
+              label: '未調査選手へスカウト派遣',
+              status: unscoutedIds.length > 0 ? `対象 ${unscoutedIds.length}名` : '未調査なし',
+              tone: unscoutedIds.length > 0 ? 'accent' : 'muted',
+              disabled: unscoutedIds.length === 0,
+              onSelect: () => {
+                if (typeof assignScoutToPlayer !== 'function') return;
+                let dispatched = 0;
+                let fullReason = '';
+                for (const pid of unscoutedIds) {
+                  const res = assignScoutToPlayer(pid);
+                  if (res && res.ok) {
+                    dispatched++;
+                  } else if (res && (res.reason === 'slots_full' || res.reason === 'limit')) {
+                    fullReason = `同時調査枠（最大${res.maxSlots || res.max || 2}名）に達しました`;
+                    break;
+                  }
+                }
+                if (dispatched > 0) {
+                  if (typeof showToast === 'function') showToast(`${dispatched}名へスカウト調査を派遣しました`, 'success');
+                  if (typeof updateMarketBadges === 'function') updateMarketBadges();
+                  if (typeof renderMarket === 'function') renderMarket();
+                  renderShortlist();
+                  if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
+                } else if (fullReason && typeof showToast === 'function') {
+                  showToast(fullReason, 'warning');
+                }
+              }
+            },
+            {
+              id: 'shortlist-clear-all',
+              label: '獲得ターゲットを全解除',
+              status: `${curIds.length}名`,
+              tone: 'muted',
+              danger: true,
+              dividerBefore: true,
+              onSelect: async () => {
+                const ok = typeof showAppConfirm === 'function'
+                  ? await showAppConfirm(`獲得ターゲット（${curIds.length}名）をすべて解除しますか？`, { okText: 'すべて解除', danger: true })
+                  : true;
+                if (!ok) return;
+                gameState.targetShortlist = [];
+                if (typeof updateMarketBadges === 'function') updateMarketBadges();
+                if (typeof renderMarket === 'function') renderMarket();
+                renderShortlist();
+                if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
+              }
+            }
+          ]
+        });
+      });
+    }
+  }
   if (ids.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="10" class="empty-log-message table-empty-cell">
+        <td colspan="9" class="empty-log-message table-empty-cell">
           <div class="table-empty-inner">獲得ターゲットは未登録です</div>
         </td>
       </tr>
@@ -23459,33 +23539,20 @@ function renderShortlist() {
 
     const activeOutOffer = (gameState.outgoingOffers || []).find(o => o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
     let offerStatusBadge = '';
-    let offerBtnHtml = '';
 
     if (activeOutOffer) {
       const waitTxt = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(activeOutOffer, activeOutOffer.pendingDays) : `${activeOutOffer.pendingDays || 1}日`;
       if (activeOutOffer.status === 'agreed') {
         const needsPersonal = (activeOutOffer.dealType || 'buy') === 'buy' && !activeOutOffer.personalTermsAgreed;
-        offerStatusBadge = `<span class="sub-badge badge-bargain" style="background: rgba(46, 204, 113, 0.2); color: #2ecc71; border-color: #2ecc71;">${needsPersonal ? 'クラブ間合意' : 'オファー合意'}</span>`;
-        offerBtnHtml = `<button type="button" class="btn btn-sm btn-offer-accept market-offer-slot-btn" data-goto-offers="outgoing">${needsPersonal ? '個人交渉へ' : '契約確定へ'}</button>`;
+        offerStatusBadge = `<span class="sub-badge badge-bargain" style="color: #2ecc71;">${needsPersonal ? 'クラブ間合意' : 'オファー合意'}</span>`;
       } else if (activeOutOffer.status === 'cpu_counter') {
-        offerStatusBadge = '<span class="sub-badge" style="background: rgba(243, 156, 18, 0.2); color: #f39c12; border-color: #f39c12;">逆提示あり</span>';
-        offerBtnHtml = `<button type="button" class="btn btn-accent btn-sm market-offer-slot-btn" data-goto-offers="outgoing">回答確認</button>`;
+        offerStatusBadge = '<span class="sub-badge" style="color: #f39c12;">逆提示あり</span>';
       } else {
-        offerStatusBadge = `<span class="sub-badge" style="background: rgba(243, 156, 18, 0.15); color: #f39c12;">回答待ち(${waitTxt})</span>`;
-        offerBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>送信中</button>`;
-      }
-    } else {
-      offerBtnHtml = `<button type="button" class="btn btn-primary btn-sm btn-formal-offer market-offer-slot-btn" data-formal-offer-id="${p.id}">交渉</button>`;
-    }
-    let scoutBtnHtml = '';
-    if (!isMyClub && !scoutView.isScouted) {
-      const isScoutingNow = activeScouts.find(a => a.playerId === p.id);
-      if (isScoutingNow) {
-        scoutBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono market-scout-slot-btn" disabled>調査中(${isScoutingNow.daysRemaining}日)</button>`;
-      } else {
-        scoutBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-scout-dispatch mono market-scout-slot-btn" data-scout-player-id="${p.id}" title="スカウトを派遣して能力・契約条件を解明">調査</button>`;
+        offerStatusBadge = `<span class="sub-badge" style="color: #f39c12;">回答待ち(${waitTxt})</span>`;
       }
     }
+    const isScoutingNow = !isMyClub && !scoutView.isScouted ? activeScouts.find(a => a.playerId === p.id) : null;
+    const scoutingBadge = isScoutingNow ? `<span class="sub-badge mono">調査中(${isScoutingNow.daysRemaining}日)</span>` : '';
     const footBadge = formatFootBadge(p);
 
     rows.push(`
@@ -23496,7 +23563,7 @@ function renderShortlist() {
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
               ${getPlayerAvatarHtml(p, ctx.club, 'avatar-sm table-avatar')}<span class="player-name-text">${p.name}</span>
             </button>
-            ${preContractBadge}${freeBadge}${failedBadge}${offerStatusBadge}
+            ${preContractBadge}${freeBadge}${failedBadge}${offerStatusBadge}${scoutingBadge}
           </div>
         </td>
         <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${(!isFree && ctx.club) ? getClubShortDisplayName(ctx.club) : clubName}</span></span></td>
@@ -23508,12 +23575,6 @@ function renderShortlist() {
         <td class="col-num mono"><strong>${formatMoney(fee)}</strong></td>
         <td class="col-num mono">${formatWage(p.wage || 20)}</td>
         <td class="col-num ${isBargain ? 'contract-expiring' : ''}">${p.contractYears}年</td>
-        <td class="col-action" style="white-space: nowrap;">
-          <div class="market-action-group">
-            ${scoutBtnHtml}${offerBtnHtml}
-            <button type="button" class="btn btn-outline btn-sm btn-shortlist-remove" data-shortlist-remove="${p.id}" title="ターゲットリストから除外">解除</button>
-          </div>
-        </td>
       </tr>
     `);
   }
@@ -24732,7 +24793,7 @@ function renderMarket() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="10" class="empty-log-message table-empty-cell">
+        <td colspan="9" class="empty-log-message table-empty-cell">
           <div class="table-empty-inner">該当する選手はいません</div>
         </td>
       </tr>
@@ -24765,41 +24826,22 @@ function renderMarket() {
     const myClubBadge = entry.isMyClub ? '<span class="inline-my-club-tag mono">自クラブ</span>' : '';
     const failedBadge = p.negotiationFailed ? '<span class="sub-badge badge-refused">交渉決裂</span>' : '';
     const footBadge = formatFootBadge(p);
-
-    let actionBtnHtml = '';
-    if (entry.isMyClub) {
-      actionBtnHtml = `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('roster');" title="自クラブの編成一覧へ移動">所属管理</button>`;
-    } else {
-      const inShortlist = isInShortlist(p.id);
-      const activeOutOffer = outgoingList.find(o => o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
-      let directOfferBtn = '';
-      if (isPreContracted) {
-        directOfferBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>来季内定</button>`;
-      } else if (activeOutOffer) {
-        const waitTxt = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(activeOutOffer, activeOutOffer.pendingDays) : `${activeOutOffer.pendingDays || 1}日`;
-        if (activeOutOffer.status === 'agreed') {
-          const needsPersonal = (activeOutOffer.dealType || 'buy') === 'buy' && !activeOutOffer.personalTermsAgreed;
-          directOfferBtn = `<button type="button" class="btn btn-sm btn-offer-accept market-offer-slot-btn" data-goto-offers="outgoing">${needsPersonal ? '個人交渉へ' : '契約確定へ'}</button>`;
-        } else if (activeOutOffer.status === 'cpu_counter') {
-          directOfferBtn = `<button type="button" class="btn btn-accent btn-sm market-offer-slot-btn" data-goto-offers="outgoing">回答確認</button>`;
-        } else {
-          directOfferBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled market-offer-slot-btn" disabled>回答待(${waitTxt})</button>`;
-        }
+    const activeOutOffer = !entry.isMyClub ? outgoingList.find(o => o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter')) : null;
+    let marketOfferStatusBadge = '';
+    if (activeOutOffer) {
+      if (activeOutOffer.status === 'agreed') {
+        const needsPersonal = (activeOutOffer.dealType || 'buy') === 'buy' && !activeOutOffer.personalTermsAgreed;
+        marketOfferStatusBadge = `<span class="sub-badge" style="color:#2ecc71;">${needsPersonal ? 'クラブ間合意' : 'オファー合意'}</span>`;
+      } else if (activeOutOffer.status === 'cpu_counter') {
+        marketOfferStatusBadge = '<span class="sub-badge" style="color:#f39c12;">逆提示あり</span>';
       } else {
-        directOfferBtn = `<button type="button" class="btn btn-primary btn-sm btn-market-direct-offer market-offer-slot-btn" data-formal-offer-id="${p.id}" title="直接オファー・交渉を開く">交渉</button>`;
+        const waitTxt = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(activeOutOffer, activeOutOffer.pendingDays) : `${activeOutOffer.pendingDays || 1}日`;
+        marketOfferStatusBadge = `<span class="sub-badge" style="color:#f39c12;">回答待(${waitTxt})</span>`;
       }
-      let scoutBtn = '';
-      if (!scoutView.isScouted) {
-        if (isScoutingNow) {
-          scoutBtn = `<button type="button" class="btn btn-secondary btn-sm btn-disabled mono market-scout-slot-btn" disabled>調査中(${isScoutingNow.daysRemaining}日)</button>`;
-        } else {
-          scoutBtn = `<button type="button" class="btn btn-secondary btn-sm btn-scout-dispatch mono market-scout-slot-btn" data-scout-player-id="${p.id}" title="スカウトを派遣して能力・契約条件を解明">調査</button>`;
-        }
-      }
-      const shortlistLabel = inShortlist ? '獲得ターゲット解除' : '獲得ターゲットに追加';
-      const shortlistBtn = `<button type="button" class="btn btn-sm btn-shortlist-toggle btn-shortlist-icon ${inShortlist ? 'is-active' : 'btn-outline'}" data-shortlist-toggle="${p.id}" title="${shortlistLabel}" aria-label="${shortlistLabel}">${getUiIconSvg(inShortlist ? 'bookmark-filled' : 'bookmark', { size: 13 })}</button>`;
-      actionBtnHtml = `<div class="market-action-group">${scoutBtn}${directOfferBtn}${shortlistBtn}</div>`;
     }
+    const marketScoutBadge = (!entry.isMyClub && !scoutView.isScouted && isScoutingNow)
+      ? `<span class="sub-badge mono">調査中(${isScoutingNow.daysRemaining}日)</span>`
+      : '';
 
     return `
       <tr class="market-player-row" data-player-id="${p.id}">
@@ -24809,7 +24851,7 @@ function renderMarket() {
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
               <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, c, 'avatar-sm table-avatar')}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}${!p.isFreeAgent ? `<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>` : ''}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}</span>
+            <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}${marketOfferStatusBadge}${marketScoutBadge}</span>
           </div>
         </td>
         <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${p.isFreeAgent ? c.name : getClubShortDisplayName(c)}</span></span></td>
@@ -24821,16 +24863,13 @@ function renderMarket() {
         <td class="col-num mono"><strong>${feeDisplay}</strong></td>
         <td class="col-num mono">${formatWage(p.wage)}</td>
         <td class="col-num ${isBargain ? 'contract-expiring' : ''}">${p.isFreeAgent ? '無所属' : `${p.contractYears}年`}</td>
-        <td class="col-action">
-          ${actionBtnHtml}
-        </td>
       </tr>
     `;
   }).join('');
   if (filtered.length > displayLimit) {
     rowsHtml += `
       <tr class="market-load-more-row">
-        <td colspan="10" style="text-align: center; padding: 12px 0;">
+        <td colspan="9" style="text-align: center; padding: 12px 0;">
           <button type="button" class="btn btn-secondary btn-sm mono" id="btn-market-load-more">さらに表示 (+120名 / 残り ${filtered.length - displayLimit}名)</button>
         </td>
       </tr>
@@ -24880,7 +24919,7 @@ function renderYouthSquad() {
   if (youthList.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="empty-log-message" style="text-align: center; padding: 20px;">
+        <td colspan="6" class="empty-log-message" style="text-align: center; padding: 20px;">
           ユース所属選手なし（シーズン終了時に新アカデミー生が入団）
         </td>
       </tr>
@@ -24892,16 +24931,6 @@ function renderYouthSquad() {
     const ovr = getPlayerOverallRating(y);
     const pot = y.potential || y.potentialGrade || 'B';
     const potClass = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(pot) ? pot : 'C'}`;
-    const minPromoteAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
-    const isUnderPromoAge = (y.age || 18) < minPromoteAge;
-    const canPromoteBtn = isUnderPromoAge
-      ? `<button type="button" class="btn btn-secondary btn-sm" disabled title="${minPromoteAge}歳以上からトップチーム昇格可能">${minPromoteAge}歳〜</button>`
-      : (canPromote ? `
-      <button type="button" class="btn btn-primary btn-sm btn-promote-youth" data-promote-id="${y.id}" title="トップチームへプロ契約昇格">
-        昇格
-      </button>
-    ` : `<button type="button" class="btn btn-secondary btn-sm" disabled>枠上限</button>`);
-
     const awakenedHtml = y.hasAwakened ? '<span class="youth-awakened-tag">覚醒</span>' : '';
     const youthTrainHtml = (y.positionTraining && y.positionTraining.active && y.positionTraining.targetPos)
       ? `<span class="mono" style="margin-left:5px;font-size:10px;color:#38bdf8;font-weight:700;white-space:nowrap;">特訓:${escapeCommHtml(y.positionTraining.targetPos)} ${Math.min(100, Math.round(y.positionTraining.progress || 0))}%</span>`
@@ -24919,14 +24948,6 @@ function renderYouthSquad() {
         <td class="col-num col-youth-ovr"><span class="ovr-cell-wrap"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span>${formatSeasonOvrGrowthBadgeHtml(y, ovr)}</span></td>
         <td class="col-num col-youth-pot"><span class="youth-pot-val ${potClass}">${pot}</span></td>
         <td class="col-num col-youth-wage mono">${formatWage(y.wage || 2)}</td>
-        <td class="col-action">
-          <div class="youth-action-group" style="display:flex; gap:4px; justify-content:center;">
-            ${canPromoteBtn}
-            <button type="button" class="btn btn-secondary btn-sm btn-release-youth" data-release-id="${y.id}" title="ユースチームから放出" ${!gameState.isGameOver && !gameState.isSimulating ? '' : 'disabled'}>
-              放出
-            </button>
-          </div>
-        </td>
       </tr>
     `;
   }).join('');
@@ -30702,11 +30723,25 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       </div>
     </div>
   ` : (!isMyClubPlayer && !isCandidate ? (() => {
+    const isPreContracted = Array.isArray(gameState.preContractPlayers) && gameState.preContractPlayers.some(x => x && x.id === p.id);
+    const activeOutOffer = (gameState.outgoingOffers || []).find(o => o && o.playerId === p.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
+    let primaryOppBtnHtml = `<button type="button" class="btn btn-primary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-direct-offer="${p.id}">獲得交渉を開く</button>`;
+    if (isPreContracted) {
+      primaryOppBtnHtml = `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn profile-primary-action-btn" disabled>来季加入内定済</button>`;
+    } else if (activeOutOffer) {
+      if (activeOutOffer.status === 'agreed') {
+        const needsPersonal = (activeOutOffer.dealType || 'buy') === 'buy' && !activeOutOffer.personalTermsAgreed;
+        primaryOppBtnHtml = `<button type="button" class="btn btn-primary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-goto-offers="outgoing">${needsPersonal ? '個人交渉へ進む' : '契約確定へ進む'}</button>`;
+      } else if (activeOutOffer.status === 'cpu_counter') {
+        primaryOppBtnHtml = `<button type="button" class="btn btn-accent btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-goto-offers="outgoing">逆提示を確認</button>`;
+      } else {
+        const waitTxt = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(activeOutOffer, activeOutOffer.pendingDays) : `${activeOutOffer.pendingDays || 1}日`;
+        primaryOppBtnHtml = `<button type="button" class="btn btn-secondary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-goto-offers="outgoing">回答待ち（${waitTxt}）</button>`;
+      }
+    }
     return `
     <div class="profile-ability-actions is-compact-bar">
-      <button type="button" class="btn btn-primary btn-sm mono profile-action-btn profile-primary-action-btn" data-profile-direct-offer="${p.id}">
-        獲得交渉を開く
-      </button>
+      ${primaryOppBtnHtml}
       <button type="button" class="btn btn-secondary btn-sm profile-more-menu-btn" data-profile-opponent-menu="${p.id}" aria-haspopup="menu" aria-expanded="false">
         <span>その他</span>
         <svg class="roster-bulk-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -31024,6 +31059,17 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         const targetId = btnDirectOffer.dataset.profileDirectOffer;
         closePlayerProfileModal({ clearSuspended: true });
         openTransferNegotiationModal(targetId);
+      });
+    }
+    const btnProfileGotoOffers = bodyEl.querySelector('[data-profile-goto-offers]');
+    if (btnProfileGotoOffers) {
+      btnProfileGotoOffers.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tabKey = btnProfileGotoOffers.dataset.profileGotoOffers || 'outgoing';
+        closePlayerProfileModal({ clearSuspended: true });
+        if (typeof switchTab === 'function') switchTab('market');
+        if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
+        if (typeof switchOffersTab === 'function') switchOffersTab(tabKey);
       });
     }
     const btnDirectRenewal = bodyEl.querySelector('[data-profile-direct-renewal]');
@@ -63265,9 +63311,9 @@ function openTransferListingManagerModal() {
 
         const rightCtrlHtml = `
           <div class="ui-seg-group listing-mgr-seg" role="group" aria-label="${escapeCommHtml(p.name)} のリスト設定">
-            <button type="button" class="ui-seg-item${currentMode === 'none' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="none" aria-pressed="${currentMode === 'none' ? 'true' : 'false'}">なし</button>
-            <button type="button" class="ui-seg-item${currentMode === 'transfer' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="transfer" aria-pressed="${currentMode === 'transfer' ? 'true' : 'false'}" ${(!p.transferListed && justJoined) ? 'disabled title="加入直後の同一移籍期間中は売却リスト登録不可"' : ''}>売却</button>
-            <button type="button" class="ui-seg-item${currentMode === 'loan' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="loan" aria-pressed="${currentMode === 'loan' ? 'true' : 'false'}">レンタル</button>
+            <button type="button" class="ui-seg-btn${currentMode === 'none' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="none" aria-pressed="${currentMode === 'none' ? 'true' : 'false'}">なし</button>
+            <button type="button" class="ui-seg-btn${currentMode === 'transfer' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="transfer" aria-pressed="${currentMode === 'transfer' ? 'true' : 'false'}" ${(!p.transferListed && justJoined) ? 'disabled title="加入直後の同一移籍期間中は売却リスト登録不可"' : ''}>売却</button>
+            <button type="button" class="ui-seg-btn${currentMode === 'loan' ? ' active' : ''}" data-listing-player-id="${p.id}" data-listing-mode="loan" aria-pressed="${currentMode === 'loan' ? 'true' : 'false'}">レンタル</button>
           </div>
         `;
 
@@ -63301,8 +63347,8 @@ function openTransferListingManagerModal() {
           <span>レンタル <strong>${loanCount}名</strong></span>
         </div>
         <div class="ui-seg-group listing-mgr-filter-seg" role="tablist" aria-label="表示フィルタ">
-          <button type="button" class="ui-seg-item${filterMode === 'all' ? ' active' : ''}" data-listing-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
-          <button type="button" class="ui-seg-item${filterMode === 'listed' ? ' active' : ''}" data-listing-filter="listed" role="tab" aria-selected="${filterMode === 'listed' ? 'true' : 'false'}">登録中 (${listedTotal})</button>
+          <button type="button" class="ui-seg-btn${filterMode === 'all' ? ' active' : ''}" data-listing-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
+          <button type="button" class="ui-seg-btn${filterMode === 'listed' ? ' active' : ''}" data-listing-filter="listed" role="tab" aria-selected="${filterMode === 'listed' ? 'true' : 'false'}">登録中 (${listedTotal})</button>
         </div>
       </div>
       <div class="squad-num-list listing-mgr-list">${rowsHtml}</div>
@@ -63474,9 +63520,9 @@ function openLoanContractManagerModal() {
           <span>貸出 <strong>${loanOutList.length}名</strong></span>
         </div>
         <div class="ui-seg-group listing-mgr-filter-seg" role="tablist" aria-label="表示フィルタ">
-          <button type="button" class="ui-seg-item${filterMode === 'all' ? ' active' : ''}" data-loan-mgr-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
-          <button type="button" class="ui-seg-item${filterMode === 'in' ? ' active' : ''}" data-loan-mgr-filter="in" role="tab" aria-selected="${filterMode === 'in' ? 'true' : 'false'}">加入 (${loanInList.length})</button>
-          <button type="button" class="ui-seg-item${filterMode === 'out' ? ' active' : ''}" data-loan-mgr-filter="out" role="tab" aria-selected="${filterMode === 'out' ? 'true' : 'false'}">貸出 (${loanOutList.length})</button>
+          <button type="button" class="ui-seg-btn${filterMode === 'all' ? ' active' : ''}" data-loan-mgr-filter="all" role="tab" aria-selected="${filterMode === 'all' ? 'true' : 'false'}">全員</button>
+          <button type="button" class="ui-seg-btn${filterMode === 'in' ? ' active' : ''}" data-loan-mgr-filter="in" role="tab" aria-selected="${filterMode === 'in' ? 'true' : 'false'}">加入 (${loanInList.length})</button>
+          <button type="button" class="ui-seg-btn${filterMode === 'out' ? ' active' : ''}" data-loan-mgr-filter="out" role="tab" aria-selected="${filterMode === 'out' ? 'true' : 'false'}">貸出 (${loanOutList.length})</button>
         </div>
       </div>
       <div class="squad-num-list loan-mgr-list">${rowsHtml}</div>
@@ -63784,6 +63830,7 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'secretary-select-modal',
   'sponsor-selection-modal',
   'commercial-setup-modal',
+  'club-identity-modal',
   'save-slots-modal',
   'squad-number-modal-overlay',
   'listing-manager-modal-overlay',
@@ -63797,6 +63844,7 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
 function isMobileBottomSheetOverlayActive(overlay) {
   if (!overlay || !overlay.id || typeof window === 'undefined') return false;
   if (!MOBILE_BOTTOM_SHEET_MODAL_IDS.has(overlay.id)) return false;
+  if (overlay.classList.contains('is-global-fullscreen')) return false;
   if (overlay.classList.contains('hidden')) return false;
   if (overlay.classList.contains('is-modal-behind')) return false;
   if (overlay.classList.contains('is-bottomsheet-closing')) return false;
@@ -64009,6 +64057,13 @@ function initMobileBottomSheetGestures() {
 
   function animateCloseOverlay(overlay, card, currentDy = 0) {
     if (!overlay || !card) return;
+    if (overlay.id === 'club-identity-modal' && typeof isClubIdentityDirty === 'function' && isClubIdentityDirty()) {
+      clearBottomSheetInlineState(overlay, card);
+      if (typeof requestCloseClubIdentityModal === 'function') {
+        requestCloseClubIdentityModal();
+      }
+      return;
+    }
     if (overlay.id === 'gm-lineup-proposal-modal') {
       const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
       if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
@@ -65794,6 +65849,7 @@ function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = nu
   _clubIdentityTargetClub = club;
 
   const gceModal = document.getElementById('global-club-editor-modal');
+  modal.classList.toggle('is-global-fullscreen', mode === 'global');
   if (mode === 'global' && gceModal && !gceModal.classList.contains('hidden')) {
     gceModal.classList.add('is-modal-behind');
     modal.dataset.openedFromGlobalEditor = '1';
@@ -70514,6 +70570,13 @@ const UiSelectPicker = (() => {
       });
       document.body.appendChild(sheetOverlayEl);
       sheetEl = sheetOverlayEl.querySelector('.ui-select-sheet-content');
+      if (typeof attachMobileSheetSwipeClose === 'function') {
+        attachMobileSheetSwipeClose(sheetOverlayEl, sheetOverlayEl.querySelector('.ui-select-sheet'), {
+          scrollSelector: '.ui-select-list',
+          fixedHeaderSelector: '.ui-select-sheet-header, .ui-select-search-wrap',
+          onClose: () => close(false)
+        });
+      }
     }
   }
 
@@ -70866,6 +70929,13 @@ const UiActionMenu = (() => {
       });
       document.body.appendChild(sheetOverlayEl);
       sheetListHostEl = sheetOverlayEl.querySelector('.ui-action-menu-list');
+      if (typeof attachMobileSheetSwipeClose === 'function') {
+        attachMobileSheetSwipeClose(sheetOverlayEl, sheetOverlayEl.querySelector('.ui-action-menu-sheet'), {
+          scrollSelector: '.ui-action-menu-list',
+          fixedHeaderSelector: '.ui-action-menu-header',
+          onClose: () => close(false)
+        });
+      }
     }
   }
 
@@ -71044,276 +71114,139 @@ if (typeof window !== 'undefined') {
 }
 
 // ==========================================================================
-// 全画面プッシュ遷移モーダル（左端エッジ / ヘッダー右スワイプで閉じる）
+// 汎用モバイルシート 下スワイプ閉じ（UiSelectPicker / UiActionMenu 共通）
 // ==========================================================================
-const MOBILE_PUSH_FULLSCREEN_MODAL_IDS = new Set([
-  'club-identity-modal',
-  'player-editor-modal',
-  'global-club-editor-modal',
-  'trophy-room-modal',
-  'records-modal-overlay',
-]);
+function attachMobileSheetSwipeClose(overlayEl, sheetEl, options = {}) {
+  if (!overlayEl || !sheetEl || overlayEl._mobileSheetSwipeBound) return;
+  if (typeof window === 'undefined' || typeof overlayEl.addEventListener !== 'function') return;
+  overlayEl._mobileSheetSwipeBound = true;
 
-const PUSH_FULLSCREEN_HEADER_SELECTOR = [
-  '.info-popup-header',
-  '.profile-modal-header',
-  '.club-identity-modal-header',
-  '.global-club-editor-header',
-].join(', ');
+  const scrollSelector = options.scrollSelector || '';
+  const fixedHeaderSelector = options.fixedHeaderSelector || '';
+  const onClose = typeof options.onClose === 'function' ? options.onClose : () => {};
 
-function clearPushFullscreenInlineState(overlay, card) {
-  if (overlay) {
-    overlay.classList.remove('is-push-dragging', 'is-push-closing', 'is-push-settling');
-    overlay.style.removeProperty('--push-backdrop-alpha');
-    overlay.style.backgroundColor = '';
-    overlay.style.transition = '';
-    if (overlay._pushCloseTimer) {
-      clearTimeout(overlay._pushCloseTimer);
-      overlay._pushCloseTimer = null;
-    }
-  }
-  if (card) {
-    card.style.transform = '';
-    card.style.transition = '';
-  }
-}
-
-function isPushFullscreenDirty(overlay) {
-  if (!overlay) return false;
-  if (overlay.id === 'club-identity-modal') return typeof isClubIdentityDirty === 'function' && isClubIdentityDirty();
-  if (overlay.id === 'player-editor-modal') return typeof isPlayerEditorDirty === 'function' && isPlayerEditorDirty();
-  return false;
-}
-
-function performDirectPushFullscreenClose(overlay) {
-  if (!overlay || overlay.classList.contains('hidden')) return;
-  if (overlay.id === 'club-identity-modal') {
-    closeClubIdentityModal();
-    return;
-  }
-  if (overlay.id === 'player-editor-modal') {
-    closePlayerEditorModal();
-    return;
-  }
-  if (overlay.id === 'global-club-editor-modal' && typeof closeGlobalClubEditorModal === 'function') {
-    closeGlobalClubEditorModal();
-    return;
-  }
-  if (overlay.id === 'trophy-room-modal' && typeof TrophyRoom !== 'undefined' && TrophyRoom && typeof TrophyRoom.closeTrophyRoomModal === 'function') {
-    TrophyRoom.closeTrophyRoomModal();
-    return;
-  }
-  const closeBtn = overlay.querySelector('.btn-modal-close:not(.hidden):not(:disabled)');
-  if (closeBtn) {
-    closeBtn.click();
-    return;
-  }
-  overlay.classList.add('hidden');
-  if (typeof setBodyModalLock === 'function') {
-    const remaining = document.querySelectorAll('.modal-overlay:not(.hidden)');
-    if (remaining.length === 0) setBodyModalLock(false);
-  }
-}
-
-function animatePushFullscreenClose(overlay, card) {
-  if (!overlay || !card) return;
-  overlay.classList.remove('is-push-dragging', 'is-push-settling');
-  overlay.classList.add('is-push-closing');
-  card.style.transition = 'transform 0.19s cubic-bezier(0.22, 1, 0.36, 1)';
-  card.style.transform = 'translateX(100%)';
-  overlay.style.transition = 'background-color 0.19s ease-out';
-  overlay.style.setProperty('--push-backdrop-alpha', '0');
-  if (overlay._pushCloseTimer) clearTimeout(overlay._pushCloseTimer);
-  overlay._pushCloseTimer = setTimeout(() => {
-    overlay._pushCloseTimer = null;
-    clearPushFullscreenInlineState(overlay, card);
-    performDirectPushFullscreenClose(overlay);
-  }, 195);
-}
-
-function initMobilePushFullscreenGestures() {
-  if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  if (typeof document.addEventListener !== 'function') return;
-  if (window._mobilePushFullscreenGesturesBound) return;
-  window._mobilePushFullscreenGesturesBound = true;
-
-  let activeOverlay = null;
-  let activeCard = null;
   let startX = 0;
   let startY = 0;
   let startTime = 0;
-  let lastDx = 0;
+  let lastDy = 0;
   let isTracking = false;
   let isDragging = false;
-  let ignoreClickUntil = 0;
+  let closeTimer = null;
 
-  function hasHorizontalScrollableAncestor(target, boundaryCard) {
-    let el = target;
-    while (el && el !== boundaryCard && el !== document.body) {
-      if (el.scrollWidth > el.clientWidth + 4) {
-        const st = window.getComputedStyle(el);
-        const ox = st ? st.overflowX : '';
-        if (ox === 'auto' || ox === 'scroll') return true;
-      }
-      el = el.parentElement;
+  const clearInline = () => {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
     }
-    return false;
-  }
+    overlayEl.classList.remove('is-sheet-dragging', 'is-sheet-settling', 'is-sheet-closing');
+    overlayEl.style.backgroundColor = '';
+    overlayEl.style.transition = '';
+    sheetEl.style.transform = '';
+    sheetEl.style.transition = '';
+  };
 
-  function findTopPushOverlay() {
-    if (window.innerWidth > 768) return null;
-    const appDialog = document.getElementById('app-dialog-modal');
-    if (appDialog && !appDialog.classList.contains('hidden')) return null;
-    const pickerSheet = document.querySelector('.ui-select-sheet-overlay:not(.hidden), .ui-action-menu-sheet-overlay:not(.hidden)');
-    if (pickerSheet) return null;
-    const trophyDetail = document.getElementById('trophy-detail-modal');
-    if (trophyDetail && !trophyDetail.classList.contains('hidden')) return null;
-
-    let best = null;
-    let bestZ = -1;
-    MOBILE_PUSH_FULLSCREEN_MODAL_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el || el.classList.contains('hidden') || el.classList.contains('is-modal-behind') || el.classList.contains('is-push-closing')) return;
-      const z = parseInt(window.getComputedStyle(el).zIndex, 10) || 0;
-      if (z >= bestZ) {
-        bestZ = z;
-        best = el;
-      }
-    });
-    return best;
-  }
-
-  function resetTracking() {
+  const resetTrack = () => {
     isTracking = false;
     isDragging = false;
-    activeOverlay = null;
-    activeCard = null;
-    lastDx = 0;
-  }
+    lastDy = 0;
+  };
 
-  document.addEventListener('touchstart', (e) => {
+  overlayEl.addEventListener('touchstart', (e) => {
+    if (overlayEl.classList.contains('hidden') || overlayEl.classList.contains('is-sheet-closing')) return;
     if (!e.touches || e.touches.length !== 1) return;
-    const overlay = findTopPushOverlay();
-    if (!overlay) return;
-    const card = overlay.querySelector(':scope > .modal-card');
-    if (!card) return;
-
     const t = e.touches[0];
+    if (!sheetEl.contains(e.target)) return;
     if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
 
-    const inLeftEdge = t.clientX <= 64;
-    const inHeader = Boolean(e.target && e.target.closest && e.target.closest(PUSH_FULLSCREEN_HEADER_SELECTOR));
-    const inHScroll = !inLeftEdge && !inHeader && hasHorizontalScrollableAncestor(e.target, card);
-    if (inHScroll) return;
+    const inHeader = fixedHeaderSelector && e.target.closest && e.target.closest(fixedHeaderSelector);
+    if (!inHeader && scrollSelector) {
+      const scrollEl = sheetEl.querySelector(scrollSelector);
+      if (scrollEl && scrollEl.scrollTop > 1) return;
+    }
 
-    activeOverlay = overlay;
-    activeCard = card;
     startX = t.clientX;
     startY = t.clientY;
     startTime = Date.now();
-    lastDx = 0;
+    lastDy = 0;
     isTracking = true;
     isDragging = false;
   }, { passive: true });
 
-  document.addEventListener('touchmove', (e) => {
-    if (!isTracking || !activeOverlay || !activeCard || !e.touches || e.touches.length !== 1) return;
+  overlayEl.addEventListener('touchmove', (e) => {
+    if (!isTracking || !e.touches || e.touches.length !== 1) return;
     const t = e.touches[0];
     const dx = t.clientX - startX;
     const dy = t.clientY - startY;
 
     if (!isDragging) {
-      if (dx < -8 || Math.abs(dy) > Math.max(14, Math.abs(dx) * 0.8)) {
-        resetTracking();
+      if (dy < -8 || Math.abs(dx) > Math.max(14, Math.abs(dy) * 0.85)) {
+        resetTrack();
         return;
       }
-      if (dx > 12 && dx > Math.abs(dy) * 1.3) {
+      if (dy > 10 && dy > Math.abs(dx) * 1.2) {
         isDragging = true;
-        activeOverlay.classList.remove('is-push-settling');
-        activeOverlay.classList.add('is-push-dragging');
-        activeCard.style.transition = 'none';
-        activeOverlay.style.transition = 'none';
+        overlayEl.classList.remove('is-sheet-settling');
+        overlayEl.classList.add('is-sheet-dragging');
+        sheetEl.style.transition = 'none';
+        overlayEl.style.transition = 'none';
       } else {
         return;
       }
     }
 
-    const clampedDx = Math.max(0, dx);
-    lastDx = clampedDx;
-    const vw = Math.max(window.innerWidth || 375, 1);
-    const ratio = Math.min(1, clampedDx / vw);
-    const alpha = Math.max(0, 0.38 * (1 - ratio));
-    activeCard.style.transform = `translateX(${clampedDx}px)`;
-    activeOverlay.style.setProperty('--push-backdrop-alpha', alpha.toFixed(3));
+    const clampedDy = Math.max(0, dy);
+    lastDy = clampedDy;
+    const sheetH = Math.max(200, sheetEl.getBoundingClientRect().height || 320);
+    const ratio = Math.min(1, clampedDy / sheetH);
+    const alpha = Math.max(0, 0.68 * (1 - ratio));
+    sheetEl.style.transform = `translate3d(0, ${Math.round(clampedDy)}px, 0)`;
+    overlayEl.style.backgroundColor = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
 
-  const handleTouchEnd = () => {
+  const finishTouch = () => {
     if (!isTracking) return;
-    const overlay = activeOverlay;
-    const card = activeCard;
     const wasDragging = isDragging;
-    const dx = lastDx;
+    const dy = lastDy;
     const elapsed = Math.max(1, Date.now() - startTime);
-    const velocity = dx / elapsed;
-    resetTracking();
+    const velocity = dy / elapsed;
+    resetTrack();
 
-    if (!wasDragging || !overlay || !card) return;
-    ignoreClickUntil = Date.now() + 260;
+    if (!wasDragging) return;
 
-    const cardWidth = card.getBoundingClientRect().width || window.innerWidth || 375;
-    const shouldClose = dx >= cardWidth * 0.25 || (dx >= 44 && velocity >= 0.4);
+    const sheetH = Math.max(200, sheetEl.getBoundingClientRect().height || 320);
+    const shouldClose = dy >= Math.min(84, sheetH * 0.24) || (dy >= 34 && velocity >= 0.4);
 
-    const springBack = () => {
-      overlay.classList.remove('is-push-dragging');
-      overlay.classList.add('is-push-settling');
-      card.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
-      card.style.transform = 'translateX(0)';
-      overlay.style.transition = 'background-color 0.2s ease';
-      overlay.style.setProperty('--push-backdrop-alpha', '0.38');
-      setTimeout(() => {
-        clearPushFullscreenInlineState(overlay, card);
-      }, 210);
-    };
-
-    if (!shouldClose) {
-      springBack();
-      return;
+    if (shouldClose) {
+      overlayEl.classList.remove('is-sheet-dragging', 'is-sheet-settling');
+      overlayEl.classList.add('is-sheet-closing');
+      sheetEl.style.transition = 'transform 0.17s ease-out';
+      sheetEl.style.transform = `translate3d(0, ${Math.ceil(sheetH + 24)}px, 0)`;
+      overlayEl.style.transition = 'background-color 0.17s ease-out';
+      overlayEl.style.backgroundColor = 'rgba(10, 12, 16, 0)';
+      closeTimer = setTimeout(() => {
+        clearInline();
+        onClose();
+      }, 175);
+    } else {
+      overlayEl.classList.remove('is-sheet-dragging');
+      overlayEl.classList.add('is-sheet-settling');
+      sheetEl.style.transition = 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)';
+      sheetEl.style.transform = 'translate3d(0, 0, 0)';
+      overlayEl.style.transition = 'background-color 0.18s ease';
+      overlayEl.style.backgroundColor = 'rgba(10, 12, 16, 0.68)';
+      closeTimer = setTimeout(() => {
+        clearInline();
+      }, 190);
     }
-
-    if (isPushFullscreenDirty(overlay)) {
-      springBack();
-      (async () => {
-        const ok = (typeof showAppConfirm === 'function')
-          ? await showAppConfirm('変更内容が保存されていません。破棄して閉じますか？', {
-              okText: '破棄して閉じる',
-              cancelText: '編集を続ける',
-              danger: true
-            })
-          : true;
-        if (ok && !overlay.classList.contains('hidden')) {
-          animatePushFullscreenClose(overlay, card);
-        }
-      })();
-      return;
-    }
-
-    animatePushFullscreenClose(overlay, card);
   };
 
-  document.addEventListener('touchend', handleTouchEnd, { passive: true });
-  document.addEventListener('touchcancel', handleTouchEnd, { passive: true });
-  document.addEventListener('click', (e) => {
-    if (e.isTrusted && Date.now() < ignoreClickUntil) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
+  overlayEl.addEventListener('touchend', finishTouch, { passive: true });
+  overlayEl.addEventListener('touchcancel', finishTouch, { passive: true });
 }
 
 if (typeof document !== 'undefined') {
   initUiSegDelegation();
-  initMobilePushFullscreenGestures();
   if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', () => {
       enhanceUiSelectPickers(document);

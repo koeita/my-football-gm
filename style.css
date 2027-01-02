@@ -37842,12 +37842,12 @@ body::-webkit-scrollbar,
 
 @keyframes bottomSheetSlideUp {
   from {
-    opacity: 0.7;
-    transform: translateY(24px);
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -37943,7 +37943,7 @@ body::-webkit-scrollbar,
     border-bottom: none !important;
     max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
     padding-bottom: 0 !important;
-    animation: bottomSheetSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
   }
 
@@ -56023,10 +56023,12 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 
   /* ------------------------------------------------------------------------
      Tier 2: 全画面モーダル群（作業・編集・総括・一覧専用画面：fixed inset:0 完全密着）
+     ※ #club-identity-modal は全クラブ編集（.is-global-fullscreen）時のみ全画面、
+        自チーム編集時は通常ボトムシートとして表示する
      ------------------------------------------------------------------------ */
   body #match-precheck-modal.modal-overlay,
   body #global-club-editor-modal.modal-overlay,
-  body #club-identity-modal.modal-overlay,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen,
   body #player-editor-modal.modal-overlay,
   body #season-summary-hub-modal.modal-overlay,
   body #trophy-room-modal.modal-overlay,
@@ -56041,7 +56043,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 
   body #match-precheck-modal.modal-overlay > .modal-card,
   body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen > .modal-card,
   body #player-editor-modal.modal-overlay > .modal-card,
   body #season-summary-hub-modal.modal-overlay > .modal-card,
   body #trophy-room-modal.modal-overlay > .modal-card,
@@ -56058,12 +56060,22 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
-    animation: fullscreenFadeIn 0.15s ease-out !important;
+    animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  body #match-precheck-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #global-club-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #club-identity-modal.modal-overlay.is-global-fullscreen.is-modal-nav-silent > .modal-card,
+  body #player-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #season-summary-hub-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #trophy-room-modal.modal-overlay.is-modal-nav-silent > .modal-card,
+  body #records-modal-overlay.modal-overlay.is-modal-nav-silent > .modal-card {
+    animation: none !important;
   }
 
   body #match-precheck-modal .precheck-modal-header,
   body #global-club-editor-modal .info-popup-header,
-  body #club-identity-modal .info-popup-header,
+  body #club-identity-modal.is-global-fullscreen .info-popup-header,
   body #player-editor-modal .info-popup-header,
   body #season-summary-hub-modal .info-popup-header,
   body #trophy-room-modal .profile-modal-header,
@@ -56089,7 +56101,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     overflow: hidden !important;
   }
 
-  /* スクロール型全画面モーダル6種：旧 max-height(85vh-54px / 85vh-110px) 制約を完全解除 */
+  /* スクロール型全画面モーダル＋自チームボトムシート時のエンブレム編集本文 */
   body #global-club-editor-modal .global-club-editor-body,
   body #club-identity-modal .club-identity-modal-body,
   body #player-editor-modal .player-editor-body,
@@ -56113,7 +56125,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
     padding-bottom: calc(max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 24px) !important;
   }
 
-  /* フッター付き全画面4種：実フッタークラスすべてにセーフエリア余白＋横線なしを適用 */
+  /* フッター付き全画面＆自チームエンブレム編集ボトムシート：セーフエリア余白＋横線なし */
   body #match-precheck-modal .precheck-modal-footer,
   body #global-club-editor-modal .global-club-editor-footer,
   body #club-identity-modal .club-identity-modal-footer,
@@ -57610,6 +57622,14 @@ button.ui-select-trigger.prestige-statue-select-compact {
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.ui-select-sheet-overlay.is-sheet-dragging > .ui-select-sheet,
+.ui-select-sheet-overlay.is-sheet-settling > .ui-select-sheet,
+.ui-select-sheet-overlay.is-sheet-closing > .ui-select-sheet {
+  animation: none !important;
 }
 
 .ui-select-sheet-header {
@@ -57620,6 +57640,7 @@ button.ui-select-trigger.prestige-statue-select-compact {
   padding: 12px 14px 10px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
+  touch-action: none;
 }
 
 .ui-select-sheet-title {
@@ -58043,20 +58064,6 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   border: none !important;
 }
 
-/* ==========================================================================
-   全画面プッシュ遷移（右スライドイン ＋ 左端/ヘッダー右スワイプ閉じ）
-   対象: #club-identity-modal / #player-editor-modal / #global-club-editor-modal /
-         #trophy-room-modal / #records-modal-overlay
-   ========================================================================== */
-@keyframes fullscreenPushIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 /* 編集フッターの左端キャンセルボタン整列 */
 .club-identity-modal-footer #btn-cancel-club-identity,
 .player-editor-footer #btn-cancel-player-editor {
@@ -58065,59 +58072,6 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
 
 .club-identity-modal-footer.hidden {
   display: none !important;
-}
-
-@media (max-width: 768px) {
-  body #global-club-editor-modal.modal-overlay,
-  body #club-identity-modal.modal-overlay,
-  body #player-editor-modal.modal-overlay,
-  body #trophy-room-modal.modal-overlay,
-  body #records-modal-overlay.modal-overlay {
-    background-color: rgba(10, 12, 16, var(--push-backdrop-alpha, 0.38)) !important;
-  }
-
-  body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
-  body #player-editor-modal.modal-overlay > .modal-card,
-  body #trophy-room-modal.modal-overlay > .modal-card,
-  body #records-modal-overlay.modal-overlay > .modal-card {
-    background-color: #161a1f;
-  }
-
-  body #global-club-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #club-identity-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #player-editor-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #trophy-room-modal.modal-overlay:not(.is-modal-nav-silent) > .modal-card,
-  body #records-modal-overlay.modal-overlay:not(.is-modal-nav-silent) > .modal-card {
-    animation: fullscreenPushIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
-    will-change: transform;
-  }
-
-  body #global-club-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #club-identity-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #player-editor-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #trophy-room-modal.modal-overlay.is-modal-nav-silent > .modal-card,
-  body #records-modal-overlay.modal-overlay.is-modal-nav-silent > .modal-card,
-  body .modal-overlay.is-push-dragging > .modal-card,
-  body .modal-overlay.is-push-closing > .modal-card,
-  body .modal-overlay.is-push-settling > .modal-card {
-    animation: none !important;
-  }
-
-  body .modal-overlay.is-push-dragging > .modal-card,
-  body .modal-overlay.is-push-closing > .modal-card {
-    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.48) !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body #global-club-editor-modal.modal-overlay > .modal-card,
-  body #club-identity-modal.modal-overlay > .modal-card,
-  body #player-editor-modal.modal-overlay > .modal-card,
-  body #trophy-room-modal.modal-overlay > .modal-card,
-  body #records-modal-overlay.modal-overlay > .modal-card {
-    animation: none !important;
-  }
 }
 
 /* ==========================================================================
@@ -58168,6 +58122,14 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+  animation: bottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.ui-action-menu-sheet-overlay.is-sheet-dragging > .ui-action-menu-sheet,
+.ui-action-menu-sheet-overlay.is-sheet-settling > .ui-action-menu-sheet,
+.ui-action-menu-sheet-overlay.is-sheet-closing > .ui-action-menu-sheet {
+  animation: none !important;
 }
 
 .ui-action-menu-header {
@@ -58178,6 +58140,14 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   padding: 12px 14px 10px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
+  touch-action: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-select-sheet,
+  .ui-action-menu-sheet {
+    animation: none !important;
+  }
 }
 
 .ui-action-menu-title {
@@ -58362,6 +58332,13 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   flex-shrink: 0;
 }
 
+.listing-mgr-filter-seg .ui-seg-btn {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
 .listing-mgr-row {
   gap: 6px;
 }
@@ -58386,10 +58363,11 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
   flex-shrink: 0;
 }
 
-.listing-mgr-seg .ui-seg-item {
+.listing-mgr-seg .ui-seg-btn {
   min-width: 38px;
-  padding: 0 7px;
+  min-height: 26px;
   height: 26px;
+  padding: 0 7px;
   font-size: 11px;
 }
 
@@ -58466,7 +58444,7 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
     gap: 5px;
     font-size: 10px;
   }
-  .listing-mgr-seg .ui-seg-item {
+  .listing-mgr-seg .ui-seg-btn {
     min-width: 34px;
     padding: 0 5px;
     font-size: 10.5px;
