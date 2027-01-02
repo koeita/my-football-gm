@@ -2154,6 +2154,7 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
 
 function advanceCalendarDay(skipRender = false, opts = null) {
   const toCalendarEnd = Boolean(opts && opts.toCalendarEnd);
+  const skipDeadlineHourly = Boolean(opts && opts.skipDeadlineHourly);
   if (gameState.isGameOver || gameState.isSeasonOver) {
     stopAdvancingCalendar();
     return true;
@@ -2181,9 +2182,13 @@ function advanceCalendarDay(skipRender = false, opts = null) {
     return true;
   }
 
-  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行（連続進行時も1時間単位をスキップさせない）
+  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行（ただし「1日進める」明示操作時は閉幕して翌日へ）
   if (!isFastForwardingSeason && isDeadlineDayHourlyActive()) {
-    if (advanceDeadlineHour(false)) {
+    if (skipDeadlineHourly) {
+      const ds = gameState.deadlineDayState;
+      if (ds) ds.hour = Number(ds.closeHour) || 23;
+      advanceDeadlineHour(true);
+    } else if (advanceDeadlineHour(false)) {
       return true;
     }
   }
@@ -19526,12 +19531,12 @@ function renderHeader() {
 
   if (btnAdvanceDay) {
     btnAdvanceDay.disabled = isBusy || isMatchPending || isAdvancing;
-    btnAdvanceDay.classList.toggle('is-deadline-hourly', isDeadlineHourly);
+    btnAdvanceDay.classList.remove('is-deadline-hourly');
     const advLabel = btnAdvanceDay.querySelector('span');
     if (advLabel) {
-      advLabel.textContent = isDeadlineHourly ? '1時間進める' : '1日進める';
+      advLabel.textContent = '1日進める';
     }
-    btnAdvanceDay.title = isDeadlineHourly ? 'デッドラインデーを1時間進める' : 'カレンダーを1日進める';
+    btnAdvanceDay.title = isDeadlineHourly ? '移籍市場最終日を閉幕して翌日へ進める' : 'カレンダーを1日進める';
   }
   renderDeadlineDayBanner();
   const isPlayerSeasonDone = typeof isPlayerSeasonMatchesCompleted === 'function' && isPlayerSeasonMatchesCompleted();
@@ -35719,7 +35724,7 @@ function initGame() {
   setupCompetitionNavListeners();
   const btnAdvanceDay = document.getElementById('btn-advance-day');
   if (btnAdvanceDay) {
-    btnAdvanceDay.addEventListener('click', () => advanceCalendarDay(false));
+    btnAdvanceDay.addEventListener('click', () => advanceCalendarDay(false, isDeadlineDayHourlyActive() ? { skipDeadlineHourly: true } : null));
   }
   const btnDeadlineAdvanceHour = document.getElementById('btn-deadline-advance-hour');
   if (btnDeadlineAdvanceHour) {

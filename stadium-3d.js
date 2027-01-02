@@ -6173,9 +6173,9 @@ const Stadium3DViewer = (() => {
         cp.normal.set(-0.65, 0, -0.76).normalize();
         cp.constant = Math.max(st.pitchMaxX, st.pitchMaxZ) * 0.86;
       } else {
-        // 'south': TV / VIP / ベンチ視点は手前(+Z)メインスタンド側だけカット
+        // 'south': TV / VIP / ベンチ視点は手前(+Z)メインスタンド側と近接トラスをクリーンにカット
         cp.normal.set(0, 0, -1);
-        cp.constant = st.pitchMaxZ * 0.90;
+        cp.constant = st.pitchMaxZ * 0.72;
       }
     }
 
@@ -6264,8 +6264,10 @@ const Stadium3DViewer = (() => {
         return;
       }
 
+      let isMatchBowlRing = false;
       if (isMatchMode && CUTAWAY_NODE_RE.test(n)) {
         const isBowlRing = /^(?:Bowl_Roof_Outer|Bowl_Roof_Skylight|Roof_LED_Ring)$/i.test(n);
+        isMatchBowlRing = isBowlRing;
         let standSide = null;
         if (/^Stand_Main_/i.test(n)) standSide = 'south';
         else if (/^Stand_Back_/i.test(n)) standSide = 'north';
@@ -6275,15 +6277,6 @@ const Stadium3DViewer = (() => {
         if (obj.isMesh) {
           obj.castShadow = false;
           obj.receiveShadow = true;
-          if (isBowlRing && obj.material && !Array.isArray(obj.material) && matchRoofClipPlane) {
-            const clonedMat = obj.material.clone();
-            clonedMat.clippingPlanes = [matchRoofClipPlane];
-            clonedMat.clipShadows = false;
-            if (clonedMat.side !== THREE.DoubleSide) clonedMat.side = THREE.DoubleSide;
-            obj.material = clonedMat;
-            obj.userData.isSharedGlbAsset = false;
-            obj.userData.isSharedGlbGeoOnly = true;
-          }
         }
         matchRoofCandidates.push({ obj, isBowlRing, standSide });
       }
@@ -6396,6 +6389,22 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
           }
+        }
+        // ボウル屋根リング（Roof_LED_Ring / Bowl_Roof_Outer / Bowl_Roof_Skylight）のクリップ面は
+        // Mat_Lamp 等のマテリアルクローン完了後に必ずライブ参照の matchRoofClipPlane を割り当てる
+        // （Three.js Material.clone() が clippingPlanes を別 Plane へ複製・固定化するのを防ぐ）
+        if (isMatchBowlRing && obj.material && !Array.isArray(obj.material) && matchRoofClipPlane) {
+          let ringMat = obj.material;
+          if (obj.userData.isSharedGlbAsset !== false) {
+            ringMat = obj.material.clone();
+            obj.material = ringMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          }
+          ringMat.clippingPlanes = [matchRoofClipPlane];
+          ringMat.clipShadows = false;
+          if (ringMat.side !== THREE.DoubleSide) ringMat.side = THREE.DoubleSide;
+          ringMat.needsUpdate = true;
         }
       }
     });
