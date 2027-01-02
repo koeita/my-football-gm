@@ -70952,6 +70952,7 @@ const UiSelectPicker = (() => {
       sheetOverlayEl.setAttribute('aria-modal', 'true');
       sheetOverlayEl.innerHTML = `
         <div class="ui-select-sheet">
+          <div class="ui-select-sheet-handle" aria-hidden="true"><span></span></div>
           <div class="ui-select-sheet-header">
             <h3 class="ui-select-sheet-title" id="ui-select-sheet-title"></h3>
             <button type="button" class="btn-modal-close mono" id="btn-close-ui-select-sheet" aria-label="閉じる" title="閉じる (Esc)">✕</button>
@@ -70969,7 +70970,7 @@ const UiSelectPicker = (() => {
       if (typeof attachMobileSheetSwipeClose === 'function') {
         attachMobileSheetSwipeClose(sheetOverlayEl, sheetOverlayEl.querySelector('.ui-select-sheet'), {
           scrollSelector: '.ui-select-list',
-          fixedHeaderSelector: '.ui-select-sheet-header, .ui-select-search-wrap',
+          fixedHeaderSelector: '.ui-select-sheet-handle, .ui-select-sheet-header, .ui-select-search-wrap',
           onClose: () => close(false, { immediate: true })
         });
       }
@@ -71051,10 +71052,18 @@ const UiSelectPicker = (() => {
     });
     listEl.appendChild(frag);
     focusedIndex = selectedOptIdx;
-    const selBtn = listEl.querySelector('.ui-select-option.is-selected');
-    if (selBtn && typeof selBtn.scrollIntoView === 'function') {
-      requestAnimationFrame(() => selBtn.scrollIntoView({ block: 'nearest' }));
+    if (q) {
+      listEl.scrollTop = 0;
     }
+  }
+
+  function scrollSelectedIntoCenter(container) {
+    if (!container) return;
+    const listEl = container.querySelector('.ui-select-list');
+    const selBtn = listEl && listEl.querySelector('.ui-select-option.is-selected');
+    if (!listEl || !selBtn) return;
+    const targetTop = selBtn.offsetTop - (listEl.clientHeight - selBtn.offsetHeight) / 2;
+    listEl.scrollTop = Math.max(0, Math.round(targetTop));
   }
 
   function positionPopover(trigger) {
@@ -71201,13 +71210,17 @@ const UiSelectPicker = (() => {
         if (sheetOverlayEl) sheetOverlayEl.classList.remove('is-sheet-entering');
       }, 240);
       if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
-      const selBtn = host.querySelector('.ui-select-option.is-selected');
-      if (selBtn) requestAnimationFrame(() => selBtn.scrollIntoView({ block: 'center' }));
+      scrollSelectedIntoCenter(host);
+      requestAnimationFrame(() => scrollSelectedIntoCenter(host));
     } else {
       popoverEl.classList.remove('hidden');
       positionPopover(trigger);
-      const searchInp = host.querySelector('.ui-select-search-input');
-      if (searchInp) requestAnimationFrame(() => searchInp.focus());
+      scrollSelectedIntoCenter(host);
+      requestAnimationFrame(() => {
+        scrollSelectedIntoCenter(host);
+        const searchInp = host.querySelector('.ui-select-search-input');
+        if (searchInp) searchInp.focus();
+      });
     }
   }
 

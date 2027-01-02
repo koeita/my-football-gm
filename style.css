@@ -59391,3 +59391,213 @@ body:not(.main-menu-active) #view-team .pstat-mode-toggle {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Unified Tactile Custom Picker (UiSelectPicker)
+   - トリガー：サブボタンと調和する浮きサーフェス質感＋iOS風上下シェブロン（⌃⌄）＋押下沈み込み
+   - モバイルシート：上端グラブハンドル＋背面微ブラー＋上端ハイライト＋stickyグループ見出し＋選択バッジ
+   ========================================================================== */
+
+button.ui-select-trigger {
+  background-color: #21272e;
+  background-image:
+    url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa5b1' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='7 9 12 4 17 9'%3E%3C/polyline%3E%3Cpolyline points='7 15 12 20 17 15'%3E%3C/polyline%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.0) 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 9px center, 0 0;
+  background-size: 12px 12px, 100% 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--ctrl-radius, 8px);
+  padding: 0 28px 0 11px;
+  color: #f0f3f6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.1s ease, transform 0.08s ease, color 0.14s ease;
+}
+
+button.ui-select-trigger:hover:not(:disabled) {
+  background-color: #2a313a;
+  background-image:
+    url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='7 9 12 4 17 9'%3E%3C/polyline%3E%3Cpolyline points='7 15 12 20 17 15'%3E%3C/polyline%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.0) 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+}
+
+button.ui-select-trigger:active:not(:disabled) {
+  background-color: #1c2229;
+  transform: translateY(1px) scale(0.992);
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+button.ui-select-trigger:focus-visible,
+button.ui-select-trigger.is-open {
+  background-color: #242c34;
+  border-color: rgba(46, 204, 113, 0.72);
+  background-image:
+    url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%232ecc71' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='7 9 12 4 17 9'%3E%3C/polyline%3E%3Cpolyline points='7 15 12 20 17 15'%3E%3C/polyline%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(46, 204, 113, 0.09) 0%, rgba(255, 255, 255, 0.0) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(46, 204, 113, 0.22),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+}
+
+button.ui-select-trigger:disabled {
+  box-shadow: none;
+  transform: none;
+}
+
+/* 狭幅・コンパクトトリガーの位置・角丸微調整 */
+button.ui-select-trigger.ui-select-xs,
+button.ui-select-trigger.comm-filter-select {
+  border-radius: var(--ctrl-radius-sm, 6px);
+  padding: 0 24px 0 8px;
+  background-position: right 7px center, 0 0;
+  background-size: 11px 11px, 100% 100%;
+}
+
+button.ui-select-trigger.market-select {
+  padding: 0 25px 0 9px;
+  background-position: right 7px center, 0 0;
+  background-size: 11px 11px, 100% 100%;
+}
+
+button.ui-select-trigger.squad-num-select {
+  border-radius: var(--ctrl-radius-sm, 6px);
+  padding: 0 22px 0 8px;
+  background-position: right 6px center, 0 0;
+  background-size: 11px 11px, 100% 100%;
+}
+
+button.ui-select-trigger.slider-club-select {
+  padding: 0 24px 0 9px;
+  background-position: right 7px center, 0 0;
+  background-size: 11px 11px, 100% 100%;
+}
+
+/* 順位表の単体全幅メインピッカーを少し押しやすく視認性高く */
+#team-subview-standings button.ui-select-trigger[data-ui-picker-for="standings-comp-select"] {
+  height: 38px;
+  padding: 0 32px 0 13px;
+  font-size: 13px;
+  background-position: right 11px center, 0 0;
+  background-size: 13px 13px, 100% 100%;
+}
+
+@media (max-width: 768px) {
+  button.ui-select-trigger.slider-club-select {
+    padding: 0 22px 0 8px !important;
+    background-position: right 6px center, 0 0 !important;
+    background-size: 11px 11px, 100% 100% !important;
+  }
+}
+
+/* PCポップオーバーの質感引き上げ */
+.ui-select-popover {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 36px rgba(0, 0, 0, 0.56);
+}
+
+/* モバイルシート：背面微ブラー＋上端ハイライト＋グラブハンドル */
+.ui-select-sheet-overlay {
+  background-color: rgba(10, 12, 16, 0.64);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.ui-select-sheet-overlay.is-sheet-anim-closing {
+  backdrop-filter: blur(0px) !important;
+  -webkit-backdrop-filter: blur(0px) !important;
+  transition: background-color 0.17s ease-out, backdrop-filter 0.17s ease-out !important;
+}
+
+.ui-select-sheet {
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 -10px 32px rgba(0, 0, 0, 0.46);
+}
+
+.ui-select-sheet-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 0 3px;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ui-select-sheet-handle > span {
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.ui-select-sheet-header {
+  padding: 4px 14px 10px 16px;
+}
+
+/* リスト基準点＋stickyグループ見出し＋選択行・押下フィードバック */
+.ui-select-list {
+  position: relative;
+}
+
+.ui-select-group-label {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 7px 14px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9aa5b1;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ui-select-sheet .ui-select-group-label {
+  padding: 8px 16px 6px;
+}
+
+.ui-select-option:active:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ui-select-option.is-selected {
+  background-color: rgba(46, 204, 113, 0.12);
+  color: var(--accent-green);
+  font-weight: 800;
+}
+
+.ui-select-option.is-selected:active:not(:disabled) {
+  background-color: rgba(46, 204, 113, 0.18);
+}
+
+.ui-select-option-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background-color: rgba(46, 204, 113, 0.16);
+  justify-content: center;
+}
+
+.ui-select-search-input {
+  background-color: #1c2128;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--ctrl-radius, 8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.ui-select-trigger:active:not(:disabled) {
+    transform: none !important;
+  }
+}
